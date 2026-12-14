@@ -30,27 +30,33 @@ jobs:
           python-version: '3.12'
       - name: Python packages
         run: pip install --quiet numpy h5py
-      - name: Daily AOD
+      # One day takes about 55 minutes (about 900 granules, 15 GB). Each day is pushed as soon as it is built, and no new day
+      # is started after 230 minutes, so a long backfill loses nothing at the time limit: dispatch it again and it goes on
+      # with the days not yet on the branch.
+      - name: Daily AOD, each day pushed to the branch "history"
         run: |
           N="${{ inputs.days || '1' }}"; [ "$N" -ge 1 ] && [ "$N" -le 14 ] || N=1
+          git config user.name "sea-haf-gb-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          W="$RUNNER_TEMP/hist"; CUT=$(date -u -d '35 days ago' +%Y%m%d); T0=$(date +%s); LEFT=0
+          push_day() {
+            for i in 1 2 3 4 5; do
+              rm -rf "$W"; git worktree prune
+              git fetch -q --depth=1 origin history && git worktree add -q -B history "$W" FETCH_HEAD || { sleep 20; continue; }
+              mkdir -p "$W/aod" && cp "$RUNNER_TEMP/aod"/*.bin "$W/aod/"
+              for f in "$W"/aod/aod-*.bin; do d=$(basename "$f" | cut -c5-12); [ "$d" \< "$CUT" ] && rm -f "$f"; done
+              (cd "$W" && git add -A aod && { git diff --cached --quiet || git commit -qm "aod: $(date -u +'%Y-%m-%d %H:%M UTC')"; } && git push -q origin HEAD:history) && return 0
+              sleep 30
+            done
+            return 1
+          }
           git fetch -q --depth=1 origin history 2>/dev/null && HAVE=$(git ls-tree --name-only FETCH_HEAD aod/ 2>/dev/null) || HAVE=""
           for k in $(seq "$N" -1 1); do
             D=$(date -u -d "$k days ago" +%F); F="aod/aod-$(date -u -d "$k days ago" +%Y%m%d).bin"
             if echo "$HAVE" | grep -qx "$F"; then echo "$F is on the branch already"; continue; fi
-            python3 scripts/viirs_aod.py "$RUNNER_TEMP/aod" "$D" || echo "::warning title=AOD::$D could not be built"
+            if [ $(( $(date +%s) - T0 )) -gt 13800 ]; then LEFT=$((LEFT + 1)); continue; fi
+            if python3 scripts/viirs_aod.py "$RUNNER_TEMP/aod" "$D"; then
+              push_day && echo "pushed $F" || echo "::warning title=AOD::$F could not be pushed to the history branch"
+            else echo "::warning title=AOD::$D could not be built"; fi
           done
-      - name: Push to the branch "history"
-        run: |
-          ls "$RUNNER_TEMP/aod"/*.bin >/dev/null 2>&1 || { echo "nothing new"; exit 0; }
-          git config user.name "sea-haf-gb-bot"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          W="$RUNNER_TEMP/hist"; CUT=$(date -u -d '35 days ago' +%Y%m%d)
-          for i in 1 2 3 4 5; do
-            rm -rf "$W"; git worktree prune
-            git fetch -q --depth=1 origin history && git worktree add -q -B history "$W" FETCH_HEAD || { sleep 20; continue; }
-            mkdir -p "$W/aod" && cp "$RUNNER_TEMP/aod"/*.bin "$W/aod/"
-            for f in "$W"/aod/aod-*.bin; do d=$(basename "$f" | cut -c5-12); [ "$d" \< "$CUT" ] && rm -f "$f"; done
-            (cd "$W" && git add -A aod && { git diff --cached --quiet || git commit -qm "aod: $(date -u +'%Y-%m-%d %H:%M UTC')"; } && git push -q origin HEAD:history) && exit 0
-            sleep 30
-          done
-          echo "::warning title=AOD::could not push to the history branch"; exit 1
+          [ "$LEFT" -eq 0 ] || echo "::notice title=AOD::$LEFT day(s) left for the next run (time limit)"
