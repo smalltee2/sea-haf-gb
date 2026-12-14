@@ -30,10 +30,13 @@ The page loads only what the viewer is looking at:
 
 | What | When | Size |
 |---|---|---|
-| `index.html` | first load | ~42 KB (~11 KB compressed) |
+| `index.html` | first load | ~95 KB (~31 KB compressed) |
+| `geo/w110.json` (coasts and borders, Natural Earth) | first load, kept 30 days | 72 KB (~30 KB compressed) |
+| `geo/w50.json` (the same, finer) | at zoom 5 and closer, kept 30 days | 547 KB (~200 KB compressed) |
 | `latest.json` (run, times, station index) | first load | ~1 KB |
 | one map step `g/<run>/sNN.bin` | the step shown (and the next one, prefetched) | tens of KB |
 | one 10° tile `g/<run>/t/<ty>_<tx>.bin` (all 41 steps) | when a point is clicked | a few KB |
+| native tiles `g/<run>/n/<ty>_<tx>.bin` (28 km) | at zoom 5 and closer (grid "Auto", 28 or 9 km), the tiles in view, at most 16 | tens of KB |
 | one 30° station region `st/<ry>_<rx>.json` | at zoom 5 and closer | a few KB |
 
 Each cell is one byte, `round(8·√PM)` (255 = missing), deflated. The error is at most half a step: ±0.06 µg/m³ at 1 µg/m³,
