@@ -9,6 +9,11 @@ Southeast Asia with corrected forecasts.
 
 ## What is shown
 
+- **Home** (owner, 14 Dec 2026, as on SEA-HAF; phones open on it, wider windows on the map; the house button switches): my location
+  (the browser's, kept only in this browser, rounded to 0.001°) or My place in large type: the NowCast AQI (or the hourly
+  µg/m³) of the current hour with its US EPA band and advice, the 1-h value and the 24-h mean, the nearest OpenAQ station,
+  the next 24 h every 3 h, the ECMWF weather of the hour (temperature, rain, wind, humidity, the NWS heat index), and the next
+  3 days as 24-h means. The same values and sources as the place panel; nothing new is computed.
 - **Model:** GEOS-FP `inst1_2d_hwl_Nx`, variable `pm25` (total reconstructed dry PM2.5: dust, sea salt, black and organic carbon, sulphate; kg/m³, shown in µg/m³), 00 UTC
   run, hourly values (the value at each whole hour, not a mean), 123 steps on the page (22 UTC the day before to 00 UTC on day 6),
   243 kept for the scores (10 days). Until 14 Dec 2026 the page showed the 3-hour means of `tavg3_2d_aer_Nx` (owner's change to

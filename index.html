@@ -182,6 +182,54 @@ table.aqi i{display:inline-block;width:12px;height:12px;border-radius:3px;vertic
 .mbox h2{margin:0 40px 8px 0;font-size:18px}.mbox h3{font-size:14px;margin:16px 0 4px}
 .mbox p{margin:6px 0}
 .mbox .x{position:absolute;right:12px;top:12px}
+/* Home (owner, 14 Dec 2026: as on SEA-HAF): the forecast of one place in large type; the map is one tap away */
+.home{position:fixed;inset:0;z-index:1350;overflow-y:auto;overscroll-behavior:contain;background:var(--bg)}
+.hwrap{max-width:560px;margin:0 auto;padding:calc(10px + env(safe-area-inset-top)) 14px calc(28px + env(safe-area-inset-bottom))}
+.hhead{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.hlogo{display:flex;align-items:center;gap:8px;font-size:17px;font-weight:800;margin-right:auto}.hlogo svg{width:30px;height:30px}
+.hhead .ib{box-shadow:none}
+.hchips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 0 12px}
+.hchip{flex:0 0 auto;min-height:40px;padding:0 15px;border-radius:999px;border:1px solid var(--line);background:var(--solid);font-weight:650;font-size:14px;color:var(--ink)}
+.hchip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.hchip.add{border-style:dashed;background:transparent}
+.hhero{border-radius:22px;padding:18px 16px 16px;text-align:center;background:var(--hb,var(--solid));color:var(--hi,var(--ink));box-shadow:var(--shadow)}
+.hhero .hl{font-size:13px;opacity:.85}
+.hhero h2{margin:4px 0 8px;font-size:23px;line-height:1.25}
+.hbig{display:flex;align-items:center;justify-content:center;gap:12px}
+.hbig svg{width:62px;height:62px;flex:0 0 auto;background:rgba(255,255,255,.9);border-radius:50%;padding:3px}
+.hbig>b{font-size:68px;line-height:1;font-weight:800;letter-spacing:-.02em}
+.hbig .u{text-align:left;font-size:14px;font-weight:700;line-height:1.55}
+.hband{display:inline-block;margin:10px 0 6px;padding:5px 16px;border-radius:999px;background:rgba(0,0,0,.16);font-weight:750;font-size:15px}
+.hsub{font-size:14px;font-weight:650;margin:4px 0}
+.hmeta{font-size:12.5px;opacity:.85;margin:6px 0 0}
+.hadv{margin:12px 0 0;padding:10px 12px;border-radius:14px;background:rgba(0,0,0,.12);font-size:14px;line-height:1.45}
+.hst{margin:10px 0 0;font-size:13px}
+.hcard{margin-top:12px;border-radius:18px;padding:14px;background:var(--solid);border:1px solid var(--line);box-shadow:var(--shadow)}
+.hcard h3{margin:0 0 12px;font-size:15px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.hcard h3 small{font-weight:500;color:var(--muted);font-size:12.5px;white-space:nowrap}
+.hstrip{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;text-align:center}
+.hstrip button{border:0;background:none;color:inherit;padding:0;font:inherit;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer}
+.hstrip small{color:var(--muted);font-size:12px}
+.htrack{position:relative;width:14px;height:62px;border-radius:7px;background:var(--chip)}
+.htrack i{position:absolute;left:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;border:2px solid var(--solid);box-shadow:0 0 0 1px rgba(0,0,0,.3)}
+.hstrip b{font-size:14px}
+.htiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.htile{border-radius:14px;padding:10px;background:var(--solid);border:1px solid var(--line);min-width:0}
+.htile small{display:block;color:var(--muted);font-size:12px}
+.htile b{display:block;font-size:18px;margin-top:2px}
+.htile i{display:block;font-style:normal;font-size:12px;color:var(--muted)}
+.hdays{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.hday{border-radius:14px;padding:10px 6px;text-align:center;background:var(--solid2);border:1px solid var(--line);color:inherit;font:inherit;cursor:pointer;min-width:0}
+.hday b{display:block;font-size:13px}
+.hday .dv{display:block;margin:6px auto 4px;font-size:22px;font-weight:800;border-radius:10px;padding:2px 0;max-width:74px}
+.hday small{display:block;color:var(--muted);font-size:12px;line-height:1.4}
+.hlinks{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.hlink{display:flex;gap:10px;align-items:center;text-align:left;border-radius:14px;padding:12px;background:var(--solid);border:1px solid var(--line);color:inherit;font:inherit;cursor:pointer}
+.hlink>span{font-size:22px}.hlink b{display:block;font-size:14px}.hlink small{color:var(--muted);font-size:12px}
+.hsrc{margin-top:12px;font-size:13px;color:var(--muted)}.hsrc summary{cursor:pointer;padding:6px 0}.hsrc p{margin:6px 0}
+.hask{display:grid;gap:8px;justify-items:center;padding:10px 0}
+.hask .btn{min-height:44px;font-size:15px;padding:0 18px}
+@media (max-width:380px){.hbig>b{font-size:56px}.htiles{grid-template-columns:repeat(2,1fr)}}
 /* phones */
 @media (max-width:899px){
   .zoom{display:none}
@@ -226,6 +274,7 @@ table.aqi i{display:inline-block;width:12px;height:12px;border-radius:3px;vertic
   </div>
   <div class="spacer"></div>
   <button class="ib place-pill" id="placePill" type="button" hidden><i class="dot" id="placeDot"></i><span id="placeName"></span></button>
+  <button class="ib" id="btnHome" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg></button>
   <button class="ib" id="btnLoc" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
   <div class="util hud">
     <button class="ib" id="btnRefresh" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
@@ -287,6 +336,24 @@ table.aqi i{display:inline-block;width:12px;height:12px;border-radius:3px;vertic
     <button id="dX" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
   <div class="db" id="dBody"></div>
+</section>
+
+<section class="home" id="home" hidden aria-labelledby="hTitle">
+  <div class="hwrap">
+    <div class="hhead">
+      <span class="hlogo"><svg viewBox="0 0 64 64" fill="none" stroke-linecap="round" aria-hidden="true"><path d="M44 20A12 12 0 1 0 32 32" stroke="var(--lgi)" stroke-width="9"/><path d="M32 32A12 12 0 1 1 20 44" stroke="var(--lge)" stroke-width="9"/><circle cx="50.5" cy="10.5" r="4.5" fill="var(--lge)"/></svg>SEA-HAF Global</span>
+      <button class="ib tnum" id="hUnit" type="button"></button>
+      <button class="ib" id="hLang" type="button"></button>
+      <button class="ib" id="hMap" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg><span id="hMapT"></span></button>
+    </div>
+    <div class="hchips" id="hChips" role="group"></div>
+    <div class="hhero" id="hHero"></div>
+    <div class="hcard" id="hNext" hidden></div>
+    <div class="htiles" id="hWx" hidden></div>
+    <div class="hcard" id="hDays" hidden></div>
+    <div class="hlinks" id="hLinks"></div>
+    <details class="hsrc" id="hSrc"></details>
+  </div>
 </section>
 
 <div class="dock hud" id="dock">
@@ -379,6 +446,9 @@ const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { 
 let LANG = store.get('gb.lang') || ((navigator.language || '').toLowerCase().startsWith('th') ? 'th' : 'en');
 const T = (en, th) => (LANG === 'th' ? th : en);
 const LOC = () => (LANG === 'th' ? 'th-TH' : 'en-GB');
+// Home view state (owner, 14 Dec 2026): the place shown ('loc' = my location, 'mine' = My place) and my location, kept in
+// this browser only (rounded to 0.001°)
+const H = { view: null, place: store.get('gb.hplace') === 'mine' ? 'mine' : 'loc', loc: (() => { try { const o = JSON.parse(store.get('gb.loc') || 'null'); return o && Number.isFinite(o.lat) && Number.isFinite(o.lng) ? o : null; } catch (e) { return null; } })(), key: '', pr: null, gen: 0, locBusy: false, locErr: false };
 const S = { L: null, step: 0, maps: new Map(), tiles: new Map(), stRegions: new Map(), res: ['auto', '55', '28', '9'].includes(store.get('gb.grid')) ? store.get('gb.grid') : 'auto', dsOK: false, ntiles: new Map(), xtiles: new Map(), dimg: new Map(), ds: null,
   cur: null, sel: null, here: null, playing: null, speed: 1, tz: store.get('gb.tz') === 'utc' ? 'utc' : 'local', stOn: store.get('gb.st') !== '0',
   op: Math.min(95, Math.max(30, +(store.get('gb.op') || 68))), lay: ['rain', 'temp', 'wind'].includes(store.get('gb.lay')) ? store.get('gb.lay') : 'pm', bm: store.get('gb.bm') === 'sat' ? 'sat' : 'map', wmaps: new Map(), wimg: new Map(), wcur: null, ser: null, serState: 'none', unit: store.get('gb.unit') === 'ug' ? 'ug' : 'aqi' };
@@ -739,7 +809,7 @@ const WP = { c: null, f: null, fw: 0, d: 6, parts: [], raf: 0 };
 function windStop(clear) { cancelAnimationFrame(WP.raf); WP.raf = 0; if (clear && WP.c) WP.c.getContext('2d').clearRect(0, 0, WP.c.width, WP.c.height); }
 function windParticles() {
   windStop(true);
-  if (S.lay !== 'wind' || !S.wcur || reduceMotion.matches || document.hidden) { if (WP.c) WP.c.hidden = true; return; }
+  if (S.lay !== 'wind' || !S.wcur || reduceMotion.matches || document.hidden || H.view === 'home') { if (WP.c) WP.c.hidden = true; return; }
   if (!WP.c) { WP.c = L.DomUtil.create('canvas', 'leaflet-zoom-hide'); WP.c.style.pointerEvents = 'none'; map.getPanes().overlayPane.appendChild(WP.c); }
   const sz = map.getSize(), c = WP.c, d = WP.d, K = 0.16; c.hidden = false;
   L.DomUtil.setPosition(c, map.containerPointToLayerPoint([0, 0])); c.width = sz.x; c.height = sz.y; c.style.width = sz.x + 'px'; c.style.height = sz.y + 'px';
@@ -866,7 +936,7 @@ async function setStep(k) {
   const tm = S.L.model.times; S.step = Math.max(0, Math.min(tm.length - 1, k)); $('slider').value = S.step;
   const t = tm[S.step], now = nearestStep(tm);
   $('when').innerHTML = `${esc(fmtT(t))}<span class="lead">${esc(leadText(t))}</span>`;
-  $('when2').textContent = browserUTC ? '' : fmtAlt(t); $('when2').hidden = browserUTC;
+  $('when2').textContent = browserUTC ? '' : T('same time: ', 'ตรงกับ ') + fmtAlt(t) + (S.tz === 'utc' ? T(' (your clock)', ' (เวลาของเครื่องคุณ)') : T(' (world time)', ' (เวลาสากล)')); $('when2').hidden = browserUTC;
   $('btnNow').hidden = S.step === now;
   $('slider').setAttribute('aria-valuetext', fmtT(t));
   for (const b of $('tabs').children) b.setAttribute('aria-pressed', String(+b.dataset.day === dayKey(t)));
@@ -954,14 +1024,14 @@ function chart(svg, ser, tm, lng) {   // ser: the series as shown (NowCast for t
 const WX = new Map();
 function wxAt(lat, lng) {
   const key = lat.toFixed(2) + ',' + lng.toFixed(2);
-  if (!WX.has(key)) WX.set(key, fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lng.toFixed(3)}&hourly=temperature_2m,precipitation,wind_speed_10m,wind_direction_10m&models=ecmwf_ifs&wind_speed_unit=ms&timeformat=unixtime&timezone=GMT&past_days=1&forecast_days=6`)
+  if (!WX.has(key)) WX.set(key, fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lng.toFixed(3)}&hourly=temperature_2m,precipitation,wind_speed_10m,wind_direction_10m,relative_humidity_2m&models=ecmwf_ifs&wind_speed_unit=ms&timeformat=unixtime&timezone=GMT&past_days=1&forecast_days=6`)
     .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-    .then(j => { const h = j.hourly, m = new Map(); h.time.forEach((t, k) => m.set(t * 1000, [h.temperature_2m[k], h.precipitation[k], h.wind_speed_10m ? h.wind_speed_10m[k] : null, h.wind_direction_10m ? h.wind_direction_10m[k] : null])); return { m, elev: j.elevation }; })
+    .then(j => { const h = j.hourly, m = new Map(); h.time.forEach((t, k) => m.set(t * 1000, [h.temperature_2m[k], h.precipitation[k], h.wind_speed_10m ? h.wind_speed_10m[k] : null, h.wind_direction_10m ? h.wind_direction_10m[k] : null, h.relative_humidity_2m ? h.relative_humidity_2m[k] : null])); return { m, elev: j.elevation }; })
     .catch(e => { WX.delete(key); throw e; }));
   return WX.get(key);
 }
 const fmtTC = v => (v == null ? '–' : v.toFixed(1) + ' °C');
-const fmtMM = v => (v == null ? '–' : (v < 10 ? v.toFixed(1) : String(Math.round(v))) + ' mm');
+const fmtMM = v => (v == null ? '–' : (v < 10 ? v.toFixed(1) : String(Math.round(v))) + ' ' + T('mm', 'มม.'));
 // temperature line and rain bars over the model's hours (the step shown marked)
 function wxChart(svg, wx, tm) {
   const W = svg.clientWidth || 350, H = 130, Pd = { l: 30, r: 30, t: 8, b: 16 }, te = wx.map(x => x && x[0]).filter(v => v != null), rn = wx.map(x => (x ? x[1] || 0 : 0));
@@ -1155,7 +1225,7 @@ function setDock(min, quiet) {
 }
 $('dockHide').onclick = () => setDock(!$('dock').classList.contains('min'));
 for (const b of $('unitSeg').children) b.onclick = () => setUnit(b.dataset.u);
-async function setUnit(u) { if (u === S.unit) return; S.unit = u; store.set('gb.unit', u); await loadWin(S.step); cityStrip(); scaleTicks(); placePill(); drawStations(); if (!$('drawer').hidden) renderDrawer(); }
+async function setUnit(u) { if (u === S.unit) return; S.unit = u; store.set('gb.unit', u); await loadWin(S.step); cityStrip(); scaleTicks(); placePill(); drawStations(); if (!$('drawer').hidden) renderDrawer(); renderHome(); }
 // numbers under the colour scale, at the edges of the six categories: the US AQI breakpoints (0-500) or their PM2.5
 // concentrations (US EPA 2024: 9.0, 35.4, 55.4, 125.4, 225.4 µg/m³; the top category is open-ended there), whichever unit is chosen beside it
 function scaleTicks() {
@@ -1326,7 +1396,132 @@ function texts() {
   utilTexts(); placePill(); resNote();
   if (!$('about').hidden) $('aboutBody').innerHTML = aboutHTML();
 }
-$('btnLang').onclick = () => { LANG = LANG === 'th' ? 'en' : 'th'; store.set('gb.lang', LANG); texts(); if (S.L && S.L.model) { dayTabs(); setStep(S.step); } cityStrip(); if (!$('pop').hidden) regList(); };
+$('btnLang').onclick = () => { LANG = LANG === 'th' ? 'en' : 'th'; store.set('gb.lang', LANG); texts(); renderHome(); if (S.L && S.L.model) { dayTabs(); setStep(S.step); } cityStrip(); if (!$('pop').hidden) regList(); };
+// ---- Home (owner, 14 Dec 2026: as on SEA-HAF): one place (my location or My place) in large type: the value now, the next
+// 24 h, the weather, the next 3 days, and the way to the map. The same values as the place panel (seriesAt, NowCast, daily
+// means, Open-Meteo ECMWF IFS); nothing is computed here that the panel does not. Phones open on Home, wider windows on the map
+// (the choice is kept)
+const isPhone = () => matchMedia('(max-width:899px)').matches;
+function homePlace() { if (H.place === 'mine' && S.here) return { ...S.here, kind: 'mine' }; if (H.loc) return { ...H.loc, kind: 'loc' }; return null; }
+const nearCity = (lat, lng) => { let b = null; for (const c of CITIES) { const d = km(lat, lng, c[3], c[4]); if (d <= 50 && (!b || d < b.d)) b = { c, d }; } return b; };
+// heat index: NWS (Rothfusz) from temperature and humidity, with the NWS levels (27, 32, 39, 52 °C = 80, 90, 103, 125 °F)
+function heatIdx(t, rh) {
+  if (t == null || rh == null) return null; const F = t * 9 / 5 + 32, R = Math.max(0, Math.min(100, rh)); let h = 0.5 * (F + 61 + (F - 68) * 1.2 + R * 0.094);
+  if ((h + F) / 2 >= 80) { h = -42.379 + 2.04901523 * F + 10.14333127 * R - 0.22475541 * F * R - 0.00683783 * F * F - 0.05481717 * R * R + 0.00122874 * F * F * R + 0.00085282 * F * R * R - 0.00000199 * F * F * R * R;
+    if (R < 13 && F >= 80 && F <= 112) h -= ((13 - R) / 4) * Math.sqrt((17 - Math.abs(F - 95)) / 17); else if (R > 85 && F >= 80 && F <= 87) h += ((R - 85) / 10) * ((87 - F) / 5); }
+  return (h - 32) * 5 / 9;
+}
+const HEAT_LV = [[26.7, 'Caution', 'เฝ้าระวัง'], [32.2, 'Extreme caution', 'เฝ้าระวังมาก'], [39.4, 'Danger', 'อันตราย'], [51.7, 'Extreme danger', 'อันตรายมาก']];
+const heatLvTxt = h => { let l = null; for (const x of HEAT_LV) if (h >= x[0]) l = x; return l ? T(l[1], l[2]) : T('No risk', 'ไม่มีความเสี่ยง'); };
+// a face in the band's colour: smile (good, moderate), straight (sensitive groups), frown (unhealthy), mask (very unhealthy up)
+function faceSVG(v) {
+  const b = bandOf(v), k = BANDS.indexOf(b), ink = 'rgba(0,0,0,.72)';
+  const mouth = k <= 1 ? '<path d="M22 38q10 9 20 0" fill="none" stroke-width="3.2" stroke-linecap="round"/>' : k === 2 ? '<line x1="23" y1="40" x2="41" y2="40" stroke-width="3.2" stroke-linecap="round"/>' : k === 3 ? '<path d="M22 43q10-8 20 0" fill="none" stroke-width="3.2" stroke-linecap="round"/>' : '';
+  const mask = k >= 4 ? '<path d="M13 34 Q32 29 51 34 L48 47 Q32 55 16 47 Z" fill="#f4f6f8" stroke="rgba(0,0,0,.4)" stroke-width="1.6"/><g stroke="#aeb7bb" stroke-width="1.6" stroke-linecap="round"><path d="M18 39 Q32 36 46 39M19 44 Q32 41 45 44"/></g>' : '';
+  return `<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="26" fill="${b[2]}" stroke="rgba(0,0,0,.18)" stroke-width="1.5"/><g stroke="${ink}" fill="${ink}"><circle cx="23.5" cy="26" r="3" stroke="none"/><circle cx="40.5" cy="26" r="3" stroke="none"/>${mouth}${mask}</g></svg>`;
+}
+// the hero's background: the band colour (darkened a little under white text, so small text keeps its contrast)
+const heroBg = b => (inkOn(b) === '#fff' ? `color-mix(in srgb, ${b[2]} 78%, #000)` : b[2]);
+function setView(v) {
+  H.view = v; store.set('gb.view', v); $('home').hidden = v !== 'home';
+  if (v === 'home') { windStop(true); if (S.playing) play(false); $('home').scrollTop = 0; renderHome(); if (H.place === 'loc') quietLocate(); }
+  else { map.invalidateSize(); grid.draw(); windParticles(); }
+}
+function homeLocate(quiet) {
+  if (!navigator.geolocation || H.locBusy) return; H.locBusy = true; H.locErr = false; if (!quiet) renderHome();
+  navigator.geolocation.getCurrentPosition(p => {
+    H.locBusy = false; const n = { lat: +p.coords.latitude.toFixed(3), lng: +p.coords.longitude.toFixed(3) }, moved = !H.loc || km(H.loc.lat, H.loc.lng, n.lat, n.lng) > 1;
+    H.loc = n; store.set('gb.loc', JSON.stringify(n)); if (!quiet) { H.place = 'loc'; store.set('gb.hplace', 'loc'); } if (moved || !quiet) renderHome();
+  }, () => { H.locBusy = false; if (!quiet) { H.locErr = true; renderHome(); } }, { timeout: 15000, maximumAge: 600e3 });
+}
+// where the browser already allows it, my location is renewed without asking
+function quietLocate() { if (navigator.permissions && navigator.permissions.query) navigator.permissions.query({ name: 'geolocation' }).then(r => { if (r.state === 'granted') homeLocate(true); }).catch(() => {}); }
+function homeChips() {
+  const p = homePlace(), c = [`<button class="hchip" type="button" data-hp="loc" aria-pressed="${!!p && p.kind === 'loc'}">📍 ${T('My location', 'ตำแหน่งของฉัน')}</button>`];
+  if (S.here) c.push(`<button class="hchip" type="button" data-hp="mine" aria-pressed="${!!p && p.kind === 'mine'}">★ ${esc(S.here.name ? (LANG === 'th' && S.here.nameTh ? S.here.nameTh : S.here.name) : T('My place', 'ที่ของฉัน'))}</button>`);
+  c.push(`<button class="hchip add" type="button" data-hp="add">＋ ${S.here ? T('Change My place', 'เปลี่ยนที่ของฉัน') : T('Add a place', 'เพิ่มสถานที่')}</button>`);
+  $('hChips').innerHTML = c.join(''); $('hChips').setAttribute('aria-label', T('Place shown', 'สถานที่ที่แสดง'));
+  for (const b of $('hChips').children) b.onclick = () => {
+    const k = b.dataset.hp;
+    if (k === 'add') { setView('map'); showHint(T('Search for a place or tap the map, then press ★ in its panel: it shows on Home.', 'ค้นหาสถานที่หรือแตะบนแผนที่ แล้วกด ★ ในแผงข้อมูล สถานที่นั้นจะแสดงในหน้าหลัก')); $('q').focus(); return; }
+    if (k === 'loc' && !H.loc) { homeLocate(false); return; }
+    H.place = k; store.set('gb.hplace', k); renderHome();
+  };
+}
+function homeTexts() {
+  $('hUnit').textContent = AQ() ? 'AQI' : 'µg/m³'; $('hUnit').title = T('Unit: US AQI or µg/m³', 'หน่วย: US AQI หรือ µg/m³'); $('hUnit').setAttribute('aria-label', $('hUnit').title);
+  $('hLang').textContent = LANG === 'th' ? 'EN' : 'ไทย'; $('hLang').setAttribute('aria-label', T('ภาษาไทย', 'English'));
+  $('hMapT').textContent = T('Map', 'แผนที่'); $('hMap').setAttribute('aria-label', T('Open the map', 'เปิดแผนที่'));
+  $('btnHome').title = T('Home: the forecast where you are', 'หน้าหลัก: พยากรณ์ ณ ที่ของคุณ'); $('btnHome').setAttribute('aria-label', T('Home', 'หน้าหลัก'));
+  $('hLinks').innerHTML = `<button class="hlink" type="button" id="hlMap"><span aria-hidden="true">🗺️</span><span><b>${T('Open the PM2.5 map', 'เปิดแผนที่ฝุ่น')}</b><small>${T('The world, rain, temperature, wind', 'ทั้งโลก ฝน อุณหภูมิ ลม')}</small></span></button>` +
+    `<button class="hlink" type="button" id="hlRank"><span aria-hidden="true">📊</span><span><b>${T('City ranking', 'อันดับเมือง')}</b><small>${T('Where the air is worst now', 'ที่ไหนอากาศแย่ที่สุดตอนนี้')}</small></span></button>`;
+  $('hlMap').onclick = () => { const p = homePlace(); setView('map'); if (p) openPlace({ lat: p.lat, lng: p.lng, name: p.name || null, nameTh: p.nameTh || null, mine: p.kind === 'loc' }, 6); };
+  $('hlRank').onclick = () => { setView('map'); toggleRank(true); };
+  $('hSrc').innerHTML = `<summary>ⓘ ${T('Where these values come from', 'ที่มาของค่าเหล่านี้')}</summary>
+    <p>${T('PM2.5: NASA GMAO GEOS-FP, the hourly forecast of the cell holding this place (grid as on the map), raw model, not corrected with measurements. The big number is the US EPA NowCast of the last 12 hours (the hourly AQI of AirNow); with µg/m³ it is the hourly model value. Day cards: the 24-h mean, as the US EPA categories are set for it.', 'PM2.5: NASA GMAO GEOS-FP พยากรณ์รายชั่วโมงของช่องกริดที่มีจุดนี้ (กริดเดียวกับแผนที่) เป็นค่าแบบจำลองดิบ ยังไม่ปรับแก้ด้วยค่าตรวจวัด ตัวเลขใหญ่คือ NowCast ของ US EPA จาก 12 ชม. ล่าสุด (AQI รายชั่วโมงแบบ AirNow) เมื่อเลือกหน่วย µg/m³ เป็นค่าแบบจำลองรายชั่วโมง การ์ดรายวันเป็นค่าเฉลี่ย 24 ชม. เพราะเกณฑ์ของ US EPA กำหนดไว้สำหรับค่าเฉลี่ยนี้')}</p>
+    <p>${T('Weather: ECMWF IFS HRES (9 km, hourly) through Open-Meteo, raw model; the heat index is the NWS formula with its levels, from that temperature and humidity, not checked against measurements here. Measured nearby: the nearest OpenAQ station within 25 km, as reported.', 'อากาศ: ECMWF IFS HRES (9 กม. รายชั่วโมง) ผ่าน Open-Meteo เป็นค่าแบบจำลองดิบ ดัชนีความร้อนใช้สูตรและระดับของ NWS จากอุณหภูมิและความชื้นนั้น ยังไม่ได้ตรวจกับค่าตรวจวัดในระบบนี้ ค่าวัดใกล้เคียง: สถานี OpenAQ ที่ใกล้ที่สุดในรัศมี 25 กม. ตามที่รายงาน')}</p>`;
+}
+function homeOff(on) { for (const id of ['hNext', 'hWx', 'hDays']) $(id).hidden = !on; }
+async function renderHome() {
+  if (H.view !== 'home') return;
+  homeTexts(); homeChips(); const hero = $('hHero'); hero.style.removeProperty('--hb'); hero.style.removeProperty('--hi');
+  if (!S.L || !S.L.model) { homeOff(false); hero.innerHTML = `<p style="margin:8px 0">${S.loadFailed ? T('The forecast could not be loaded. It is tried again by itself.', 'โหลดข้อมูลพยากรณ์ไม่สำเร็จ ระบบจะลองใหม่เอง') : T('Loading the forecast…', 'กำลังโหลดพยากรณ์…')}</p>`; return; }
+  const p = homePlace();
+  if (!p) { homeOff(false);
+    hero.innerHTML = `<h2 id="hTitle">${T('PM2.5 where you are', 'PM2.5 ที่ที่คุณอยู่')}</h2><div class="hask">
+      <button class="btn" type="button" id="hLoc">${H.locBusy ? T('Finding your location…', 'กำลังหาตำแหน่ง…') : '📍 ' + T('Show PM2.5 at my location', 'แสดง PM2.5 ที่ตำแหน่งของฉัน')}</button>
+      ${H.locErr ? `<p class="small" style="margin:0">${T('Your location could not be found. Allow location for this page, or pick a place on the map.', 'หาตำแหน่งของคุณไม่ได้ อนุญาตตำแหน่งให้หน้านี้ หรือเลือกสถานที่บนแผนที่')}</p>` : ''}
+      <p class="small muted" style="margin:0">${T('Your location stays in this browser; it is not sent anywhere except to the weather service, rounded, for the forecast.', 'ตำแหน่งของคุณเก็บไว้ในเบราว์เซอร์นี้เท่านั้น ส่งไปที่บริการพยากรณ์อากาศแบบปัดเศษเพื่อขอพยากรณ์เท่านั้น')}</p></div>`;
+    $('hLoc').onclick = () => homeLocate(false); return; }
+  const m = S.L.model, key = `${p.lat},${p.lng}|${m.run}|${m.built}|${SRES()}`, gen = ++H.gen;
+  if (H.key !== key || !H.pr) { H.key = key; H.pr = seriesAt(p.lat, p.lng); H.pr.catch(() => { if (H.key === key) H.pr = null; }); }
+  const city = p.name ? null : nearCity(p.lat, p.lng), title = p.name ? (LANG === 'th' && p.nameTh ? p.nameTh : p.name) : city ? T(`Near ${city.c[0]}`, `ใกล้${city.c[1]}`) : coordName(p.lat, p.lng);
+  const top = `<div class="hl">${p.kind === 'loc' ? '📍 ' + T('My location', 'ตำแหน่งของฉัน') : '★ ' + T('My place', 'ที่ของฉัน')} · ${coordName(p.lat, p.lng)}</div><h2 id="hTitle">${esc(title)}</h2>`;
+  let ser; try { ser = await H.pr; } catch (e) { ser = null; } if (gen !== H.gen) return;
+  if (!ser) { homeOff(false); hero.innerHTML = top + `<p>${T('The forecast for this place could not be loaded.', 'โหลดพยากรณ์ของจุดนี้ไม่สำเร็จ')}</p>`; return; }
+  const tm = m.times, k0 = nearestStep(tm), disp = shown(ser), v = disp[k0];
+  if (v == null) { homeOff(false); hero.innerHTML = top + `<p>${T('No model value here.', 'ไม่มีค่าแบบจำลองที่จุดนี้')}</p>`; return; }
+  const b = bandOf(v), nc = ncSeries(ser)[k0], w24 = stepH() === 1 ? ser.slice(Math.max(0, k0 - 23), k0 + 1).filter(x => x != null) : [], m24 = w24.length >= 18 ? w24.reduce((a, x) => a + x, 0) / w24.length : null;
+  hero.style.setProperty('--hb', heroBg(b)); hero.style.setProperty('--hi', inkOn(b));
+  const sub = [AQ() ? (nc != null ? `NowCast ${fmt(nc)} µg/m³` : '') : '', `${T('1-h value', 'ค่า 1 ชม.')} ${fmt(ser[k0])}`, m24 != null ? `${T('24-h mean', 'เฉลี่ย 24 ชม.')} ${fmt(m24)}` : ''].filter(Boolean).join(' · ') + (AQ() ? '' : ' µg/m³');
+  hero.innerHTML = top + `<div class="hbig">${faceSVG(v)}<b class="tnum">${UN(v)}</b><span class="u">${AQ() ? 'US AQI<br>NowCast 12 ' + T('h', 'ชม.') : 'µg/m³<br>' + T('hourly', 'รายชั่วโมง')}</span></div>
+    <span class="hband">${T(b[3], b[4])}</span><p class="hsub tnum">${sub}</p>
+    <p class="hmeta tnum">${esc(fmtT(tm[k0]))} · ${runTxt(m)} · ${T('grid', 'กริด')} ${resName(ser.res || SRES())}</p>
+    <div class="hadv">${T(...ADVICE[b[0]])}</div><p class="hst" id="hSt"></p><p class="hmeta">${rawNote()}</p>`;
+  // the next 24 h, every 3 h, as shown
+  const ks = Array.from({ length: 8 }, (_, j) => k0 + (j + 1) * (stepH() < 3 ? 3 : 1)).filter(k => k < tm.length && disp[k] != null);
+  const uv = x => (AQ() ? aqiOf(x) : x), topV = Math.max(AQ() ? 150 : 55.4, ...ks.map(k => uv(disp[k]))) * 1.1;
+  const hh = t => new Date(t).toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: TZ() });
+  $('hNext').innerHTML = `<h3>${AQ() ? T('NowCast AQI, the next 24 h', 'NowCast AQI ใน 24 ชม. ข้างหน้า') : T('Hourly PM2.5, the next 24 h', 'PM2.5 รายชั่วโมง 24 ชม. ข้างหน้า')}<small>${T('every 3 h', 'ทุก 3 ชม.')}</small></h3>
+    <div class="hstrip">${ks.map(k => `<button type="button" data-k="${k}" title="${esc(fmtT(tm[k]))}: ${esc(UV(disp[k]))}"><small class="tnum">${esc(hh(tm[k]))}</small><span class="htrack"><i style="top:${(100 * (1 - Math.min(1, uv(disp[k]) / topV))).toFixed(1)}%;background:${bandOf(disp[k])[2]}"></i></span><b class="tnum">${UN(disp[k])}</b></button>`).join('')}</div>`;
+  for (const x of $('hNext').querySelectorAll('[data-k]')) x.onclick = () => { setView('map'); openPlace({ lat: p.lat, lng: p.lng, name: p.name || null, nameTh: p.nameTh || null, mine: p.kind === 'loc' }, 6); setStep(+x.dataset.k); };
+  // the next 3 days: the 24-h mean (the US EPA categories are set for it) and the peak as shown
+  const days = dailyMeans(ser, disp, tm).slice(0, 3), today = dayKey(Date.now()), tomorrow = dayKey(Date.now() + 864e5);
+  $('hDays').innerHTML = `<h3>${T('The next 3 days', 'PM2.5 ล่วงหน้า 3 วัน')}<small>${T('24-h mean', 'เฉลี่ย 24 ชม.')}</small></h3><div class="hdays">${days.map(x => { const bb = bandOf(x.m);
+    return `<button class="hday" type="button" data-day="${x.d}"><b>${x.d === today ? T('Today', 'วันนี้') : x.d === tomorrow ? T('Tomorrow', 'พรุ่งนี้') : esc(dayName(x.t))}</b><span class="dv tnum" style="background:${bb[2]};color:${inkOn(bb)}">${UN(x.m)}</span><small>${T(bb[3], bb[4])}</small><small class="tnum">${AQ() && stepH() < 3 ? T('peak NowCast', 'NowCast สูงสุด') : T('peak hour', 'สูงสุดรายชม.')} ${UN(x.pk)}</small><small class="tnum hdw"></small></button>`; }).join('')}</div>`;
+  for (const x of $('hDays').querySelectorAll('[data-day]')) x.onclick = () => { setView('map'); openPlace({ lat: p.lat, lng: p.lng, name: p.name || null, nameTh: p.nameTh || null, mine: p.kind === 'loc' }, 6); goDay(+x.dataset.day); };
+  // the weather of this hour
+  const tile = (lbl, val, note) => `<div class="htile"><small>${lbl}</small><b class="tnum">${val}</b>${note ? `<i>${note}</i>` : ''}</div>`;
+  const wxTiles = q => { const hi = q ? heatIdx(q[0], q[4]) : null;
+    return tile(T('Temperature', 'อุณหภูมิ'), q && q[0] != null ? Math.round(q[0]) + ' °C' : '–') + tile(T('Rain, 1 h', 'ฝน 1 ชม.'), fmtMM(q && q[1])) +
+      tile(T('Wind, 10 m', 'ลม 10 ม.'), q && q[2] != null ? q[2].toFixed(1) + ' ' + T('m/s', 'ม./วิ.') : '–', q && q[2] != null && q[3] != null ? T('from', 'จากทิศ') + ' ' + fromDir(q[3]) : '') +
+      tile(T('Humidity', 'ความชื้น'), q && q[4] != null ? Math.round(q[4]) + ' %' : '–') + tile(T('Heat index', 'ดัชนีความร้อน'), hi != null ? Math.round(hi) + ' °C' : '–', hi != null ? heatLvTxt(hi) : '') +
+      tile(T('Rain today', 'ฝนวันนี้'), q && q.day != null ? fmtMM(q.day) : '–'); };
+  $('hWx').innerHTML = wxTiles(null); homeOff(true);
+  wxAt(p.lat, p.lng).then(W => { if (gen !== H.gen) return; const t = Math.floor(Date.now() / 3600e3) * 3600e3, q = W.m.get(t) ? [...W.m.get(t)] : null;
+    if (q) { let r = 0, n = 0; for (const [tt, x] of W.m) if (dayKey(tt) === today && tt <= t) { r += x[1] || 0; n++; } q.day = n ? r : null; }
+    $('hWx').innerHTML = wxTiles(q);
+    for (const el of $('hDays').querySelectorAll('[data-day]')) { const d = +el.dataset.day, vs = []; for (const [tt, x] of W.m) if (dayKey(tt) === d) vs.push(x);
+      if (vs.length < 18) continue; const te = vs.map(x => x[0]).filter(x => x != null), r = vs.reduce((a, x) => a + (x[1] || 0), 0);
+      if (te.length) el.querySelector('.hdw').textContent = `${Math.round(Math.max(...te))}°/${Math.round(Math.min(...te))}° · ${fmtMM(r)}`; }
+  }).catch(() => { if (gen === H.gen) $('hWx').insertAdjacentHTML('beforeend', `<p class="small muted" style="grid-column:1/-1;margin:0">${T('The weather forecast could not be loaded.', 'โหลดพยากรณ์อากาศไม่สำเร็จ')}</p>`); });
+  nearestStation(p.lat, p.lng).then(ns => { if (gen !== H.gen || !$('hSt')) return; if (!ns) { $('hSt').textContent = T('No station within 25 km reported in the last 3 hours.', 'ไม่มีสถานีในรัศมี 25 กม. ที่รายงานใน 3 ชม. ที่ผ่านมา'); return; }
+    const [, , sv, st] = ns.row; $('hSt').textContent = T(`Measured nearby: ${UV(sv)}, ${T(bandOf(sv)[3], bandOf(sv)[4])} (${ns.d.toFixed(0)} km, ${fmtH(st * 60e3)}, OpenAQ)`, `ค่าวัดใกล้เคียง: ${UV(sv)} ${bandOf(sv)[4]} (ห่าง ${ns.d.toFixed(0)} กม. วัดเมื่อ ${fmtH(st * 60e3)} OpenAQ)`); });
+}
+$('btnHome').onclick = () => setView('home');
+$('hMap').onclick = () => setView('map');
+$('hLang').onclick = () => $('btnLang').click();
+$('hUnit').onclick = () => setUnit(AQ() ? 'ug' : 'aqi');
 // ---- refresh (as on SEA-HAF): reads latest.json again; a new model run or new station data replace what the page holds,
 // and the map goes to the current time. Nothing else is fetched: the step shown (+ one), and the stations in view
 let toastT = 0; function toast(msg, ms = 5000) { const el = $('toast'); el.textContent = msg; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), ms); }
@@ -1358,6 +1553,7 @@ async function refresh(auto = false) {
     const k = !auto || atNow || tOld == null ? nearestStep(L.model.times) : (i => (i >= 0 ? i : nearestStep(L.model.times)))(L.model.times.indexOf(tOld));
     texts(); await setStep(k); if (newRun) grid.draw(); if (newSt) drawStations(); dockH();
     if (newRun && S.sel && !$('drawer').hidden) openPlace(S.sel);
+    renderHome();
     if (auto) { toast(newRun ? T(`New data loaded: ${runTxt(L.model)}.`, `โหลดข้อมูลใหม่แล้ว: ${runTxt(L.model)}`) : newSt ? T('New station data loaded.', 'โหลดข้อมูลสถานีชุดใหม่แล้ว') : T('New ECMWF weather run loaded.', 'โหลดข้อมูลอากาศ ECMWF รอบใหม่แล้ว'), 5000); return; }
     const nx = new Date(Math.floor(Date.now() / 3600e3) * 3600e3 + 3600e3 + 35 * 60e3).toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit', timeZone: TZ() });
     toast(newRun ? T(`Updated to the run ${runTxt(L.model)}.`, `อัปเดตเป็นรอบ ${runTxt(L.model)} แล้ว`)
@@ -1379,7 +1575,7 @@ async function autoCheck() {
   await refresh(true);
   const h = Math.floor(Date.now() / 3600e3);
   if (h !== AUTO.hour && !S.playing && S.L && S.L.model) { const tm = S.L.model.times, was = tm.reduce((b, t, k) => (Math.abs(t - AUTO.hour * 3600e3) < Math.abs(tm[b] - AUTO.hour * 3600e3) ? k : b), 0);
-    setStep(S.step === was ? nearestStep(tm) : S.step); }   // also renews the "+2 h" labels
+    setStep(S.step === was ? nearestStep(tm) : S.step); renderHome(); }   // also renews the "+2 h" labels
   AUTO.hour = h;
 }
 setInterval(autoCheck, 3 * 60e3);
@@ -1391,11 +1587,11 @@ window.addEventListener('online', () => autoCheck());
   for (const b of $('resRow').children) b.setAttribute('aria-pressed', String(b.dataset.res === S.res));
   $('btnWorld').hidden = atWorld(); $('speed').textContent = '1×';
   if (!store.get('gb.hint')) $('hint').hidden = false;
-  texts(); cityStrip(); dockH();
+  texts(); cityStrip(); dockH(); setView(['home', 'map'].includes(store.get('gb.view')) ? store.get('gb.view') : isPhone() ? 'home' : 'map');
   try { const r = await fetch('latest.json?ts=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); S.L = await r.json(); S.wxRun = S.wxShown = S.L.wx && S.L.wx.run; }
-  catch (e) { S.loadFailed = true; $('when').textContent = T('The forecast could not be loaded.', 'โหลดข้อมูลพยากรณ์ไม่สำเร็จ'); return; }
+  catch (e) { S.loadFailed = true; $('when').textContent = T('The forecast could not be loaded.', 'โหลดข้อมูลพยากรณ์ไม่สำเร็จ'); renderHome(); return; }
   if (!S.L.model) { $('when').textContent = T('No forecast yet.', 'ยังไม่มีข้อมูลพยากรณ์'); texts(); return; }
-  $('slider').max = S.L.model.times.length - 1; texts(); dayTabs(); await setStep(nearestStep(S.L.model.times)); drawStations(); setRes(S.res); checkDs(); dockH(); lockWorld();
+  $('slider').max = S.L.model.times.length - 1; texts(); dayTabs(); await setStep(nearestStep(S.L.model.times)); drawStations(); setRes(S.res); checkDs(); dockH(); lockWorld(); renderHome();
 })();
 </script>
 </body>
