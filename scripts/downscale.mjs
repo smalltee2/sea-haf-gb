@@ -1,0 +1,77 @@
+// Sub-grid anomalies of the 9-km downscaling (see the downscaling block of scripts/grid.mjs): reads the static covariates of
+// data/static (scripts/build_cov.py) and writes, for each 10° tile with land, the anomaly codes of its fine cells to
+// <DATA>/ds/x/<ty>_<tx>.bin (deflated Int8 [k][row][col], the layout of ftileRange) and <DATA>/ds/x.json (the list of tiles).
+// The files depend only on the covariates, so they are rebuilt only when data/static/cov.json changes. The page multiplies the
+// bilinear GEOS-FP value by exp(Σ β x) with the β of data/downscale.json (scripts/fit_downscale.mjs); a tile without a file has
+// factor 1 (sea, ice).
+// Run: node scripts/downscale.mjs [--force]
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import { FGRID, XNAMES, XSCALE, ftileRange, fineOf } from './grid.mjs';
+
+const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'), DATA = process.env.GB_DATA || path.join(ROOT, 'data');
+const STATIC = process.env.GB_STATIC || path.join(ROOT, 'data', 'static');
+export const BOX = 7;   // fine cells (about 60 × 75 km at the equator): about the area GEOS-FP's own cells and interpolation smooth over
+
+/** covariates in physical units on the fine grid: { pop: ln(1 + people/km²), elev: km (sea 0), light: 0–1 } (Float32Array) */
+export async function loadCov(dir = STATIC) {
+  const n = FGRID.ny * FGRID.nx, rd = async f => zlib.inflateSync(await fs.readFile(path.join(dir, `cov-${f}.bin`)));
+  const p = await rd('pop'), e = await rd('elev'), l = await rd('light');
+  if (p.length !== n || e.length !== 2 * n || l.length !== n) throw new Error('covariate files do not match the fine grid');
+  const pop = new Float32Array(n), elev = new Float32Array(n), light = new Float32Array(n);
+  for (let k = 0; k < n; k++) { pop[k] = p[k] / 25; elev[k] = Math.max(0, e.readUInt16LE(2 * k) - 500) / 1000; light[k] = l[k] / 255; }
+  return { pop, elev, light };
+}
+
+/** a - mean of the BOX × BOX cells around each cell (columns wrap around the date line, rows are cut at the poles) */
+export function anomaly(a, ny = FGRID.ny, nx = FGRID.nx, box = BOX) {
+  const h = box >> 1, tmp = new Float32Array(ny * nx), out = new Float32Array(ny * nx), col = new Float64Array(ny);
+  for (let J = 0; J < ny; J++) {            // along rows: running sum with wrap
+    const r = J * nx; let s = 0;
+    for (let d = -h; d <= h; d++) s += a[r + ((d % nx) + nx) % nx];
+    for (let I = 0; I < nx; I++) { tmp[r + I] = s / box; s += a[r + (I + h + 1) % nx] - a[r + ((I - h) % nx + nx) % nx]; }
+  }
+  for (let I = 0; I < nx; I++) {            // along columns: cut at the edges
+    for (let J = 0; J < ny; J++) col[J] = tmp[J * nx + I];
+    let s = 0, c = 0; for (let J = 0; J <= Math.min(ny - 1, h); J++) { s += col[J]; c++; }
+    for (let J = 0; J < ny; J++) {
+      out[J * nx + I] = a[J * nx + I] - s / c;
+      const add = J + h + 1, del = J - h; if (add < ny) { s += col[add]; c++; } if (del >= 0) { s -= col[del]; c--; }
+    }
+  }
+  return out;
+}
+
+/** anomaly codes on the whole fine grid: array of Int8Array (one per XNAMES) */
+export function anomalyCodes(cov) {
+  return XNAMES.map((name, k) => { const x = anomaly(cov[name]), c = new Int8Array(x.length);
+    for (let q = 0; q < x.length; q++) c[q] = Math.max(-127, Math.min(127, Math.round(x[q] * XSCALE[k]))); return c; });
+}
+/** anomaly codes at a point */
+export const xAt = (X, lat, lon) => { const [J, I] = fineOf(lat, lon), q = J * FGRID.nx + I; return X.map(c => c[q]); };
+
+/** tile file of [ty, tx] (Buffer, deflated) or null when every code is 0 */
+export function tileFile(X, ty, tx) {
+  const { J0, nr, I0, nc } = ftileRange(ty, tx), out = new Int8Array(X.length * nr * nc); let p = 0, any = false;
+  for (const c of X) for (let r = 0; r < nr; r++) for (let q = 0; q < nc; q++) { const v = c[(J0 + r) * FGRID.nx + I0 + q]; out[p++] = v; if (v) any = true; }
+  return any ? zlib.deflateSync(Buffer.from(out.buffer), { level: 9 }) : null;
+}
+
+async function main() {
+  const meta = JSON.parse(await fs.readFile(path.join(STATIC, 'cov.json'), 'utf8').catch(() => 'null'));
+  if (!meta) return console.log('downscale: no covariates in data/static yet (run the "Static covariates" workflow)');
+  const dir = path.join(DATA, 'ds'), old = JSON.parse(await fs.readFile(path.join(dir, 'x.json'), 'utf8').catch(() => 'null'));
+  const stamp = meta.built || JSON.stringify(meta).length;
+  if (old && old.cov === stamp && !process.argv.includes('--force')) return console.log('downscale: anomaly tiles up to date');
+  const t0 = Date.now(), X = anomalyCodes(await loadCov());
+  await fs.rm(path.join(dir, 'x'), { recursive: true, force: true }); await fs.mkdir(path.join(dir, 'x'), { recursive: true });
+  const tiles = []; let bytes = 0;
+  for (let ty = 0; ty < 18; ty++) for (let tx = 0; tx < 36; tx++) {
+    const b = tileFile(X, ty, tx); if (!b) continue;
+    await fs.writeFile(path.join(dir, 'x', `${ty}_${tx}.bin`), b); tiles.push(`${ty}_${tx}`); bytes += b.length;
+  }
+  await fs.writeFile(path.join(dir, 'x.json'), JSON.stringify({ cov: stamp, built: Date.now(), box: BOX, names: XNAMES, scale: XSCALE, tiles }));
+  console.log(`downscale: ${tiles.length} anomaly tiles, ${(bytes / 1e6).toFixed(1)} MB, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+}
+if (import.meta.url === `file://${process.argv[1]}`) main().catch(e => { console.log(`downscale: failed: ${e.message}`); if (process.env.GITHUB_ACTIONS) console.log(`::warning title=Downscale::${e.message}`); });

@@ -53,7 +53,7 @@ Tests: `node --test scripts/*.test.mjs`.
 
 ## Scores against the stations
 
-Every hour `scripts/pairs.mjs` puts each new OpenAQ value beside the GEOS-FP value of the same cell and time in the runs kept
+Every hour `scripts/pairs.mjs` puts each new OpenAQ value beside the GEOS-FP value at the station (bilinear on the model's own 0.25° × 0.3125° grid; the first logs of 13 Dec 2026 took the 0.5° map cell and are no longer scored) and time in the runs kept
 in the cache (the newest 11: lead days 1–10; the page shows days 1–5, days 6–10 are only scored), and the workflow adds the file to the branch `history` (`pairs/pairs-YYYYMMDD-HH.csv.gz`,
 last 35 days). Every 6 h `scripts/score.mjs` scores them by region and lead day into `score.json` (published, not yet shown on
 the page): bias, RMSE and correlation of the hourly pairs, and of the 24-h means (station-days with at least 18 hours) the high
@@ -61,8 +61,29 @@ days above 35.4 µg/m³ caught and missed and the false alarms. Rerun any time w
 the branch. The station values are taken as reported (low-cost sensors and reference monitors mixed), so the scores describe
 the model against what the page shows beside it, not against reference monitors only.
 
+## Finer grids: 28 km and 9 km (test)
+
+Below the 55-km world map the page can show, at zoom 5 and closer, GEOS-FP's own 0.25° × 0.3125° cells (28 km; files
+`g/<run>/n/<ty>_<tx>.bin`, one per 10° tile, with a margin of one cell) or a **9-km downscaling (test)**: each model cell is
+split into 3 × 3 cells, the value is the bilinear model value × a factor `exp(Σ β x)` (kept within 0.5–2), where `x` are the
+cell's sub-grid anomalies (the cell minus the mean of the 7 × 7 cells around it) of
+
+- population density, ln(1 + people per km²): GHS-POP R2023A, epoch 2020, 30″ (European Commission JRC, CC BY 4.0);
+- surface elevation in km (sea 0): ETOPO 2022, 60″ (NOAA NCEI);
+- night lights: VIIRS Black Marble from NASA GIBS (satellite).
+
+`scripts/build_cov.py` (workflow "Static covariates", run once) puts them on the fine grid in `data/static/`;
+`scripts/downscale.mjs` writes the anomaly tiles (`ds/x/`). `scripts/fit_downscale.mjs` fits β once a day, for local day and
+night apart, by ridge regression of ln(obs + 1) − ln(model + 1) on the anomalies (one mean per station, the last 14 days of
+pairs), and tests it by leaving out one region at a time: β is used only when, over the left-out regions, the 9-km values have
+a lower RMSE than the interpolated model, catch at least as many hours above 35.4 µg/m³ and have no larger false-alarm share.
+Otherwise β = 0 and the 9-km layer is the model interpolated; the page says which (`ds/fit.json`). The intercept (the model's
+mean bias) is never applied: the factor only spreads the model's value inside its cells. A daily satellite AOD pattern is the
+next input to test; it is kept only if the same test gains.
+
 ## Sources and credits
 
 - GEOS-FP: NASA Global Modeling and Assimilation Office (GMAO), https://gmao.gsfc.nasa.gov/GMAO_products/
 - OpenAQ: https://openaq.org (data under the licences of the original providers)
+- GHS-POP R2023A: European Commission, Joint Research Centre (CC BY 4.0); ETOPO 2022: NOAA NCEI; VIIRS Black Marble: NASA (GIBS)
 - Base map: Esri World Light/Dark Gray Canvas (© Esri, HERE, Garmin, © OpenStreetMap contributors); Leaflet

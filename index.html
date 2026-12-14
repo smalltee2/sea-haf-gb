@@ -131,6 +131,12 @@ a{color:var(--accent)}
   <input class="slider" id="slider" type="range" min="0" max="0" value="0" aria-label="Forecast time">
   <div class="dchips" id="dchips"></div>
   <div class="lgline" id="lgline" aria-hidden="true"></div>
+  <div class="dchips" id="resRow" role="group" aria-label="Grid">
+    <button class="dchip" type="button" data-res="55" aria-pressed="false">55 km</button>
+    <button class="dchip" type="button" data-res="28" aria-pressed="false">28 km</button>
+    <button class="dchip" type="button" data-res="9" aria-pressed="false">9 km</button>
+  </div>
+  <p class="small muted" id="resNote" style="margin:4px 0 0"></p>
 </div>
 
 <nav class="tabs" role="tablist" aria-label="Views">
@@ -171,6 +177,41 @@ const BANDS = [
   ['hazardous', Infinity, '#7e0023', 'Hazardous', 'อันตราย'],
 ];
 const bandOf = v => BANDS.find(b => Math.round(v * 10) / 10 <= b[1]);
+// detail: GEOS-FP's own grid (28 km) and the 9-km downscaling (test)
+const encode = v => (v >= 0 && Number.isFinite(v) ? Math.min(254, Math.round(8 * Math.sqrt(v))) : MISSING);
+const NGRID = { lat0: -90, dlat: 0.25, ny: 721, lon0: -180, dlon: 0.3125, nx: 1152 };
+const FSUB = 3;
+function ntileRange(ty, tx) {
+  const own0 = 40 * ty, own1 = Math.min(NGRID.ny - 1, 40 * ty + 39 + (ty === 17 ? 1 : 0));
+  const j0 = Math.max(0, own0 - 1), j1 = Math.min(NGRID.ny - 1, own1 + 1), cols = [];
+  for (let i = 32 * tx - 1; i <= 32 * tx + 32; i++) cols.push(((i % NGRID.nx) + NGRID.nx) % NGRID.nx);
+  return { j0, j1, own0, own1, cols };
+}
+function bilinear(get, lat, lon) {
+  const fy = (lat - NGRID.lat0) / NGRID.dlat, L = ((((lon + 180) % 360) + 360) % 360) - 180, fx = (L - NGRID.lon0) / NGRID.dlon;
+  const j = Math.max(0, Math.min(NGRID.ny - 2, Math.floor(fy))), i = Math.floor(fx), wy = Math.min(1, Math.max(0, fy - j)), wx = fx - i;
+  const i0 = ((i % NGRID.nx) + NGRID.nx) % NGRID.nx, i1 = (i0 + 1) % NGRID.nx;
+  const a = get(j, i0), b = get(j, i1), c = get(j + 1, i0), d = get(j + 1, i1);
+  if (a == null || b == null || c == null || d == null) return null;
+  return (a * (1 - wx) + b * wx) * (1 - wy) + (c * (1 - wx) + d * wx) * wy;
+}
+const FGRID = { ny: NGRID.ny * FSUB, nx: NGRID.nx * FSUB, dlat: NGRID.dlat / FSUB, dlon: NGRID.dlon / FSUB };
+const XSCALE = [16, 100, 127];
+const DSCLIP = [0.5, 2];
+function dsFactor(x, beta) {
+  let s = 0; for (let k = 0; k < XSCALE.length; k++) s += (beta[k] || 0) * x[k] / XSCALE[k];
+  return Math.min(DSCLIP[1], Math.max(DSCLIP[0], Math.exp(s)));
+}
+const isDay = (tMs, lon) => { const h = (((tMs / 3600e3 + lon / 15) % 24) + 24) % 24; return h >= 6 && h < 18; };
+const fineOf = (lat, lon) => {
+  const L = ((((lon + 180) % 360) + 360) % 360) - 180;
+  return [Math.min(FGRID.ny - 1, Math.max(0, Math.round((lat + 90) / FGRID.dlat) + 1)), ((Math.round((L + 180) / FGRID.dlon) + 1) % FGRID.nx + FGRID.nx) % FGRID.nx];
+};
+const fineCentre = (J, I) => [-90 + (J - 1) * FGRID.dlat, ((((-180 + (I - 1) * FGRID.dlon) + 180) % 360) + 360) % 360 - 180];
+function ftileRange(ty, tx) {
+  const { own0, own1 } = ntileRange(ty, tx);
+  return { J0: FSUB * own0, nr: FSUB * (own1 - own0 + 1), I0: FSUB * 32 * tx, nc: FSUB * 32 };
+}
 // ---- page
 const $ = id => document.getElementById(id);
 const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
@@ -193,7 +234,7 @@ const ADVICE = {
   vunhealthy: ['Everyone: avoid long or heavy exertion outdoors. Sensitive groups: stay indoors and keep activity light.', 'ทุกคนควรงดกิจกรรมกลางแจ้งที่หนักหรือนาน กลุ่มเสี่ยงควรอยู่ในอาคาร'],
   hazardous: ['Everyone: avoid all physical activity outdoors.', 'ทุกคนควรงดกิจกรรมกลางแจ้งทั้งหมด'],
 };
-const S = { L: null, step: 0, maps: new Map(), tiles: new Map(), stRegions: new Map(), sel: null, here: null, view: 'here', playing: null };
+const S = { L: null, step: 0, maps: new Map(), tiles: new Map(), res: store.get('gb.res') || '55', ntiles: new Map(), xtiles: new Map(), dimg: new Map(), ds: null, stRegions: new Map(), sel: null, here: null, view: 'here', playing: null };
 async function inflate(url) {
   const r = await fetch(url); if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + url);
   return new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
@@ -212,8 +253,75 @@ async function loadStep(k) {
   if (!S.maps.has(k)) S.maps.set(k, inflate(S.L.model.dir + 's' + String(k).padStart(2, '0') + '.bin').then(codes => ({ codes, img: imageOf(codes) })));
   return S.maps.get(k);
 }
+// ---- detail (28 km: GEOS-FP's own cells; 9 km: the downscaling, a test): per 10° tile, the native cells of every step
+// (g/<run>/n/, with a margin of one cell) and, for 9 km, the sub-grid anomalies (ds/x/, static) and β of day and night
+// (ds/fit.json); loaded only for the tiles in view, at zoom 5 and closer, when 28 or 9 km is chosen
+const DETAIL_MAX_TILES = 16;
+const NROWS = (ty, tx) => { const r = ntileRange(ty, tx); return r.j1 - r.j0 + 1; };
+function ntile(ty, tx) {
+  const key = ty + '_' + tx; if (!S.ntiles.has(key)) S.ntiles.set(key, inflate(S.L.model.dir + 'n/' + key + '.bin').catch(e => { S.ntiles.delete(key); throw e; })); return S.ntiles.get(key);
+}
+async function dsMeta() {
+  if (!S.ds) S.ds = Promise.all([fetch('ds/x.json').then(r => (r.ok ? r.json() : null)).catch(() => null), fetch('ds/fit.json', { cache: 'no-cache' }).then(r => (r.ok ? r.json() : null)).catch(() => null)])
+    .then(([x, fit]) => ({ tiles: new Set(x ? x.tiles : []), fit }));
+  return S.ds;
+}
+async function xtile(ty, tx) {
+  const key = ty + '_' + tx, m = await dsMeta(); if (!m.tiles.has(key)) return null;
+  if (!S.xtiles.has(key)) S.xtiles.set(key, inflate('ds/x/' + key + '.bin').then(u => new Int8Array(u.buffer, u.byteOffset, u.length)).catch(() => null)); return S.xtiles.get(key);
+}
+const betaOf = (fit, day) => (fit && fit.beta ? fit.beta[day ? 'day' : 'night'] : [0, 0, 0]);
+// value getters on a tile: native cell (j, i) at step k, and the 9-km value at fine cell (J, I) at step k
+function tileGet(u, ty, tx, k) {
+  const R = ntileRange(ty, tx), nr = R.j1 - R.j0 + 1, nc = R.cols.length, c0 = 32 * tx - 1, off = k * nr * nc;
+  return (j, i) => { const r = j - R.j0, c = (((i - c0) % NGRID.nx) + NGRID.nx) % NGRID.nx; if (r < 0 || r >= nr || c >= nc) return null; return decode(u[off + r * nc + c]); };
+}
+function fineVal(get, X, fit, ty, tx, J, I, t) {
+  const [la, lo] = fineCentre(J, I), b = bilinear(get, la, lo); if (b == null) return null;
+  if (!X) return b; const F = ftileRange(ty, tx), r = J - F.J0, q = I - F.I0, n = F.nr * F.nc, p = r * F.nc + q;
+  return b * dsFactor([X[p], X[n + p], X[2 * n + p]], betaOf(fit, isDay(t, lo)));
+}
+// image of one tile at step k: rows south to north (28 km: the tile's own native rows × 32 columns; 9 km: fine rows × 96)
+async function detailImage(ty, tx, k, res) {
+  const key = `${res}|${ty}_${tx}|${k}`; if (S.dimg.has(key)) return S.dimg.get(key);
+  const u = await ntile(ty, tx), get = tileGet(u, ty, tx, k), R = ntileRange(ty, tx), cv = document.createElement('canvas');
+  if (res === '28') {
+    const h = R.own1 - R.own0 + 1; cv.width = 32; cv.height = h; const ctx = cv.getContext('2d'), im = ctx.createImageData(32, h);
+    for (let r = 0; r < h; r++) for (let c = 0; c < 32; c++) { const v = get(R.own0 + r, 32 * tx + c), q = v == null ? MISSING : encode(v); im.data.set(LUT.subarray(q * 4, q * 4 + 4), (r * 32 + c) * 4); }
+    ctx.putImageData(im, 0, 0);
+  } else {
+    const [X, m] = await Promise.all([xtile(ty, tx), dsMeta()]), F = ftileRange(ty, tx), t = S.L.model.times[k];
+    cv.width = F.nc; cv.height = F.nr; const ctx = cv.getContext('2d'), im = ctx.createImageData(F.nc, F.nr);
+    for (let r = 0; r < F.nr; r++) for (let q = 0; q < F.nc; q++) { const v = fineVal(get, X, m.fit, ty, tx, F.J0 + r, F.I0 + q, t), c = v == null ? MISSING : encode(v); im.data.set(LUT.subarray(c * 4, c * 4 + 4), (r * F.nc + q) * 4); }
+    ctx.putImageData(im, 0, 0);
+  }
+  if (S.dimg.size > 400) S.dimg.clear();
+  S.dimg.set(key, cv); return cv;
+}
+// tiles in view: [ty, tx, k (world copy)], or null when too many (then the 55-km map stays)
+function tilesInView(m) {
+  if (S.res === '55' || m.getZoom() < 5) return null;
+  const b = m.getBounds(), s = Math.max(-90, b.getSouth()), n = Math.min(90, b.getNorth()), out = [];
+  const ty0 = Math.max(0, Math.floor((s + 90) / 10)), ty1 = Math.min(17, Math.floor((n + 90) / 10));
+  // tile columns start half a native cell west of a 10° line
+  const w = b.getWest() + 180 + NGRID.dlon / 2, e = b.getEast() + 180 + NGRID.dlon / 2;
+  for (let ty = ty0; ty <= ty1; ty++) for (let X = Math.floor(w / 10); X <= Math.floor(e / 10); X++) out.push([ty, ((X % 36) + 36) % 36, Math.floor(X / 36)]);
+  return out.length <= DETAIL_MAX_TILES ? out : null;
+}
 // the whole forecast of one cell, from its 10° tile (a few kB, loaded once per tile)
 async function seriesAt(lat, lng) {
+  if (S.res !== '55') { try { const s = await detailSeries(lat, lng); s.res = S.res; return s; } catch (e) { /* no detail files for this run: the 55-km cell */ } }
+  const s = await coarseSeries(lat, lng); s.res = '55'; return s;
+}
+async function detailSeries(lat, lng) {
+  const L0 = ((((lng + 180) % 360) + 360) % 360) - 180, [J, I] = fineOf(lat, L0), ty = Math.min(17, Math.floor(J / 120)), tx = Math.floor(I / 96);
+  const u = await ntile(ty, tx), tm = S.L.model.times, R = ntileRange(ty, tx);
+  if (S.res === '28') { const j = Math.min(NGRID.ny - 1, Math.max(0, Math.round((lat + 90) / NGRID.dlat))), i = ((Math.round((L0 + 180) / NGRID.dlon) % NGRID.nx) + NGRID.nx) % NGRID.nx;
+    return tm.map((t, k) => tileGet(u, ty, tx, k)(j, i)); }
+  const [X, m] = await Promise.all([xtile(ty, tx), dsMeta()]);
+  return tm.map((t, k) => fineVal(tileGet(u, ty, tx, k), X, m.fit, ty, tx, J, I, t));
+}
+async function coarseSeries(lat, lng) {
   const [j, i] = cellOf(lat, lng), [ty, tx] = tileOf(lat, lng), key = ty + '_' + tx, n = S.L.model.times.length;
   if (!S.tiles.has(key)) S.tiles.set(key, inflate(S.L.model.dir + 't/' + key + '.bin'));
   const u = await S.tiles.get(key), { rows, cols } = tileCells(ty, tx), r = rows.indexOf(j), c = cols.indexOf(i);
@@ -250,6 +358,24 @@ const GridLayer = L.Layer.extend({
       for (let k = k0; k <= k1; k++) { const x0 = m.latLngToContainerPoint([lat, lonW + 360 * k]).x, x1 = m.latLngToContainerPoint([lat, lonW + 360 * (k + 1)]).x;
         if (x1 < 0 || x0 > sz.x) continue; ctx.drawImage(img, 0, j, GRID.nx, 1, x0, yN, x1 - x0, Math.max(1, yS - yN)); }
     }
+    this.drawDetail(m, ctx);
+  },
+  async drawDetail(m, ctx) {
+    const tiles = tilesInView(m), step = S.step, res = S.res, gen = (this._gen = (this._gen || 0) + 1); if (!tiles) return;
+    await Promise.all(tiles.map(async ([ty, tx, k]) => {
+      let im; try { im = await detailImage(ty, tx, step, res); } catch (e) { return; }
+      if (gen !== this._gen) return;            // the map moved or the step changed meanwhile
+      const R = ntileRange(ty, tx), sub = res === '28' ? 1 : FSUB, dlat = NGRID.dlat / sub, dlon = NGRID.dlon / sub;
+      const lat0 = NGRID.lat0 + R.own0 * NGRID.dlat - (sub === 1 ? 0 : dlat), lonW = NGRID.lon0 + 32 * tx * NGRID.dlon - NGRID.dlon / 2 + 360 * k;
+      const x0 = m.latLngToContainerPoint([0, lonW]).x, x1 = m.latLngToContainerPoint([0, lonW + 10]).x;
+      const S0 = Math.max(-85.05, lat0 - dlat / 2), N0 = Math.min(85.05, lat0 + (im.height - 0.5) * dlat);
+      const yt = Math.floor(m.latLngToContainerPoint([N0, 0]).y), yb = Math.ceil(m.latLngToContainerPoint([S0, 0]).y); ctx.clearRect(x0, yt, x1 - x0, yb - yt);
+      for (let r = 0; r < im.height; r++) {
+        const lat = lat0 + r * dlat, n = Math.min(85.05, lat + dlat / 2), s = Math.max(-85.05, lat - dlat / 2); if (n <= s) continue;
+        const yN = Math.floor(m.latLngToContainerPoint([n, 0]).y), yS = Math.ceil(m.latLngToContainerPoint([s, 0]).y); if (yS < 0 || yN > ctx.canvas.height) continue;
+        ctx.drawImage(im, 0, r, im.width, 1, x0, yN, x1 - x0, Math.max(1, yS - yN));
+      }
+    }));
   },
 });
 const grid = new GridLayer().addTo(map);
@@ -307,12 +433,13 @@ function dayChips() {
   for (const b of $('dchips').children) b.onclick = () => { play(false); const d = +b.dataset.day, k = tm.findIndex(t => dayKey(t) === d && new Date(t).getHours() >= 12); setStep(k >= 0 ? k : +b.dataset.k); };
 }
 // ---- the forecast at a place: number, category, advice, day cards, chart
-function heroHTML(v, t, big) {
+const resName = r => (r === '9' ? T('9 km, test', '9 กม. ทดลอง') : (r || '55') + T(' km', ' กม.'));
+function heroHTML(v, t, big, res) {
   if (v == null) return `<p class="muted">${T('No model value here.', 'ไม่มีค่าแบบจำลองที่จุดนี้')}</p>`;
   const b = bandOf(v);
   return `<div class="hrow"><div class="ring" style="border-color:${b[2]}"><div><b>${fmt(v)}</b><small>µg/m³</small></div></div>
     <div><span class="band" style="background:${b[2]};color:${inkOn(b)}">${T(b[3], b[4])}</span>
-    <p class="small muted" style="margin:6px 0 0">PM2.5 · ${T('3-h mean around', 'ค่าเฉลี่ย 3 ชม. รอบ')} ${fmtT(t)}</p></div></div>` +
+    <p class="small muted" style="margin:6px 0 0">PM2.5 · ${resName(res)} · ${T('3-h mean around', 'ค่าเฉลี่ย 3 ชม. รอบ')} ${fmtT(t)}</p></div></div>` +
     (big ? `<p class="advice">${T(...ADVICE[b[0]])}</p>` : '');
 }
 function daysHTML(ser, tm) {
@@ -350,7 +477,7 @@ async function renderHere() {
   if (!S.L || !S.L.model) return;
   const tm = S.L.model.times, now = nearestStep(tm);
   try { const ser = await seriesAt(h.lat, h.lng);
-    hb.innerHTML = heroHTML(ser[now], tm[now], true);
+    hb.innerHTML = heroHTML(ser[now], tm[now], true, ser.res);
     $('days').innerHTML = daysHTML(ser, tm); chart($('chart'), ser, tm, now); }
   catch (e) { hb.innerHTML = `<p class="muted">${T('The forecast for this place could not be loaded.', 'โหลดพยากรณ์ของจุดนี้ไม่สำเร็จ')}</p>`; }
   $('stBody').innerHTML = stHTML(await nearestStation(h.lat, h.lng));
@@ -362,7 +489,7 @@ async function showPoint(lat, lng, open = true) {
   if (open) sh.hidden = false;
   if (pin) pin.setLatLng([lat, lng]); else pin = L.circleMarker([lat, lng], { radius: 7, color: '#101828', weight: 2, fillColor: '#fff', fillOpacity: 1 }).addTo(map);
   $('shTitle').textContent = coordName(lat, lng);
-  try { const ser = await seriesAt(lat, lng); $('shBody').innerHTML = heroHTML(ser[S.step], tm[S.step], false); chart($('shChart'), ser, tm, S.step); }
+  try { const ser = await seriesAt(lat, lng); $('shBody').innerHTML = heroHTML(ser[S.step], tm[S.step], false, ser.res); chart($('shChart'), ser, tm, S.step); }
   catch (e) { $('shBody').innerHTML = `<p class="muted">${T('The forecast for this place could not be loaded.', 'โหลดพยากรณ์ของจุดนี้ไม่สำเร็จ')}</p>`; $('shChart').innerHTML = ''; }
 }
 map.on('click', e => showPoint(e.latlng.lat, e.latlng.lng));
@@ -374,6 +501,26 @@ if (window.ResizeObserver) new ResizeObserver(placeSheet).observe($('panel')); a
 $('slider').oninput = e => { play(false); setStep(+e.target.value); };
 $('prev').onclick = () => { play(false); setStep(S.step - 1); }; $('next').onclick = () => { play(false); setStep(S.step + 1); };
 $('play').onclick = () => play(!S.playing);
+// grid: 55 km (the whole map), 28 km (GEOS-FP's own cells) or 9 km (downscaling, test); the detail shows at zoom 5 and closer
+function setRes(r) {
+  S.res = r; store.set('gb.res', r); for (const b of $('resRow').children) b.setAttribute('aria-pressed', String(b.dataset.res === r));
+  resNote(); if (r === '9') dsMeta().then(resNote); grid.draw(); renderHere(); if (S.sel && !$('sheet').hidden) showPoint(S.sel.lat, S.sel.lng, false);
+}
+for (const b of $('resRow').children) b.onclick = () => setRes(b.dataset.res);
+map.on('moveend', resNote);
+async function resNote() {
+  const el = $('resNote'), z = map.getZoom(); let t = '';
+  if (S.res !== '55' && z < 5) t = T('Zoom in to see the finer grid.', 'ซูมเข้าเพื่อดูกริดละเอียด');
+  else if (S.res !== '55' && !tilesInView(map)) t = T('Zoom in a little more to see the finer grid.', 'ซูมเข้าอีกเล็กน้อยเพื่อดูกริดละเอียด');
+  if (S.res === '9') {
+    const m = S.ds ? await S.ds : null, f = m && m.fit;
+    t += (t ? ' ' : '') + (!f ? T('9 km: no fit yet, so it equals the 28-km cells interpolated.', '9 กม.: ยังไม่มีผล fit จึงเท่ากับค่า 28 กม. ที่ประมาณค่าระหว่างจุด')
+      : f.used ? T(`9 km: population, terrain and night lights, fitted on ${f.stations.day} stations; tested region by region: RMSE ${f.cv.pooled.rmse9km} vs ${f.cv.pooled.rmseModel} µg/m³.`,
+        `9 กม.: ใช้ความหนาแน่นประชากร ภูมิประเทศ และแสงกลางคืน fit จาก ${f.stations.day} สถานี ทดสอบแบบตัดทีละภูมิภาค RMSE ${f.cv.pooled.rmse9km} เทียบ ${f.cv.pooled.rmseModel} µg/m³`)
+      : T(`9 km: the fit did not pass its test (${f.reason}), so it equals the 28-km cells interpolated.`, `9 กม.: ผล fit ยังไม่ผ่านการทดสอบ (${f.reason}) จึงเท่ากับค่า 28 กม. ที่ประมาณค่าระหว่างจุด`));
+  }
+  el.textContent = t; el.hidden = !t;
+}
 function locate() {
   if (!navigator.geolocation) return;
   navigator.geolocation.getCurrentPosition(p => { const { latitude: a, longitude: o } = p.coords; setHere(a, o, true); map.setView([a, o], 6); },
@@ -414,11 +561,13 @@ function texts() {
   $('about').innerHTML = `<h2 id="aboutT">${T('About SEA-HAF Global', 'เกี่ยวกับ SEA-HAF Global')}</h2>
     <p>${T('A light, world-wide PM2.5 forecast: the newest 00 UTC run of the NASA GEOS-FP model, 5 days in 3-hour means, on a 0.5° × 0.625° grid (about 55 km), and the latest values of the OpenAQ stations.', 'พยากรณ์ PM2.5 ทั่วโลกแบบเบา: แบบจำลอง NASA GEOS-FP รอบ 00 UTC ล่าสุด 5 วัน ค่าเฉลี่ยทุก 3 ชม. ช่องกริด 0.5° × 0.625° (ราว 55 กม.) และค่าล่าสุดของสถานี OpenAQ')}</p>
     <p>${T('<b>The model values are raw</b>: not corrected with measurements. A model cell cannot show a single town, valley or road. Scores against the stations are being logged and will decide any correction.', '<b>ค่าแบบจำลองเป็นค่าดิบ</b> ยังไม่ได้ปรับด้วยค่าตรวจวัด ช่องหนึ่งของแบบจำลองแยกเมือง หุบเขา หรือถนนไม่ได้ ระบบกำลังบันทึกคะแนนเทียบกับสถานี เพื่อใช้ตัดสินการปรับแก้ในอนาคต')}</p>
+    <p>${T('Finer grids (zoom in): 28 km is the model\'s own cells; 9 km (test) spreads each cell\'s value by population, terrain and satellite night lights, with weights fitted on the stations and used only while a region-by-region test shows a gain.', 'กริดละเอียด (ซูมเข้า): 28 กม. คือช่องของแบบจำลองเอง ส่วน 9 กม. (ทดลอง) กระจายค่าในช่องตามความหนาแน่นประชากร ภูมิประเทศ และแสงกลางคืนจากดาวเทียม โดยใช้น้ำหนักที่ fit จากสถานี และใช้เฉพาะเมื่อการทดสอบแบบตัดทีละภูมิภาคแสดงว่าดีขึ้น')}</p>
     <p>${T('The colours are the US EPA AQI breakpoints for PM2.5 (2024), which are set for 24-h means: a 3-hour value only indicates the band.', 'สีใช้เกณฑ์ US EPA AQI สำหรับ PM2.5 (2024) ซึ่งกำหนดสำหรับค่าเฉลี่ย 24 ชม. ค่า 3 ชม. จึงบอกได้เพียงช่วงโดยประมาณ')}</p>
     <p>${T('For mainland Southeast Asia, the corrected hourly forecast is on', 'สำหรับเอเชียตะวันออกเฉียงใต้ภาคพื้นทวีป พยากรณ์รายชั่วโมงที่ปรับแก้แล้วอยู่ที่')} <a href="https://sea-haf.pages.dev">SEA-HAF</a>.</p>
     <p class="small muted">${T('Sources: NASA GMAO GEOS-FP; OpenAQ (values as reported by the providers); base map © Esri, HERE, Garmin, © OpenStreetMap contributors.', 'ที่มา: NASA GMAO GEOS-FP; OpenAQ (ค่าตามที่ผู้ให้ข้อมูลรายงาน); แผนที่ฐาน © Esri, HERE, Garmin, © OpenStreetMap contributors')}</p>`;
   $('prev').setAttribute('aria-label', T('3 hours earlier', 'ย้อน 3 ชม.')); $('next').setAttribute('aria-label', T('3 hours later', 'ถัดไป 3 ชม.'));
   $('play').setAttribute('aria-label', S.playing ? T('Pause', 'หยุด') : T('Play', 'เล่น'));
+  $('resRow').setAttribute('aria-label', T('Grid size', 'ขนาดช่องกริด')); for (const b of $('resRow').children) b.textContent = b.dataset.res === '9' ? T('9 km test', '9 กม. ทดลอง') : b.dataset.res + T(' km', ' กม.'); resNote();
   $('slider').setAttribute('aria-label', T('Forecast time', 'เวลาพยากรณ์')); $('shX').setAttribute('aria-label', T('Close', 'ปิด'));
 }
 $('btnLang').onclick = () => { LANG = LANG === 'th' ? 'en' : 'th'; store.set('gb.lang', LANG); texts(); if (S.L && S.L.model) { dayChips(); setStep(S.step); } renderHere(); };
@@ -429,7 +578,7 @@ $('btnLang').onclick = () => { LANG = LANG === 'th' ? 'en' : 'th'; store.set('gb
   try { const r = await fetch('latest.json?ts=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); S.L = await r.json(); }
   catch (e) { $('when').textContent = T('The forecast could not be loaded.', 'โหลดข้อมูลพยากรณ์ไม่สำเร็จ'); return; }
   if (!S.L.model) { $('when').textContent = T('No forecast yet.', 'ยังไม่มีข้อมูลพยากรณ์'); texts(); return; }
-  $('slider').max = S.L.model.times.length - 1; texts(); dayChips(); setStep(nearestStep(S.L.model.times)); drawStations(); renderHere();
+  $('slider').max = S.L.model.times.length - 1; texts(); dayChips(); setStep(nearestStep(S.L.model.times)); drawStations(); setRes(S.res);
   if (S.here) map.setView([S.here.lat, S.here.lng], 5);
   else if (navigator.permissions) navigator.permissions.query({ name: 'geolocation' }).then(p => { if (p.state === 'granted') locate(); }).catch(() => {});
 })();

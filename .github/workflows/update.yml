@@ -85,6 +85,8 @@ jobs:
           for f in "$H"/pairs/pairs-*.csv.gz; do [ -e "$f" ] || continue; d=$(basename "$f" | cut -c7-14); [ "$d" \< "$CUT" ] && rm -f "$f"; done
           if node -e 'const s=JSON.parse(require("fs").readFileSync("data/score.json","utf8"));process.exit(Date.now()-s.built>6*3600e3?0:1)' 2>/dev/null || [ ! -f data/score.json ]; then
             node scripts/score.mjs "$H/pairs"; fi
+          # the 9-km downscaling: β fitted once a day on the last 14 days, with the leave-one-region-out test (scripts/fit_downscale.mjs)
+          node scripts/fit_downscale.mjs "$H/pairs"
           cd "$H" && git add -A
           if git diff --cached --quiet; then rm -rf "$GITHUB_WORKSPACE/data/newpairs"; exit 0; fi
           LAST=$( [ "$NEW" = 0 ] && git log -1 --format=%cd --date=format:%Y-%m-%d HEAD || echo none )
@@ -110,14 +112,18 @@ jobs:
         with:
           path: data/arch
           key: gb-arch-${{ github.run_id }}
+      # sub-grid anomalies of the 9-km layer from data/static (rebuilt only when the covariates change)
+      - name: Downscaling tiles
+        timeout-minutes: 5
+        run: node scripts/downscale.mjs
       - name: Build site
         id: build
         run: |
           test -f data/latest.json || { echo "::warning title=Build::no data yet: nothing to publish"; exit 1; }
           # only what the page reads: data/arch, data/state and data/newpairs are kept in the cache, not published
-          rm -rf _site && mkdir -p _site && cp index.html data/latest.json _site/ && cp -r data/g data/st _site/ && { [ -f data/score.json ] && cp data/score.json _site/ || true; }
+          rm -rf _site && mkdir -p _site && cp index.html data/latest.json _site/ && cp -r data/g data/st _site/ && { [ -f data/score.json ] && cp data/score.json _site/ || true; } && { [ -d data/ds ] && cp -r data/ds _site/ || true; }
           # the run folders g/<run>/ never change once written: let browsers keep them; latest.json and stations stay fresh
-          printf '%s\n' '/g/*' '  Cache-Control: public, max-age=86400, immutable' '/latest.json' '  Cache-Control: no-cache' '/st/*' '  Cache-Control: public, max-age=300' > _site/_headers
+          printf '%s\n' '/g/*' '  Cache-Control: public, max-age=86400, immutable' '/latest.json' '  Cache-Control: no-cache' '/ds/x/*' '  Cache-Control: public, max-age=86400' '/st/*' '  Cache-Control: public, max-age=300' > _site/_headers
           du -sh _site; find _site -type f | wc -l
       # wrangler runs in a folder outside the repository; a Cloudflare failure never fails the run
       - name: Deploy to Cloudflare Pages

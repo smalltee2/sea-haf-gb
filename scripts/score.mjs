@@ -65,6 +65,9 @@ async function main() {
   const files = (await fs.readdir(dir).catch(() => [])).filter(f => /^pairs-\d{8}-\d{2}\.csv\.gz$/.test(f)).sort();
   if (!files.length) return console.log('score: no pair logs yet');
   const texts = []; for (const f of files) texts.push(zlib.gunzipSync(await fs.readFile(path.join(dir, f))).toString());
+  // the first logs (13 Dec 2026, header d0..) took the 0.5° map cell; once logs of the native bilinear value (header b0..) exist,
+  // only those are scored, so the scores are of one method
+  if (texts.some(t => t.startsWith('t,loc,lat,lon,obs,b0'))) for (let k = texts.length - 1; k >= 0; k--) if (!texts[k].startsWith('t,loc,lat,lon,obs,b0')) { texts.splice(k, 1); files.splice(k, 1); }
   const s = score(texts), from = files[0].slice(6, 14), to = files.at(-1).slice(6, 14);
   const out = { built: Date.now(), from, to, model: 'GEOS-FP (raw)', obs: 'OpenAQ latest values, as reported', high: HIGH, minHours: MIN_HOURS, ...s };
   await fs.writeFile(path.join(DATA, 'score.json'), JSON.stringify(out));

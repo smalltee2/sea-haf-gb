@@ -81,6 +81,36 @@ export function bilinear(get, lat, lon) {
   return (a * (1 - wx) + b * wx) * (1 - wy) + (c * (1 - wx) + d * wx) * wy;
 }
 
+// ---- downscaling to the fine grid (scripts/downscale.mjs, scripts/fit_downscale.mjs; the page has a copy of this block)
+// value of a fine cell = bilinear(native field at the cell centre) × factor, factor = exp(Σ β_k x_k) kept within 0.5–2, where
+// x_k are the cell's sub-grid anomalies (the cell minus the mean of the 7 × 7 fine cells around it) of ln(1 + people per km²),
+// surface elevation in km (sea taken as 0) and night-light brightness (0–1). β has one set for local day (06–18 h solar time)
+// and one for night, fitted on the station pairs. Anomalies are stored as signed bytes: code = round(x × XSCALE[k]).
+export const FGRID = { ny: NGRID.ny * FSUB, nx: NGRID.nx * FSUB, dlat: NGRID.dlat / FSUB, dlon: NGRID.dlon / FSUB };
+export const XNAMES = ['pop', 'elev', 'light'];
+export const XSCALE = [16, 100, 127];
+export const DSCLIP = [0.5, 2];
+/** factor of a fine cell from its anomaly codes x (array of XNAMES.length) and one set of β */
+export function dsFactor(x, beta) {
+  let s = 0; for (let k = 0; k < XSCALE.length; k++) s += (beta[k] || 0) * x[k] / XSCALE[k];
+  return Math.min(DSCLIP[1], Math.max(DSCLIP[0], Math.exp(s)));
+}
+/** local solar day (06–18 h) at time tMs (ms) and longitude lon */
+export const isDay = (tMs, lon) => { const h = (((tMs / 3600e3 + lon / 15) % 24) + 24) % 24; return h >= 6 && h < 18; };
+/** nearest fine cell of a point: [J, I] */
+export const fineOf = (lat, lon) => {
+  const L = ((((lon + 180) % 360) + 360) % 360) - 180;
+  return [Math.min(FGRID.ny - 1, Math.max(0, Math.round((lat + 90) / FGRID.dlat) + 1)), ((Math.round((L + 180) / FGRID.dlon) + 1) % FGRID.nx + FGRID.nx) % FGRID.nx];
+};
+/** centre of fine cell [J, I]: [lat, lon] */
+export const fineCentre = (J, I) => [-90 + (J - 1) * FGRID.dlat, ((((-180 + (I - 1) * FGRID.dlon) + 180) % 360) + 360) % 360 - 180];
+/** fine rows and columns of the anomaly file of tile [ty, tx]: rows J0 .. J0 + nr - 1 (the tile's own native rows × 3), columns
+ *  I0 .. I0 + nc - 1; the file holds [k][row][col] signed bytes */
+export function ftileRange(ty, tx) {
+  const { own0, own1 } = ntileRange(ty, tx);
+  return { J0: FSUB * own0, nr: FSUB * (own1 - own0 + 1), I0: FSUB * 32 * tx, nc: FSUB * 32 };
+}
+
 // US EPA AQI breakpoints for PM2.5 (2024 revision; 24-h means, µg/m³): the page colours the 3-h model means and the stations'
 // latest hourly values with them, and says so. key, upper bound, colour, English, Thai.
 export const BANDS = [

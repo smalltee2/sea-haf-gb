@@ -10,12 +10,15 @@ Global PM2.5 map: vanilla JS + Leaflet page (`index.html`), Node 22 pipeline (`s
    log line or commit message.
 2. **Don't turn off certificate checks** (`NODE_TLS_REJECT_UNAUTHORIZED=0`, `rejectUnauthorized: false`, `curl -k`, ...).
 3. **The page's copy of the grid code must equal `scripts/grid.mjs`** (`GRID`, `encode`/`decode`, `tileOf`, `cellOf`,
-   `BANDS`, `bandOf`). `scripts/grid.test.mjs` compares them; change both together.
+   `BANDS`, `bandOf`, and the detail/downscaling block: `NGRID` … `ftileRange`). `scripts/grid.test.mjs` compares them; change both together.
 4. **Load only what is needed.** The page must not fetch more than the shown step (+ one prefetch), the clicked tile and the
-   station regions in view at zoom ≥ 5. Check the first-load size after any page change.
+   station regions in view at zoom ≥ 5 (with 28/9 km chosen: the n/ and ds/x/ tiles in view, at most 16). Check the first-load size after any page change.
 5. **Bilingual page:** every user-facing string has Thai and English (`T(en, th)`).
 6. **Raw model, said plainly.** Values are shown uncorrected and the page says so. A correction, a blend or a second model
-   is a method change: test it on logged data first and propose it to the owner.
+   is a method change: test it on logged data first and propose it to the owner. The 9-km downscaling (owner, 14 Dec 2026: build it,
+   owner-only for now, watch the results; use satellite data as well as stations) uses its β only while its leave-one-region-out
+   test passes (`scripts/fit_downscale.mjs`); don't set β by hand or loosen the test. New covariates (e.g. daily AOD) go through the
+   same test.
 7. Scores (`pairs.mjs`, `score.mjs`): logs on the branch `history` (35 days). A change to the model, a correction or a threshold
    is judged on them (bias, RMSE, high days caught and false alarms) before it is made; report the test.
 8. `data/` is not committed (Actions cache). Don't add files to the cache path.
