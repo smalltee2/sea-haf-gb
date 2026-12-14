@@ -112,7 +112,7 @@ export function ftileRange(ty, tx) {
   return { J0: FSUB * own0, nr: FSUB * (own1 - own0 + 1), I0: FSUB * 32 * tx, nc: FSUB * 32 };
 }
 
-// US EPA AQI breakpoints for PM2.5 (2024 revision; 24-h means, µg/m³): the page colours the 3-h model means and the stations'
+// US EPA AQI breakpoints for PM2.5 (2024 revision; 24-h means, µg/m³): the page colours the hourly model values and the stations'
 // latest hourly values with them, and says so. key, upper bound, colour, English, Thai.
 export const BANDS = [
   ['good', 9.0, '#00e400', 'Good', 'ดี'],

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>SEA-HAF Global</title>
 <meta name="build" content="dev">
-<meta name="description" content="PM2.5 forecast for the whole world: the NASA GEOS-FP model, 5 days, every 3 hours, with the latest measurements from OpenAQ.">
+<meta name="description" content="PM2.5 forecast for the whole world: the NASA GEOS-FP model, 5 days, hourly, with the latest measurements from OpenAQ.">
 <meta name="theme-color" content="#eef1f4">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
@@ -286,8 +286,8 @@ table.aqi i{display:inline-block;width:12px;height:12px;border-radius:3px;vertic
 <div class="dock hud" id="dock">
   <div class="drow">
     <button class="ib pri" id="btnPlay" type="button">▶</button>
-    <button class="ib tnum" id="prev" type="button">−3h</button>
-    <button class="ib tnum" id="next" type="button">+3h</button>
+    <button class="ib tnum" id="prev" type="button">‹</button>
+    <button class="ib tnum" id="next" type="button">›</button>
     <button class="ib tnum" id="speed" type="button">1×</button>
     <div class="when tnum" aria-live="polite"><b id="when">…</b><small id="when2"></small></div>
     <button class="ib" id="btnNow" type="button"></button>
@@ -699,9 +699,11 @@ function utilTexts() {
   $('btnTheme').title = th; $('btnTheme').setAttribute('aria-label', th); $('btnTheme2').textContent = th;
 }
 // ---- time
+// hours between two model steps (1 since the hourly values of 14 Dec 2026; 3 for the 3-h means before)
+const stepH = () => (S.L && S.L.model ? S.L.model.stepH || 3 : 1);
 function nearestStep(times) { const now = Date.now(); let b = 0; times.forEach((t, k) => { if (Math.abs(t - now) < Math.abs(times[b] - now)) b = k; }); return b; }
 function leadText(t) {
-  const h = (t - Date.now()) / 3600e3; if (Math.abs(h) < 1.5) return T('Now', 'ตอนนี้');
+  const h = (t - Date.now()) / 3600e3; if (Math.abs(h) < stepH() / 2 + 1e-9) return T('Now', 'ตอนนี้');
   const s = h > 0 ? '+' : '−', a = Math.abs(h); return a < 48 ? `${s}${Math.round(a)}${T('h', ' ชม.')}` : `${s}${Math.round(a / 24)}${T('d', ' วัน')}`;
 }
 async function setStep(k) {
@@ -714,13 +716,13 @@ async function setStep(k) {
   for (const b of $('tabs').children) b.setAttribute('aria-pressed', String(+b.dataset.day === dayKey(t)));
   try { const m = await loadStep(S.step); if (S.step !== k && k >= 0 && k < tm.length) return; grid.img = m.img; S.cur = m.codes; grid.draw(); }
   catch (e) { $('when').textContent = T('The map could not be loaded.', 'โหลดแผนที่ไม่สำเร็จ'); }
-  loadStep(S.step + 1).catch(() => {});   // the next one ahead, for +3h and play
+  loadStep(S.step + 1).catch(() => {});   // the next one ahead, for the next-step button and play
   placePill(); cityStrip();
   if (!$('drawer').hidden) renderDrawer();
 }
 function play(on) {
   clearInterval(S.playing); S.playing = null; $('btnPlay').textContent = on ? '❚❚' : '▶'; $('btnPlay').setAttribute('aria-label', on ? T('Pause', 'หยุด') : T('Play', 'เล่น'));
-  if (on) S.playing = setInterval(() => setStep(S.step + 1 >= S.L.model.times.length ? 0 : S.step + 1), S.speed === 2 ? 400 : 800);
+  if (on) S.playing = setInterval(() => setStep(S.step + 1 >= S.L.model.times.length ? 0 : S.step + 1), (stepH() < 3 ? 300 : 800) / S.speed);   // hourly: about 40 s for 5 days at 1×
 }
 function dayTabs() {
   const tm = S.L.model.times, seen = new Map(), today = dayKey(Date.now());
@@ -741,16 +743,16 @@ function heroHTML(v, t) {
   const b = bandOf(v), now = nearestStep(S.L.model.times);
   return `<div class="hrow"><div class="ring" style="border-color:${b[2]}"><div><b class="tnum">${UN(v)}</b><small>${AQ() ? 'US AQI' : 'µg/m³'}</small></div></div>
     <div><span class="band" style="background:${b[2]};color:${inkOn(b)}">${T(b[3], b[4])}</span>
-    <p class="small muted tnum" style="margin:6px 0 4px">PM2.5 · ${AQ() ? T('AQI of the 3-h mean around', 'AQI ของค่าเฉลี่ย 3 ชม. รอบ') : T('3-h mean around', 'ค่าเฉลี่ย 3 ชม. รอบ')} ${esc(fmtT(t))}</p>
+    <p class="small muted tnum" style="margin:6px 0 4px">PM2.5 · ${stepH() < 3 ? (AQ() ? T('AQI of the model value at', 'AQI ของค่าแบบจำลอง ณ') : T('model value at', 'ค่าแบบจำลอง ณ')) : (AQ() ? T('AQI of the 3-h mean around', 'AQI ของค่าเฉลี่ย 3 ชม. รอบ') : T('3-h mean around', 'ค่าเฉลี่ย 3 ชม. รอบ'))} ${esc(fmtT(t))}</p>
     ${S.step !== now ? `<button class="btn" type="button" id="dNow">${T('Back to now', 'กลับไปตอนนี้')}</button>` : ''}</div></div>
     <p style="margin:0">${T(...ADVICE[b[0]])}</p>`;
 }
-// the highest and the cleanest 3 hours from now to the end of the forecast (from the series already loaded)
+// the highest and the cleanest step (hour) from now to the end of the forecast (from the series already loaded)
 function insightsHTML(ser, tm) {
   let hi = -1, lo = -1; for (let k = nearestStep(tm); k < ser.length; k++) { if (ser[k] == null) continue; if (hi < 0 || ser[k] > ser[hi]) hi = k; if (lo < 0 || ser[k] < ser[lo]) lo = k; }
   if (hi < 0 || hi === lo) return '';
   const card = (k, lab) => `<button class="hi" type="button" data-k="${k}" title="${T('Show this time on the map', 'แสดงเวลานี้บนแผนที่')}"><small>${lab}</small><span><i class="dot" style="background:${bandOf(ser[k])[2]};margin-right:5px"></i>${AQ() ? 'AQI ' : ''}<b>${UN(ser[k])}</b>${AQ() ? '' : ' µg/m³'}</span><small>${esc(fmtShort(tm[k]))}</small></button>`;
-  return `<div class="hi-grid" id="dHi">${card(hi, T('Highest ahead', 'สูงสุดในช่วงพยากรณ์'))}${card(lo, T('Cleanest 3 hours', 'ช่วง 3 ชม. ที่อากาศดีที่สุด'))}</div>`;
+  return `<div class="hi-grid" id="dHi">${card(hi, T('Highest ahead', 'สูงสุดในช่วงพยากรณ์'))}${card(lo, stepH() < 3 ? T('Cleanest hour', 'ชั่วโมงที่อากาศดีที่สุด') : T('Cleanest 3 hours', 'ช่วง 3 ชม. ที่อากาศดีที่สุด'))}</div>`;
 }
 function daysHTML(ser, tm) {
   const by = new Map(), today = dayKey(Date.now()); ser.forEach((v, k) => { if (v == null) return; const d = dayKey(tm[k]); if (d < today) return; if (!by.has(d)) by.set(d, { d, t: tm[k], vs: [] }); by.get(d).vs.push(v); });
@@ -770,7 +772,7 @@ function chart(svg, ser, tm, lng) {
   s += `<line x1="${x(S.step)}" x2="${x(S.step)}" y1="${Pd.t}" y2="${H - Pd.b}" stroke="var(--accent)" stroke-width="2"/>`;
   tm.forEach((t, k) => { if (P(t)[3] < 3 && k > 0) s += `<text x="${x(k)}" y="${H - 5}" text-anchor="middle">${esc(new Date(t).toLocaleDateString(LOC(), { weekday: 'short', day: 'numeric', timeZone: TZ() }))}</text>`; });
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = s;
-  svg.setAttribute('aria-label', T('PM2.5 forecast, 3-hour means, 5 days. Click a bar to show that time on the map.', 'พยากรณ์ PM2.5 ค่าเฉลี่ยทุก 3 ชม. 5 วัน คลิกแท่งเพื่อแสดงเวลานั้นบนแผนที่'));
+  svg.setAttribute('aria-label', stepH() < 3 ? T('PM2.5 forecast, hourly, 5 days. Click a bar to show that time on the map.', 'พยากรณ์ PM2.5 รายชั่วโมง 5 วัน คลิกแท่งเพื่อแสดงเวลานั้นบนแผนที่') : T('PM2.5 forecast, 3-hour means, 5 days. Click a bar to show that time on the map.', 'พยากรณ์ PM2.5 ค่าเฉลี่ยทุก 3 ชม. 5 วัน คลิกแท่งเพื่อแสดงเวลานั้นบนแผนที่'));
   const kAt = e => { const r = svg.getBoundingClientRect(), px = (e.clientX - r.left) * W / r.width; return Math.max(0, Math.min(ser.length - 1, Math.round((px - Pd.l) / (W - Pd.l - Pd.r) * (ser.length - 1)))); };
   svg.onpointermove = e => { const k = kAt(e); $('dRead').textContent = `${fmtT(tm[k])}: ${UV(ser[k])}`; };
   svg.onpointerleave = () => { $('dRead').textContent = T('Point at a bar for its value; click to show that time on the map. Shaded: night at this place.', 'ชี้ที่แท่งเพื่อดูค่า คลิกเพื่อแสดงเวลานั้นบนแผนที่ แถบสีเทา: กลางคืนของจุดนี้'); };
@@ -780,8 +782,8 @@ function chart(svg, ser, tm, lng) {
 function stHTML(ns) {
   if (!ns) return `<p class="small muted" style="margin:0">${T('No OpenAQ station has reported within 25 km in the last 3 hours.', 'ไม่มีสถานี OpenAQ ในรัศมี 25 กม. ที่รายงานใน 3 ชม. ที่ผ่านมา')}</p>`;
   const [, , v, tm, id] = ns.row, b = bandOf(v);
-  // the raw model at the step nearest to the measurement (within 1.5 h), beside the station: a difference shown, nothing corrected
-  let dl = ''; const T0 = S.L.model.times, ks = T0.reduce((q, t, k) => (Math.abs(t - tm * 60e3) < Math.abs(T0[q] - tm * 60e3) ? k : q), 0), mv = S.ser && Math.abs(T0[ks] - tm * 60e3) <= 5400e3 ? S.ser[ks] : null;
+  // the raw model at the step nearest to the measurement (within half a step), beside the station: a difference shown, nothing corrected
+  let dl = ''; const T0 = S.L.model.times, ks = T0.reduce((q, t, k) => (Math.abs(t - tm * 60e3) < Math.abs(T0[q] - tm * 60e3) ? k : q), 0), mv = S.ser && Math.abs(T0[ks] - tm * 60e3) <= stepH() * 1800e3 ? S.ser[ks] : null;
   if (mv != null) { const d = AQ() ? aqiOf(mv) - aqiOf(v) : mv - v, ds = (d >= 0 ? '+' : '−') + (AQ() ? Math.abs(d) : fmt(Math.abs(d)) + ' µg/m³');
     dl = `<p style="margin:8px 0 0"><span class="delta" title="${T('Raw model minus station, at the time of the measurement. Shown for comparison; the model is not adjusted.', 'ค่าแบบจำลองดิบ ลบ ค่าสถานี ณ เวลาที่วัด แสดงเพื่อเปรียบเทียบ ไม่ได้ปรับค่าแบบจำลอง')}">${T(`Model ${UV(mv)} · ${ds} vs station`, `แบบจำลอง ${UV(mv)} · ${ds} เทียบสถานี`)}</span></p>`; }
   return `<div class="hrow" style="gap:8px"><span class="band tnum" style="background:${b[2]};color:${inkOn(b)}">${UV(v)}</span><span class="small">${T(b[3], b[4])}</span></div>${dl}
@@ -806,7 +808,7 @@ function renderDrawer() {
   body.innerHTML = heroHTML(ser[S.step], tm[S.step]) + insightsHTML(ser, tm) + `<div class="callout">${rawNote()}</div>
     <div class="sec"><h4>${T('Next days (daily mean)', 'วันข้างหน้า (ค่าเฉลี่ยทั้งวัน)')}</h4><div class="days" id="dDays">${daysHTML(ser, tm)}</div>
       <p class="small muted" style="margin:6px 0 0">${T('The colours are set for 24-h means, so the daily mean is the number to compare with them.', 'เกณฑ์สีกำหนดสำหรับค่าเฉลี่ย 24 ชม. จึงควรเทียบกับค่าเฉลี่ยทั้งวัน')}</p></div>
-    <div class="sec"><h4>${T('Every 3 hours', 'ทุก 3 ชม.')}</h4><svg class="chart" id="dChart" role="img"></svg><div class="readout tnum" id="dRead"></div></div>
+    <div class="sec"><h4>${stepH() < 3 ? T('Hourly', 'รายชั่วโมง') : T('Every 3 hours', 'ทุก 3 ชม.')}</h4><svg class="chart" id="dChart" role="img"></svg><div class="readout tnum" id="dRead"></div></div>
     <div class="sec"><h4>${T('Measured nearby (OpenAQ)', 'ค่าวัดใกล้เคียง (OpenAQ)')}</h4><div id="dSt"><p class="small muted" style="margin:0">…</p></div></div>
     <details><summary>${T('US EPA PM2.5 categories (2024)', 'ระดับ PM2.5 ของ US EPA (2024)')}</summary>${aqiTable()}</details>`;
   chart($('dChart'), ser, tm, p.lng);
@@ -941,8 +943,8 @@ function setUnit(u) { if (u === S.unit) return; S.unit = u; store.set('gb.unit',
 // numbers under the colour scale, at the edges of the six categories: the US AQI breakpoints (0-500) or their PM2.5
 // concentrations (US EPA 2024: 9.0, 35.4, 55.4, 125.4, 225.4 µg/m³; the top category is open-ended there), whichever unit is chosen beside it
 function scaleTicks() { $('scaleTicks').innerHTML = (AQ() ? ['0', '50', '100', '150', '200', '300', '500'] : ['0', '9.0', '35.4', '55.4', '125.4', '225.4', '']).map((x, k) => `<span style="left:${(k * 100 / 6).toFixed(2)}%">${x}</span>`).join('');
-  const tip = T('Show the whole page as US AQI or as PM2.5 in µg/m³. Raw model values; the AQI (US EPA 2024) is defined for 24-h means, so the AQI of a 3-hour value only indicates it.',
-    'แสดงทั้งหน้าเป็น US AQI หรือเป็น PM2.5 หน่วย µg/m³ เป็นค่าแบบจำลองดิบ AQI (US EPA 2024) กำหนดสำหรับค่าเฉลี่ย 24 ชม. AQI ของค่า 3 ชม. จึงเป็นเพียงค่าบ่งชี้');
+  const tip = T('Show the whole page as US AQI or as PM2.5 in µg/m³. Raw model values; the AQI (US EPA 2024) is defined for 24-h means, so the AQI of an hourly value only indicates it.',
+    'แสดงทั้งหน้าเป็น US AQI หรือเป็น PM2.5 หน่วย µg/m³ เป็นค่าแบบจำลองดิบ AQI (US EPA 2024) กำหนดสำหรับค่าเฉลี่ย 24 ชม. AQI ของค่ารายชั่วโมงจึงเป็นเพียงค่าบ่งชี้');
   $('unitSeg').title = tip; $('unitSeg').setAttribute('aria-label', T('Unit', 'หน่วย')); for (const b of $('unitSeg').children) b.setAttribute('aria-pressed', String(b.dataset.u === S.unit)); }
 // foot of the layers panel: the run and the grid on the map now
 function popFoot() { const m = S.L && S.L.model, r = RES(), g = r === '55' ? '55 ' + T('km', 'กม.') + ' (0.5° × 0.625°)' : r === '28' ? '28 ' + T('km', 'กม.') + ' (0.25° × 0.3125°)' : T('9 km (test)', '9 กม. (ทดลอง)');
@@ -996,14 +998,14 @@ $('hintX').onclick = dismissHint;
 function aboutHTML() {
   const m = S.L && S.L.model, st = S.L && S.L.stations;
   return `<h2 id="aboutT">${T('About SEA-HAF Global', 'เกี่ยวกับ SEA-HAF Global')}</h2>
-  <p>${T('A light, world-wide PM2.5 forecast: the newest 00 UTC run of the NASA GEOS-FP model, 5 days in 3-hour means, and the latest values of the OpenAQ stations.', 'พยากรณ์ PM2.5 ทั่วโลกแบบเบา: แบบจำลอง NASA GEOS-FP รอบ 00 UTC ล่าสุด 5 วัน ค่าเฉลี่ยทุก 3 ชม. และค่าล่าสุดของสถานี OpenAQ')}
+  <p>${T('A light, world-wide PM2.5 forecast: the newest 00 UTC run of the NASA GEOS-FP model, 5 days, hourly (the value at each whole hour), and the latest values of the OpenAQ stations.', 'พยากรณ์ PM2.5 ทั่วโลกแบบเบา: แบบจำลอง NASA GEOS-FP รอบ 00 UTC ล่าสุด 5 วัน รายชั่วโมง (ค่า ณ ต้นชั่วโมง) และค่าล่าสุดของสถานี OpenAQ')}
   ${m ? T(` Run shown: ${m.run.slice(6)}/${m.run.slice(4, 6)} 00 UTC.`, ` รอบที่แสดง: ${m.run.slice(6)}/${m.run.slice(4, 6)} 00 UTC`) : ''}${st ? T(` Stations: ${st.n}.`, ` สถานี: ${st.n} แห่ง`) : ''}</p>
   <div class="callout">${T('<b>The model values are raw</b>: not corrected with measurements and not bias-adjusted. In tests over Southeast Asia GEOS-FP read higher than the reference monitors; other regions are being scored against the OpenAQ stations, and the scores will decide any correction.', '<b>ค่าแบบจำลองเป็นค่าดิบ</b> ยังไม่ปรับด้วยค่าตรวจวัดและยังไม่แก้ค่าเอนเอียง จากการทดสอบในเอเชียตะวันออกเฉียงใต้ GEOS-FP ให้ค่าสูงกว่าสถานีมาตรฐาน ภูมิภาคอื่นกำลังถูกให้คะแนนเทียบกับสถานี OpenAQ และคะแนนนี้จะใช้ตัดสินการปรับแก้')}</div>
   <h3>${T('Grids', 'ขนาดกริด')}</h3>
   <p>${T('<b>55 km</b>: the whole-world map (every second model point). <b>28 km</b>: GEOS-FP\'s own 0.25° × 0.3125° cells, at zoom 5 and closer. <b>9 km (test)</b>: each model cell split into 3 × 3; the value is the interpolated model × a factor from population density (GHS-POP), terrain (ETOPO) and satellite night lights (VIIRS), with satellite AOD (VIIRS, the last 10 days) as a candidate. The weights are fitted every day on the stations and used only while a test that leaves out one region at a time shows a lower error, at least as many high hours caught and no more false alarms; otherwise the 9-km layer is the interpolated model. The factor never shifts the model\'s mean level.',
     '<b>55 กม.</b>: แผนที่ทั้งโลก (ทุกจุดที่สองของแบบจำลอง) <b>28 กม.</b>: ช่องของ GEOS-FP เอง 0.25° × 0.3125° เมื่อซูมระดับ 5 ขึ้นไป <b>9 กม. (ทดลอง)</b>: แบ่งช่องแบบจำลองเป็น 3 × 3 ค่า = ค่าแบบจำลองที่ประมาณค่าระหว่างจุด × ตัวคูณจากความหนาแน่นประชากร (GHS-POP) ภูมิประเทศ (ETOPO) และแสงกลางคืนจากดาวเทียม (VIIRS) โดยมี AOD จากดาวเทียม (VIIRS 10 วันล่าสุด) เป็นตัวแปรที่กำลังทดสอบ น้ำหนัก fit ใหม่ทุกวันจากสถานี และใช้เฉพาะเมื่อการทดสอบแบบตัดทีละภูมิภาคแสดงว่าความคลาดเคลื่อนลดลง จับชั่วโมงค่าสูงได้ไม่น้อยลง และเตือนผิดไม่มากขึ้น มิฉะนั้นชั้น 9 กม. คือค่าแบบจำลองที่ประมาณค่าระหว่างจุด ตัวคูณไม่เปลี่ยนระดับเฉลี่ยของแบบจำลอง')}</p>
   <h3>${T('Colours: US EPA AQI breakpoints for PM2.5 (2024)', 'สี: เกณฑ์ US EPA AQI สำหรับ PM2.5 (2024)')}</h3>
-  <p class="small muted">${T('Set for 24-h means: a 3-hour value only indicates the band. Clean air is drawn faint so coasts and borders stay readable.', 'กำหนดสำหรับค่าเฉลี่ย 24 ชม. ค่า 3 ชม. จึงบอกได้เพียงช่วงโดยประมาณ อากาศดีแสดงด้วยสีจาง เพื่อให้เห็นชายฝั่งและพรมแดนชัด')}</p>
+  <p class="small muted">${T('Set for 24-h means: an hourly value only indicates the band. Clean air is drawn faint so coasts and borders stay readable.', 'กำหนดสำหรับค่าเฉลี่ย 24 ชม. ค่ารายชั่วโมงจึงบอกได้เพียงช่วงโดยประมาณ อากาศดีแสดงด้วยสีจาง เพื่อให้เห็นชายฝั่งและพรมแดนชัด')}</p>
   ${aqiTable()}
   <p class="small muted">${T('The city strip shows the US AQI (0–500) worked out from the raw model value of the time shown, with the same breakpoints.', 'แถบเมืองด้านบนแสดง US AQI (0–500) ที่คำนวณจากค่าแบบจำลองดิบ ณ เวลาที่แสดง ด้วยเกณฑ์เดียวกัน')}</p>
   <p>${T('For mainland Southeast Asia, the corrected hourly forecast is on', 'สำหรับเอเชียตะวันออกเฉียงใต้ภาคพื้นทวีป พยากรณ์รายชั่วโมงที่ปรับแก้แล้วอยู่ที่')} <a href="https://sea-haf.pages.dev">SEA-HAF</a>.</p>
@@ -1054,8 +1056,8 @@ function texts() {
   const st = S.L && S.L.stations; $('stLbl').textContent = (st ? T(`${st.n} stations`, `${st.n} สถานี`) + ' · ' : '') + T('at zoom 5 and closer; one per cluster until zoom 9', 'แสดงเมื่อซูมระดับ 5 ขึ้นไป จุดที่อยู่ชิดกันรวมเป็นจุดเดียวจนถึงระดับ 9');
   $('stSw').setAttribute('aria-label', T('Show OpenAQ stations', 'แสดงสถานี OpenAQ'));
   $('dispT').textContent = T('Display', 'การแสดงผล');
-  $('prev').textContent = T('‹ 3h', '‹ 3 ชม.'); $('next').textContent = T('3h ›', '3 ชม. ›');
-  $('prev').setAttribute('aria-label', T('3 hours earlier', 'ย้อน 3 ชม.')); $('next').setAttribute('aria-label', T('3 hours later', 'ถัดไป 3 ชม.'));
+  const sh = stepH(); $('prev').textContent = T(`‹ ${sh}h`, `‹ ${sh} ชม.`); $('next').textContent = T(`${sh}h ›`, `${sh} ชม. ›`);
+  $('prev').setAttribute('aria-label', T(`${sh} hour${sh > 1 ? 's' : ''} earlier`, `ย้อน ${sh} ชม.`)); $('next').setAttribute('aria-label', T(`${sh} hour${sh > 1 ? 's' : ''} later`, `ถัดไป ${sh} ชม.`));
   $('btnPlay').setAttribute('aria-label', S.playing ? T('Pause', 'หยุด') : T('Play', 'เล่น'));
   $('speed').setAttribute('aria-label', T('Playback speed', 'ความเร็วการเล่น')); $('speed').title = T('Playback speed', 'ความเร็วการเล่น');
   $('btnNow').textContent = T('Now', 'ตอนนี้'); $('btnNow').setAttribute('aria-label', T('Back to the current time', 'กลับไปเวลาปัจจุบัน'));

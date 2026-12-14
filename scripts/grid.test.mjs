@@ -57,10 +57,14 @@ test('GEOS-FP binary answer: parsed, checked against the grid, coded; world map 
   const w = coarse(C.codes[1]); assert.equal(w[200 * GRID.nx + 5], C.codes[1][400 * nx + 10]);
   assert.throws(() => toCodes({ ...P, lon: P.lon.map(v => v + 1) }), /axes/);
   assert.equal(new Date(gradsMs(739952.9375)).toISOString(), '2026-12-01T22:30:00.000Z');
-  assert.deepEqual(runsIn('tavg3_2d_aer_Nx.20261202_00 tavg3_2d_aer_Nx.20261203_12 tavg3_2d_aer_Nx.20261203_00'), ['20261203', '20261202']);
+  assert.deepEqual(runsIn('inst1_2d_hwl_Nx.20261202_00 inst1_2d_hwl_Nx.20261203_12 inst1_2d_hwl_Nx.20261203_00 tavg3_2d_aer_Nx.20261204_00'), ['20261203', '20261202']);
   const r0 = Date.UTC(2026, 11, 13), ax = Array.from({ length: 81 }, (_, k) => r0 - 1.5 * 3600e3 + k * 3 * 3600e3 + 60e3);
-  ax[12] = gradsMs(10969.4375); const ok = checkTimes(ax, r0); assert.ok(ok.good); assert.deepEqual(ok.bad, [12]); assert.equal(ok.times[12], r0 + 34.5 * 3600e3);
-  assert.equal(checkTimes(ax.map(t => t + 864e5), r0).good, false);
+  ax[12] = gradsMs(10969.4375); const ok = checkTimes(ax, r0, -1.5, 3); assert.ok(ok.good); assert.deepEqual(ok.bad, [12]); assert.equal(ok.times[12], r0 + 34.5 * 3600e3);
+  assert.equal(checkTimes(ax.map(t => t + 864e5), r0, -1.5, 3).good, false);
+  // hourly runs (inst1_2d_hwl_Nx, from 14 Dec 2026): 22 UTC the day before, then every hour
+  const ah = Array.from({ length: 243 }, (_, k) => r0 + (k - 2) * 3600e3); const oh = checkTimes(ah, r0);
+  assert.ok(oh.good); assert.equal(oh.bad.length, 0); assert.equal(oh.times[2], r0); assert.equal(oh.times[242], r0 + 240 * 3600e3);
+  assert.equal(gradsMs(739964.9166666666), Date.UTC(2026, 11, 13, 22));
 });
 test('detail tiles: native rows and columns with a margin; bilinear', () => {
   const R = ntileRange(10, 28); assert.equal(R.own0, 400); assert.equal(R.j0, 399); assert.equal(R.j1, 440); assert.equal(R.cols.length, 34); assert.equal(R.cols[0], 895);

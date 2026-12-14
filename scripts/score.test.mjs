@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { stepAt, leadDay, pairRows } from './pairs.mjs';
+import { stepAt, weightsAt, leadDay, pairRows } from './pairs.mjs';
 import { score, regionName } from './score.mjs';
 import { NGRID, encode } from './grid.mjs';
 
@@ -14,6 +14,17 @@ test('pairs: nearest 3-h mean and lead day', () => {
   assert.equal(leadDay('20261213', r0 + 5 * H), 0);
   assert.equal(leadDay('20261213', r0 + 30 * H), 1);
   assert.equal(leadDay('20261213', r0 - H), -1);
+});
+
+test('pairs: hourly runs are interpolated in time to the middle of the station hour', () => {
+  const th = Array.from({ length: 243 }, (_, k) => r0 + (k - 2) * H);
+  assert.deepEqual(weightsAt(th, r0 + 9.5 * H), [[11, 0.5], [12, 0.5]]);     // 09:30: the values at 09 and 10 UTC
+  assert.deepEqual(weightsAt(th, r0), [[2, 1]]);
+  assert.equal(weightsAt(th, r0 - 3 * H), null); assert.equal(weightsAt(th, r0 + 240.5 * H), null);
+  assert.deepEqual(weightsAt(times, r0 + 0.5 * H), [[1, 1]]);                // 3-h means: the nearest, as before
+  const mk = v => new Uint8Array(NGRID.ny * NGRID.nx).fill(encode(v));
+  const [line] = pairRows([[13.75, 100.5, 30, (r0 + 10 * H) / 60e3, 7]], [{ run: '20261213', times: th, maps: k => mk(k === 11 ? 20 : 40) }]);
+  assert.ok(Math.abs(line.split(',')[5] - 30) < 1.2, line);                    // the mean of 20 (09 UTC) and 40 (10 UTC)
 });
 
 test('pairs: a station value beside each run at its lead day; nothing when no run covers it', () => {

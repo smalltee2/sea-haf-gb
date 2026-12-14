@@ -9,13 +9,15 @@ Southeast Asia with corrected forecasts.
 
 ## What is shown
 
-- **Model:** GEOS-FP `tavg3_2d_aer_Nx`, variable `pm25` (total reconstructed dry PM2.5: dust, sea salt, black and organic carbon, sulphate; kg/m³, shown in µg/m³), 00 UTC
-  run, 3-hour means, 41 steps (5 days). Read through NASA's OPeNDAP server (no key) at every second point: 0.5° × 0.625°
-  (361 × 576 cells).
+- **Model:** GEOS-FP `inst1_2d_hwl_Nx`, variable `pm25` (total reconstructed dry PM2.5: dust, sea salt, black and organic carbon, sulphate; kg/m³, shown in µg/m³), 00 UTC
+  run, hourly values (the value at each whole hour, not a mean), 123 steps on the page (22 UTC the day before to 00 UTC on day 6),
+  243 kept for the scores (10 days). Until 14 Dec 2026 the page showed the 3-hour means of `tavg3_2d_aer_Nx` (owner's change to
+  hourly). Read through NASA's OPeNDAP server (no key) at GEOS-FP's own 0.25° × 0.3125°; the world map uses every second point,
+  0.5° × 0.625° (361 × 576 cells).
 - **Stations:** OpenAQ v3, the latest PM2.5 value of each location, kept if at most 3 h old and between 0 and 1000 µg/m³.
   Values are shown as the providers report them (different averaging times and instruments, including low-cost sensors).
 - **Colours:** the US EPA AQI breakpoints for PM2.5 (2024 revision): 9.0 / 35.4 / 55.4 / 125.4 / 225.4 µg/m³. These are set
-  for 24-h means; a 3-hour model value or a 1-hour station value only indicates the band.
+  for 24-h means; an hourly model or station value only indicates the band.
 
 ## Limits
 
@@ -36,7 +38,7 @@ The page loads only what the viewer is looking at:
 | fonts Inter and Noto Sans Thai (Google Fonts; text shows first in the system font) | first load, kept by the browser | ~50–100 KB |
 | `latest.json` (run, times, station index) | first load | ~1 KB |
 | one map step `g/<run>/sNN.bin` | the step shown (and the next one, prefetched) | tens of KB |
-| one 10° tile `g/<run>/t/<ty>_<tx>.bin` (all 41 steps) | when a point is clicked | a few KB |
+| one 10° tile `g/<run>/t/<ty>_<tx>.bin` (all 123 steps) | when a point is clicked | a few to tens of KB |
 | native tiles `g/<run>/n/<ty>_<tx>.bin` (28 km) | at zoom 5 and closer (grid "Auto", 28 or 9 km), the tiles in view, at most 16 | tens of KB |
 | one 30° station region `st/<ry>_<rx>.json` | at zoom 5 and closer | a few KB |
 

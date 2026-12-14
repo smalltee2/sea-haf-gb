@@ -20,7 +20,7 @@ permissions:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -41,7 +41,7 @@ jobs:
             !data/static
           key: gb-data-${{ github.run_id }}
           restore-keys: gb-data-
-      # the native maps of the last 11 runs (about 250 MB): a cache of their own, saved only when a new run is built
+      # the native maps of the last 11 runs (about 750 MB since the hourly values of 14 Dec 2026): a cache of their own, saved only when a new run is built
       - name: Restore model archive
         uses: actions/cache/restore@v4
         with:
@@ -50,7 +50,7 @@ jobs:
           restore-keys: gb-arch-
       - name: GEOS-FP global PM2.5
         id: geos
-        timeout-minutes: 30
+        timeout-minutes: 50
         run: node scripts/geos_global.mjs ${{ inputs.force && '--force' || '' }}
       - name: OpenAQ stations
         timeout-minutes: 5

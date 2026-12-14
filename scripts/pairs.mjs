@@ -1,8 +1,10 @@
 // Model-station pairs for the scores of SEA-HAF GB: every new OpenAQ value of the hour beside the GEOS-FP value of the same
 // cell and time in each kept run (data/arch/<run>/, written by geos_global.mjs), by lead day.
 //
-// Matching: an OpenAQ time is taken as the end of its hour, so the value stands for t - 30 min; the model value is that of the
-// 3-h mean whose centre is nearest (within 1.5 h), interpolated (bilinear) to the station from GEOS-FP's own 0.25° × 0.3125°
+// Matching: an OpenAQ time is taken as the end of its hour, so the value stands for t - 30 min. Hourly runs (from 14 Dec 2026,
+// instantaneous values at whole hours): the model value is interpolated in time to t - 30 min, i.e. the mean of the values at
+// the start and the end of the station's hour. Runs of 3-h means (before): the mean whose centre is nearest (within 1.5 h). The
+// value is interpolated (bilinear) to the station from GEOS-FP's own 0.25° × 0.3125°
 // grid: the base of the 9-km downscaling, which scripts/fit_downscale.mjs fits on these pairs. Lead day d = whole days from
 // the run's 00 UTC to that time (d = 0 is the first day of the run, "day 1" in the scores). Model values come from the
 // one-byte maps (step 1.5 µg/m³ at 35). Logs before 14 Dec 2026 10 UTC used the 0.5° cell instead (score.mjs skips them).
@@ -26,6 +28,17 @@ export function stepAt(times, tc) {
   for (let k = 0; k < times.length; k++) { const d = Math.abs(times[k] - tc); if (d < bd) { bd = d; best = k; } }
   return bd <= 1.5 * 3600e3 ? best : -1;
 }
+/** The steps and weights that give the model value at time tc: [[k, w], ...], or null when the run does not cover tc.
+ *  Hourly runs: linear in time between the two whole hours around tc; runs of 3-h means: the nearest mean (stepAt). */
+export function weightsAt(times, tc) {
+  if (times.length > 1 && times[1] - times[0] <= 3600e3 + 1) {
+    const dt = times[1] - times[0], k = Math.floor((tc - times[0]) / dt);
+    if (k < 0 || k >= times.length) return null;
+    const f = (tc - times[k]) / dt; if (f < 1e-9) return [[k, 1]]; if (k + 1 >= times.length) return null;
+    return [[k, 1 - f], [k + 1, f]];
+  }
+  const k = stepAt(times, tc); return k < 0 ? null : [[k, 1]];
+}
 /** Lead day of time tc in the run of date 'YYYYMMDD' (00 UTC). */
 export const leadDay = (run, tc) => Math.floor((tc - Date.UTC(+run.slice(0, 4), +run.slice(4, 6) - 1, +run.slice(6, 8))) / 864e5);
 
@@ -36,9 +49,10 @@ export function pairRows(rows, runs) {
     const t = min * 60e3, tc = t - 30 * 60e3, m = new Array(LEADS).fill('');
     for (const r of runs) {
       const d = leadDay(r.run, tc); if (d < 0 || d >= LEADS || m[d] !== '') continue;
-      const k = stepAt(r.times, tc); if (k < 0) continue;
-      const map = r.maps(k); if (!map) continue;
-      const val = bilinear((j, i) => decode(map[j * NGRID.nx + i]), lat, lon); if (val != null) m[d] = Math.round(val * 10) / 10;
+      const ws = weightsAt(r.times, tc); if (!ws) continue;
+      let val = 0;
+      for (const [k, w] of ws) { const map = r.maps(k), v = map && bilinear((j, i) => decode(map[j * NGRID.nx + i]), lat, lon); if (v == null) { val = null; break; } val += w * v; }
+      if (val != null) m[d] = Math.round(val * 10) / 10;
     }
     if (m.every(x => x === '')) continue;
     out.push([new Date(t).toISOString().slice(0, 16) + 'Z', id, lat, lon, v, ...m].join(','));
