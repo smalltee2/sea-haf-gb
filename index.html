@@ -148,6 +148,11 @@ table.aqi i{display:inline-block;width:12px;height:12px;border-radius:3px;vertic
 .when small{color:var(--muted);font-size:11.5px;white-space:nowrap}
 .lead{font-size:11px;font-weight:750;padding:1px 7px;border-radius:999px;background:var(--accent);color:var(--accent-ink);margin-left:4px;vertical-align:1px}
 .slider{width:100%;margin:6px 0 2px}
+/* refresh: the arrow turns while the data load; a short message says what came */
+#btnRefresh.busy svg{animation:spin .9s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){#btnRefresh.busy svg{animation:none;opacity:.5}}
+.toast{position:fixed;z-index:1400;left:50%;transform:translate(-50%,-8px);top:calc(var(--top) + 96px);max-width:min(460px,calc(100vw - 24px));padding:9px 14px;border-radius:14px;font-size:13px;line-height:1.35;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;box-shadow:0 6px 22px rgba(0,0,0,.18)}
+.toast.on{opacity:1;transform:translate(-50%,0)}
 /* the dock folded away (the arrow at its right end): only play, the time and the arrow stay */
 .dock.min{width:auto;max-width:calc(100vw - 20px)}
 .dock.min .slider,.dock.min .drow2,.dock.min #prev,.dock.min #next,.dock.min #speed,.dock.min #btnNow{display:none}
@@ -221,6 +226,7 @@ table.aqi i{display:inline-block;width:12px;height:12px;border-radius:3px;vertic
   <button class="ib place-pill" id="placePill" type="button" hidden><i class="dot" id="placeDot"></i><span id="placeName"></span></button>
   <button class="ib" id="btnLoc" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
   <div class="util hud">
+    <button class="ib" id="btnRefresh" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
     <button class="ib d-only tnum" id="btnTz" type="button"></button>
     <button class="ib d-only" id="btnTheme" type="button"></button>
     <button class="ib" id="btnLang" type="button"></button>
@@ -262,6 +268,7 @@ table.aqi i{display:inline-block;width:12px;height:12px;border-radius:3px;vertic
   <p class="small muted" id="popFoot" style="margin:12px 0 0;padding-top:8px;border-top:1px solid var(--line)"></p>
 </div>
 
+<div class="toast solid" id="toast" role="status" aria-live="polite"></div>
 <div class="hint hud" id="hint" hidden><span id="hintT"></span><button type="button" id="hintX">×</button></div>
 <div class="probe solid" id="probe" hidden></div>
 
@@ -1035,6 +1042,7 @@ function texts() {
   $('worldT').textContent = T('World view', 'ดูทั้งโลก'); $('btnWorld').setAttribute('aria-label', T('Back to the whole world', 'กลับไปดูทั้งโลก'));
   $('rankT').textContent = T('Ranking', 'อันดับ'); $('btnRank').setAttribute('aria-label', T('Cities with the worst air', 'เมืองที่อากาศแย่ที่สุด')); $('btnRank').title = T('Cities with the worst air', 'เมืองที่อากาศแย่ที่สุด');
   setDock($('dock').classList.contains('min'), true);
+  $('btnRefresh').title = T('Reload the latest data', 'โหลดข้อมูลล่าสุดอีกครั้ง'); $('btnRefresh').setAttribute('aria-label', T('Refresh', 'รีเฟรช'));
   $('layersT').textContent = T('Layers', 'ชั้นข้อมูล'); $('btnLayers').setAttribute('aria-label', T('Layers and places', 'ชั้นข้อมูลและสถานที่'));
   $('popT').textContent = T('Go to a region', 'ไปยังภูมิภาค');
   $('gridT').textContent = T('Grid', 'ขนาดกริด'); $('resRow').setAttribute('aria-label', T('Grid size', 'ขนาดช่องกริด'));
@@ -1062,6 +1070,29 @@ function texts() {
   if (!$('about').hidden) $('aboutBody').innerHTML = aboutHTML();
 }
 $('btnLang').onclick = () => { LANG = LANG === 'th' ? 'en' : 'th'; store.set('gb.lang', LANG); texts(); if (S.L && S.L.model) { dayTabs(); setStep(S.step); } cityStrip(); if (!$('pop').hidden) regList(); };
+// ---- refresh (as on SEA-HAF): reads latest.json again; a new model run or new station data replace what the page holds,
+// and the map goes to the current time. Nothing else is fetched: the step shown (+ one), and the stations in view
+let toastT = 0; function toast(msg, ms = 5000) { const el = $('toast'); el.textContent = msg; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), ms); }
+const runTxt = m => `GEOS-FP ${m.run.slice(6)}/${m.run.slice(4, 6)} 00Z`;
+async function refresh() {
+  const b = $('btnRefresh'); if (b.classList.contains('busy')) return; b.classList.add('busy'); if (S.playing) play(false);
+  try {
+    const r = await fetch('latest.json?ts=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); const L = await r.json();
+    if (!L.model) { toast(T('No forecast yet.', 'ยังไม่มีข้อมูลพยากรณ์')); return; }
+    const old = S.L && S.L.model, newRun = !old || old.run !== L.model.run || old.built !== L.model.built, newSt = !S.L || !S.L.stations || !L.stations || S.L.stations.built !== L.stations.built;
+    S.L = L;
+    if (newRun) { for (const k of ['maps', 'tiles', 'ntiles', 'xtiles', 'dimg']) S[k].clear(); S.ds = null; $('slider').max = L.model.times.length - 1; dayTabs(); }
+    if (newSt) S.stRegions.clear();
+    texts(); await setStep(nearestStep(L.model.times)); if (newRun) grid.draw(); if (newSt) drawStations(); dockH();
+    if (newRun && S.sel && !$('drawer').hidden) openPlace(S.sel);
+    const nx = new Date(Math.floor(Date.now() / 3600e3) * 3600e3 + 3600e3 + 35 * 60e3).toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit', timeZone: TZ() });
+    toast(newRun ? T(`Updated to the run ${runTxt(L.model)}.`, `อัปเดตเป็นรอบ ${runTxt(L.model)} แล้ว`)
+      : newSt ? T(`New station data loaded. The model is still the latest run (${runTxt(L.model)}).`, `โหลดข้อมูลสถานีชุดใหม่แล้ว แบบจำลองยังเป็นรอบล่าสุด (${runTxt(L.model)})`)
+      : T(`Already the latest (${runTxt(L.model)}). Stations update hourly, next about ${nx}; a new model run comes once a day.`, `เป็นข้อมูลล่าสุดแล้ว (${runTxt(L.model)}) ข้อมูลสถานีมาทุกชั่วโมง รอบถัดไปประมาณ ${nx} ส่วนแบบจำลองมีรอบใหม่วันละครั้ง`), 6000);
+  } catch (e) { toast(T('Update failed. Check the connection and try again.', 'อัปเดตไม่สำเร็จ ตรวจการเชื่อมต่อแล้วลองอีกครั้ง'), 6000); }
+  finally { b.classList.remove('busy'); }
+}
+$('btnRefresh').onclick = refresh;
 // ---- start: latest.json (a few kB) and the map of the hour shown (+ the next one); nothing else until asked
 (async () => {
   $('op').value = S.op; $('opV').textContent = S.op + '%'; $('stSw').setAttribute('aria-checked', String(S.stOn));
