@@ -115,9 +115,10 @@ cell's sub-grid anomalies (the cell minus the mean of the 7 × 7 cells around it
 `scripts/build_cov.py` (workflow "Static covariates", run once) puts them on the fine grid in `data/static/`;
 `scripts/downscale.mjs` writes the anomaly tiles (`ds/x/`). `scripts/fit_downscale.mjs` fits β once a day, for local day and
 night apart, by ridge regression of ln(obs + 1) − ln(model + 1) on the anomalies (one mean per station, the last 14 days of
-pairs), and tests it by leaving out one region at a time: β is used only when, over the left-out regions, the 9-km values have
-a lower RMSE than the interpolated model, catch at least as many hours above 35.4 µg/m³ and have no larger false-alarm share.
-Otherwise β = 0 and the 9-km layer is the model interpolated; the page says which (`ds/fit.json`). The intercept (the model's
+pairs), and tests it by leaving out one region at a time (over the left-out regions: a lower RMSE than the interpolated model,
+at least as many hours above 35.4 µg/m³ caught and no larger false-alarm share). Downscaling and accuracy are two parts (owner,
+14 Dec 2026): the 9-km grid always shows the fitted β, so it carries the sub-grid detail; the test result is shown beside it
+(`ds/fit.json`, `used`) and decides only whether "Auto" uses 9 km. The intercept (the model's
 mean bias) is never applied: the factor only spreads the model's value inside its cells. A daily satellite AOD pattern is the
 next input to test; it is kept only if the same test gains.
 
