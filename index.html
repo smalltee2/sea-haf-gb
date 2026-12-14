@@ -69,6 +69,7 @@ a{color:var(--accent)}
 .useg{height:28px;display:flex;border-radius:999px;padding:3px;gap:2px;background:var(--chip);flex:0 0 auto}
 .useg button{border:0;border-radius:999px;background:transparent;padding:0 10px;font-size:11.5px;font-weight:750;color:var(--muted)}
 .useg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.cities .lab{height:30px;display:flex;align-items:center;padding:0 4px 0 2px;font-size:11.5px;font-weight:750;letter-spacing:.02em;color:var(--ink);text-shadow:0 0 3px var(--bg),0 0 6px var(--bg)}
 .city{height:30px;display:flex;align-items:center;gap:7px;padding:0 4px 0 11px;border-radius:999px;font-size:12.5px;font-weight:600;white-space:nowrap}
 .city b{font-weight:800;min-width:34px;text-align:center;padding:2px 7px;border-radius:999px;font-size:12px}
 /* right rail */
@@ -365,20 +366,24 @@ const UV = v => (v == null ? '–' : AQ() ? 'AQI ' + aqiOf(v) : fmt(v) + ' µg/m
 // forecast then comes from its 28-km cell
 const RES = () => (S.res === 'auto' ? (map.getZoom() >= 5 ? '28' : '55') : S.res);
 const SRES = () => (S.res === 'auto' ? '28' : S.res);
-// the world view (owner, 14 Dec 2026: one world, not repeated, and it does not move). On a window of 1024 px or wider the
-// zoom is the one at which the 360° are exactly as wide as the window (256·2^z px; a fraction of a level, used only for this
-// view), with the top edge at 72°N. Narrower windows keep zoom 2 and move sideways: there one world never fits
-const WIDE = () => innerWidth >= 1024;
-const worldZoom = () => (WIDE() ? Math.log2(innerWidth / 256) : 2);
+// the world view (owner, 14 Dec 2026: one world, not repeated, it does not move, and it fits every window by itself): the
+// zoom at which the 360° are exactly as wide as the window (256·2^z px; a fraction of a level, used only for this view).
+// Where the window is lower than the world is high (a desktop), the inhabited latitudes are in the middle; where it is
+// higher (a phone held upright), the whole world sits between the city strip and the time dock
+const worldZoom = () => Math.log2(Math.max(200, innerWidth) / 256);
 const atWorld = () => map.getZoom() <= worldZoom() + 0.01;
+const LATMAX = [[-85.05, -1e5], [85.05, 1e5]];
 function worldCentre() {
-  if (!WIDE()) return [20, 15]; const N = innerWidth, H = innerHeight, y = la => 0.5 - Math.log(Math.tan(Math.PI / 4 + la * Math.PI / 360)) / (2 * Math.PI);
+  const N = Math.max(200, innerWidth), H = innerHeight, y = la => 0.5 - Math.log(Math.tan(Math.PI / 4 + la * Math.PI / 360)) / (2 * Math.PI); let yc;
+  if (H >= N) { const top = $('cities').getBoundingClientRect().bottom || 90, bot = $('dock').getBoundingClientRect().top || H - 150; yc = N / 2 + H / 2 - (top + bot) / 2; }
   // the inhabited latitudes (72°N to 58°S) in the middle when they fit the height, else from 72°N down
-  const yT = y(72) * N, yB = y(-58) * N, yc = H >= N ? N / 2 : Math.min(N - H / 2, Math.max(H / 2, H >= yB - yT ? (yT + yB) / 2 : yT + H / 2));
+  else { const yT = y(72) * N, yB = y(-58) * N; yc = Math.min(N - H / 2, Math.max(H / 2, H >= yB - yT ? (yT + yB) / 2 : yT + H / 2)); }
+  yc = Math.min(0.97 * N, Math.max(0.03 * N, yc));
   return [(2 * Math.atan(Math.exp((0.5 - yc / N) * 2 * Math.PI)) - Math.PI / 2) * 180 / Math.PI, 10];
 }
 function worldView(animate) {
   const z = worldZoom(); map.options.zoomSnap = 0; map.setMinZoom(z);     // whole zoom levels everywhere else
+  map.setMaxBounds(L.latLngBounds([]));     // no limit here: on a tall window the world is lower than the window
   if (animate) map.flyTo(worldCentre(), z, { duration: 0.9 }); else map.setView(worldCentre(), z, { animate: false }); map.options.zoomSnap = 1;
 }
 const fmtShort = t => new Date(t).toLocaleString(LOC(), { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: TZ() });
@@ -521,8 +526,8 @@ async function coarseSeries(lat, lng) {
 // ---- map
 const saved = (() => { try { return JSON.parse(store.get('gb.here') || 'null'); } catch (e) { return null; } })();
 S.here = saved && Number.isFinite(saved.lat) ? saved : null;
-const map = L.map('map', { worldCopyJump: true, minZoom: 2, maxZoom: 10, zoomControl: false, attributionControl: true, maxBounds: [[-85.05, -1e5], [85.05, 1e5]], maxBoundsViscosity: 1 });
-map.setMinZoom(worldZoom()); if (S.here) map.setView([S.here.lat, S.here.lng], 5); else worldView(false);
+const map = L.map('map', { worldCopyJump: true, minZoom: 0, maxZoom: 10, zoomControl: false, attributionControl: true, maxBoundsViscosity: 1 });
+if (S.here) { map.options.zoomSnap = 0; map.setMinZoom(worldZoom()); map.options.zoomSnap = 1; map.setView([S.here.lat, S.here.lng], 5); } else worldView(false);
 const isDark = () => document.documentElement.dataset.theme === 'dark' || (document.documentElement.dataset.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
 buildLUT();
 // the layer's opacity: the slider, plus a little on the dark map (see alphaOf)
@@ -549,9 +554,11 @@ const GridLayer = L.Layer.extend({
     const lonW = GRID.lon0 - GRID.dlon / 2, half = GRID.dlat / 2;
     for (let j = 0; j < GRID.ny; j++) {
       const lat = GRID.lat0 + j * GRID.dlat, n = Math.min(85.05, lat + half), s = Math.max(-85.05, lat - half); if (n <= s) continue;
-      const yN = Math.floor(m.latLngToContainerPoint([n, 0]).y), yS = Math.ceil(m.latLngToContainerPoint([s, 0]).y); if (yS < 0 || yN > sz.y) continue;
+      // whole pixels shared by neighbouring rows: no gap and no overlap, also where a row is under a pixel high (the world
+      // view on a phone); such a row is drawn only when it reaches a new pixel
+      const yN = Math.round(m.latLngToContainerPoint([n, 0]).y), yS = Math.round(m.latLngToContainerPoint([s, 0]).y); if (yS <= yN || yS < 0 || yN > sz.y) continue;
       for (let k = k0; k <= k1; k++) { const x0 = m.latLngToContainerPoint([lat, lonW + 360 * k]).x, x1 = m.latLngToContainerPoint([lat, lonW + 360 * (k + 1)]).x;
-        if (x1 < 0 || x0 > sz.x) continue; ctx.drawImage(img, 0, j, GRID.nx, 1, x0, yN, x1 - x0, Math.max(1, yS - yN)); }
+        if (x1 < 0 || x0 > sz.x) continue; ctx.drawImage(img, 0, j, GRID.nx, 1, x0, yN, x1 - x0, yS - yN); }
     }
     this.drawDetail(m, ctx);
   },
@@ -839,11 +846,13 @@ $('q').onblur = () => setTimeout(() => { $('sugg').hidden = true; $('searchBox')
 $('zIn').onclick = () => map.zoomIn(); $('zOut').onclick = () => map.zoomOut();
 $('btnWorld').onclick = () => worldView(true);
 map.on('zoomend', () => { $('btnWorld').hidden = atWorld(); });
-// the world view does not move: dragging is off there and the map goes back to its place (wide windows only, see worldZoom)
+// the world view does not move: dragging is off there and the map goes back to its place; closer in, it moves freely but
+// never past the poles
 function lockWorld() {
-  const lock = WIDE() && atWorld();
+  const lock = atWorld();
   map.dragging[lock ? 'disable' : 'enable'](); map.keyboard[lock ? 'disable' : 'enable'](); $('map').style.cursor = lock ? 'default' : '';
-  if (lock) { const c = map.getCenter(), w = worldCentre(); if (Math.abs(map.getZoom() - worldZoom()) > 0.005 || Math.abs(c.lat - w[0]) > 0.3 || Math.abs((((c.lng - w[1]) % 360) + 540) % 360 - 180) > 0.3) worldView(false); }
+  if (!lock) { if (!map.options.maxBounds) map.setMaxBounds(LATMAX); return; }
+  const c = map.getCenter(), w = worldCentre(); if (map.options.maxBounds || Math.abs(map.getZoom() - worldZoom()) > 0.005 || Math.abs(c.lat - w[0]) > 0.3 || Math.abs((((c.lng - w[1]) % 360) + 540) % 360 - 180) > 0.3) worldView(false);
 }
 // a window made wider or narrower: the world view follows it
 addEventListener('resize', () => { const was = map.getZoom() <= map.getMinZoom() + 0.01; map.options.zoomSnap = 0; map.setMinZoom(worldZoom()); map.options.zoomSnap = 1; if (was) worldView(false); });
@@ -861,7 +870,7 @@ document.addEventListener('pointerdown', e => { if (!$('pop').hidden && !$('pop'
 // scale; a click opens the city
 function cityStrip() {
   const rows = HOTSPOTS.map((c, k) => ({ c, k, v: curAt(c[3], c[4]) })).sort((a, b) => (b.v == null ? -1 : b.v) - (a.v == null ? -1 : a.v));
-  $('cities').innerHTML = rows.map(({ c, k, v }) => { const b = v == null ? null : bandOf(v);
+  $('cities').innerHTML = `<span class="lab">${AQ() ? T('AQI · major cities', 'AQI เมืองใหญ่') : T('PM2.5 · major cities (µg/m³)', 'PM2.5 เมืองใหญ่ (µg/m³)')}</span>` + rows.map(({ c, k, v }) => { const b = v == null ? null : bandOf(v);
     return `<button class="city hud" type="button" data-k="${k}" title="${esc(cityName(c))}: ${UV(v)}${b ? ' · ' + T(b[3], b[4]) : ''}">${esc(cityName(c))}<b style="${b ? `background:${b[2]};color:${inkOn(b)}` : ''}">${UN(v)}</b></button>`; }).join('');
   $('cities').setAttribute('aria-label', T('Large cities, highest first', 'เมืองใหญ่ เรียงจากค่าสูงสุด'));
   for (const b of $('cities').querySelectorAll('.city')) b.onclick = () => { const c = HOTSPOTS[+b.dataset.k]; togglePop(false); openPlace({ lat: c[3], lng: c[4], name: c[0], nameTh: c[1] }, 6); };
@@ -1008,7 +1017,7 @@ $('btnLang').onclick = () => { LANG = LANG === 'th' ? 'en' : 'th'; store.set('gb
   try { const r = await fetch('latest.json?ts=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); S.L = await r.json(); }
   catch (e) { $('when').textContent = T('The forecast could not be loaded.', 'โหลดข้อมูลพยากรณ์ไม่สำเร็จ'); return; }
   if (!S.L.model) { $('when').textContent = T('No forecast yet.', 'ยังไม่มีข้อมูลพยากรณ์'); texts(); return; }
-  $('slider').max = S.L.model.times.length - 1; texts(); dayTabs(); await setStep(nearestStep(S.L.model.times)); drawStations(); setRes(S.res); dockH();
+  $('slider').max = S.L.model.times.length - 1; texts(); dayTabs(); await setStep(nearestStep(S.L.model.times)); drawStations(); setRes(S.res); dockH(); lockWorld();
 })();
 </script>
 </body>
