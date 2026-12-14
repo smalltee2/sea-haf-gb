@@ -16,7 +16,9 @@ Global PM2.5 map: vanilla JS + Leaflet page (`index.html`), Node 22 pipeline (`s
 5. **Bilingual page:** every user-facing string has Thai and English (`T(en, th)`).
 6. **Raw model, said plainly.** Values are shown uncorrected and the page says so. A correction, a blend or a second model
    is a method change: test it on logged data first and propose it to the owner.
-7. `data/` is not committed (Actions cache). Don't add files to the cache path.
-8. Check before committing: `for f in scripts/*.mjs; do node --check "$f"; done && node --test scripts/*.test.mjs`.
-9. Commits and PRs: no model name and no Claude co-author line. Sign with
+7. Scores (`pairs.mjs`, `score.mjs`): logs on the branch `history` (35 days). A change to the model, a correction or a threshold
+   is judged on them (bias, RMSE, high days caught and false alarms) before it is made; report the test.
+8. `data/` is not committed (Actions cache). Don't add files to the cache path.
+9. Check before committing: `for f in scripts/*.mjs; do node --check "$f"; done && node --test scripts/*.test.mjs`.
+10. Commits and PRs: no model name and no Claude co-author line. Sign with
    `Co-Authored-By: SEA-HAF <noreply@sea-haf.pages.dev>`.

@@ -11,6 +11,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { GRID, buildFiles } from './grid.mjs';
 
+export const KEEP_RUNS = 6;   // runs kept in data/arch for the scores (today's and the 5 before)
 const BASE = 'https://opendap.nccs.nasa.gov/dods/GEOS-5/fp/0.25_deg/fcast/tavg3_2d_aer_Nx';
 export const DAYS = 5, CHUNK = 8, STEPS = DAYS * 8 + 1;   // 41 three-hour means: 22:30 the day before to 22:30 on day 5
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'), DATA = process.env.GB_DATA || path.join(ROOT, 'data');
@@ -66,6 +67,12 @@ export async function writeRun(dataDir, run, times, fields) {
   for (const [k, b] of tiles) { await fs.writeFile(path.join(tmp, 't', `${k}.bin`), b); bytes += b.length; }
   await fs.rm(dir, { recursive: true, force: true }); await fs.rename(tmp, dir);
   for (const d of await fs.readdir(path.join(dataDir, 'g'))) if (d !== run) await fs.rm(path.join(dataDir, 'g', d), { recursive: true, force: true });
+  // keep the maps of the newest KEEP_RUNS runs (not published) so that scripts/pairs.mjs can score lead days 1-5 against the stations
+  const ad = path.join(dataDir, 'arch', run); await fs.rm(ad, { recursive: true, force: true }); await fs.mkdir(ad, { recursive: true });
+  for (let k = 0; k < steps.length; k++) await fs.writeFile(path.join(ad, `s${String(k).padStart(2, '0')}.bin`), steps[k]);
+  await fs.writeFile(path.join(ad, 'times.json'), JSON.stringify(times));
+  const old = (await fs.readdir(path.join(dataDir, 'arch'))).sort().reverse().slice(KEEP_RUNS);
+  for (const d of old) await fs.rm(path.join(dataDir, 'arch', d), { recursive: true, force: true });
   const lp = path.join(dataDir, 'latest.json'), L = JSON.parse(await fs.readFile(lp, 'utf8').catch(() => '{}'));
   L.model = { name: 'GEOS-FP', run, built: Date.now(), times, grid: GRID, dir: `g/${run}/`, enc: 'sqrt8', tile: 10,
     source: 'NASA GMAO GEOS-FP forecast, surface PM2.5 (pm25, total reconstructed dry), 3-h means; raw model, not corrected' };

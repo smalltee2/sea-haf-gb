@@ -44,12 +44,22 @@ Each cell is one byte, `round(8·√PM)` (255 = missing), deflated. The error is
 `.github/workflows/update.yml` runs every hour (Node 22, no dependencies):
 
 1. `scripts/geos_global.mjs` builds the newest complete 00 UTC run once (it is skipped while that run is already built);
-2. `scripts/stations.mjs` fetches the OpenAQ latest values (secret `OPENAQ_API_KEY`);
+2. `scripts/stations.mjs` fetches the OpenAQ latest values (secret `OPENAQ_API_KEY`), and `scripts/pairs.mjs` logs them beside the model (below);
 3. the site (`index.html` + `data/`) is deployed to the Cloudflare Pages project `sea-haf-gb` (secrets `CLOUDFLARE_API_TOKEN`,
    `CLOUDFLARE_ACCOUNT_ID`). `data/` is carried between runs in the Actions cache and is not committed.
 
 Local preview with invented data: `node scripts/demo.mjs`, then serve the folder (`npx serve .` or similar).
 Tests: `node --test scripts/*.test.mjs`.
+
+## Scores against the stations
+
+Every hour `scripts/pairs.mjs` puts each new OpenAQ value beside the GEOS-FP value of the same cell and time in the runs kept
+in the cache (the newest 6: lead days 1–5), and the workflow adds the file to the branch `history` (`pairs/pairs-YYYYMMDD-HH.csv.gz`,
+last 35 days). Every 6 h `scripts/score.mjs` scores them by region and lead day into `score.json` (published, not yet shown on
+the page): bias, RMSE and correlation of the hourly pairs, and of the 24-h means (station-days with at least 18 hours) the high
+days above 35.4 µg/m³ caught and missed and the false alarms. Rerun any time with `node scripts/score.mjs <folder>` on a copy of
+the branch. The station values are taken as reported (low-cost sensors and reference monitors mixed), so the scores describe
+the model against what the page shows beside it, not against reference monitors only.
 
 ## Sources and credits
 

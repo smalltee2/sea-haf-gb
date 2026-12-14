@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: read
+  contents: write   # the pair logs go to the branch "history"
 
 jobs:
   update:
@@ -46,6 +46,44 @@ jobs:
         env:
           OPENAQ_API_KEY: ${{ secrets.OPENAQ_API_KEY }}
         run: node scripts/stations.mjs
+      # Scores: each new station value beside the model value of the kept runs (scripts/pairs.mjs); the hourly files go to the
+      # branch "history" (last 35 days; the first update of a UTC day replaces the branch by one commit, so deleted files do not
+      # stay in its history), and scripts/score.mjs scores them every 6 h into data/score.json.
+      - name: Model-station pairs
+        timeout-minutes: 5
+        run: node scripts/pairs.mjs
+      - name: Pair logs (branch "history") and scores
+        id: hist
+        timeout-minutes: 10
+        run: |
+          git config user.name "sea-haf-gb-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          push3() { for i in 1 2 3; do git push "$@" && return 0; sleep 10; done; return 1; }
+          H="$RUNNER_TEMP/hist"; rm -rf "$H"; git worktree prune
+          rc=0; git ls-remote --exit-code --heads origin history >/dev/null 2>&1 || rc=$?
+          if [ $rc = 0 ]; then
+            # a branch that exists but cannot be fetched must never be replaced with a new one: stop, the files wait in the cache
+            ok=0; for i in 1 2 3; do git fetch -q --depth=1 origin history && { ok=1; break; }; sleep 10; done
+            [ $ok = 1 ] || { echo "::warning title=History::cannot fetch the history branch; the logs wait for the next run"; exit 0; }
+            git worktree add -q -B history "$H" FETCH_HEAD; NEW=0
+          elif [ $rc = 2 ]; then
+            git worktree add -q --detach "$H"; (cd "$H" && git checkout -q --orphan history && git rm -rq --cached . && find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +); NEW=1
+          else echo "::warning title=History::cannot reach the repository; the logs wait for the next run"; exit 0; fi
+          mkdir -p "$H/pairs"; [ -d data/newpairs ] && cp -a data/newpairs/. "$H/pairs/"
+          CUT=$(date -u -d '35 days ago' +%Y%m%d)
+          for f in "$H"/pairs/pairs-*.csv.gz; do [ -e "$f" ] || continue; d=$(basename "$f" | cut -c7-14); [ "$d" \< "$CUT" ] && rm -f "$f"; done
+          if node -e 'const s=JSON.parse(require("fs").readFileSync("data/score.json","utf8"));process.exit(Date.now()-s.built>6*3600e3?0:1)' 2>/dev/null || [ ! -f data/score.json ]; then
+            node scripts/score.mjs "$H/pairs"; fi
+          cd "$H" && git add -A
+          if git diff --cached --quiet; then rm -rf "$GITHUB_WORKSPACE/data/newpairs"; exit 0; fi
+          LAST=$( [ "$NEW" = 0 ] && git log -1 --format=%cd --date=format:%Y-%m-%d HEAD || echo none )
+          if [ "$LAST" != "$(date -u +%F)" ]; then
+            git checkout -q --orphan snap-history && git commit -qm "history snapshot $(date -u +'%Y-%m-%d %H:%M UTC') (last 35 days)" && push3 -qf origin snap-history:history && ok=1 || ok=0
+          else
+            git commit -qm "history: $(date -u +'%Y-%m-%d %H:%M UTC')" && push3 -q origin HEAD:history && ok=1 || ok=0
+          fi
+          # pushed: the files are on the branch; not pushed: they stay in data/newpairs (cache) for the next run
+          if [ $ok = 1 ]; then rm -rf "$GITHUB_WORKSPACE/data/newpairs"; else echo "::warning title=History::push failed; the logs wait for the next run"; fi
       - name: Save data
         if: always()
         uses: actions/cache/save@v4
@@ -56,7 +94,8 @@ jobs:
         id: build
         run: |
           test -f data/latest.json || { echo "::warning title=Build::no data yet: nothing to publish"; exit 1; }
-          rm -rf _site && mkdir -p _site && cp index.html _site/ && cp -r data/. _site/
+          # only what the page reads: data/arch, data/state and data/newpairs are kept in the cache, not published
+          rm -rf _site && mkdir -p _site && cp index.html data/latest.json _site/ && cp -r data/g data/st _site/ && { [ -f data/score.json ] && cp data/score.json _site/ || true; }
           # the run folders g/<run>/ never change once written: let browsers keep them; latest.json and stations stay fresh
           printf '%s\n' '/g/*' '  Cache-Control: public, max-age=86400, immutable' '/latest.json' '  Cache-Control: no-cache' '/st/*' '  Cache-Control: public, max-age=300' > _site/_headers
           du -sh _site; find _site -type f | wc -l
