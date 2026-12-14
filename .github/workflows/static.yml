@@ -1,0 +1,32 @@
+name: Static covariates (once)
+
+# Builds data/static/cov-*.bin (population, elevation, night lights on the 9-km fine grid) with scripts/build_cov.py and commits
+# them to main. Run by hand once; again only to change a source (the downscaling fit then starts over on the new layers).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Python packages
+        run: pip install numpy rasterio netCDF4 pillow
+      - name: Build the covariates
+        run: python3 scripts/build_cov.py
+      - name: Commit to main
+        run: |
+          git config user.name "sea-haf-gb-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          ls -la data/static
+          git add data/static
+          git diff --cached --quiet && exit 0
+          git commit -qm "static: covariates of the 9-km downscaling ($(date -u +%F))"
+          for i in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 10; done

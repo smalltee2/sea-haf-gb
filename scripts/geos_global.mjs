@@ -4,16 +4,18 @@
 // The 00 UTC run reaches 10 days in 3-h means (the first one 21–00 UTC of the day before): all of it is read and kept for the
 // scores (data/arch), the page shows the first DAYS days (days 6-10 go on the page only if the scores show they are worth it).
 // Variable pm25 ("total reconstructed dry particulate matter < 2.5 microns": dust, sea salt, black and organic carbon, sulphate,
-// nitrate, ammonium), kg/m³ at the surface, read with a stride of 2 (see scripts/grid.mjs), in chunks of CHUNK time steps
-// (each answer is about 20 MB of text). Writes <DATA>/g/<run>/ (the files of grid.mjs) and the "model" part of
-// <DATA>/latest.json; keeps only the newest run. Prints one line per run; a failure leaves the last good run in place.
+// nitrate, ammonium), kg/m³ at the surface, read at full resolution (0.25° × 0.3125°, NGRID in grid.mjs) in the binary DAP2
+// answer (.dods: about 27 MB per CHUNK of 8 time steps, some 12 s each), in chunks of CHUNK time steps. Every value is coded
+// at once in one byte (grid.mjs). Writes <DATA>/g/<run>/: the world maps and tiles at 0.5° × 0.625° (every second native
+// point, as before), and n/<ty>_<tx>.bin, the native cells of each 10° tile with a margin of one cell ([step][row][column],
+// ntileRange) for the detail and the 9-km downscaling on the page; <DATA>/arch/<run>/n<k>.bin, the native maps of all 81
+// steps for the scores; and the "model" part of <DATA>/latest.json. Keeps only the newest run in g/. Prints one line per
+// run; a failure leaves the last good run in place.
 // Run: node scripts/geos_global.mjs [--force]
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { GRID, buildFiles, encode } from './grid.mjs';
-
-const buildStep = f => { const u = new Uint8Array(f.length); for (let k = 0; k < f.length; k++) u[k] = encode(f[k]); return zlib.deflateSync(u, { level: 9 }); };
+import { GRID, NGRID, buildFilesCodes, encode, ntileRange } from './grid.mjs';
 
 export const KEEP_RUNS = 11;   // runs kept in data/arch for the scores (today's and the 10 before)
 const BASE = 'https://opendap.nccs.nasa.gov/dods/GEOS-5/fp/0.25_deg/fcast/tavg3_2d_aer_Nx';
@@ -22,68 +24,93 @@ export const ALL_STEPS = 81;                              // all 10 days, for th
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'), DATA = process.env.GB_DATA || path.join(ROOT, 'data');
 const warn = m => { console.log('GEOS-FP global: ' + m); if (process.env.GITHUB_ACTIONS) console.log(`::warning title=GEOS-FP::${m}`); };
 
-async function get(url, timeoutS = 300, tries = 3) {
+async function get(url, timeoutS = 300, tries = 3, binary = false) {
   for (let i = 0; ; i++) {
     try { const r = await fetch(url, { signal: AbortSignal.timeout(timeoutS * 1e3), headers: { 'User-Agent': 'sea-haf-gb' } });
-      const t = await r.text(); if (!r.ok) throw new Error(`HTTP ${r.status}`); if (/GrADS Data Server - error|^Error \{/m.test(t)) throw new Error(t.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').slice(0, 200)); return t; }
+      const b = Buffer.from(await r.arrayBuffer()), head = b.subarray(0, 4000).toString('latin1');
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      if (/GrADS Data Server - error|^Error \{/m.test(head)) throw new Error(head.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').slice(0, 200));
+      return binary ? b : b.toString('utf8'); }
     catch (e) { if (i >= tries - 1) throw e; await new Promise(r => setTimeout(r, 10e3 * (i + 1))); }
   }
 }
 
-/** GrADS time (days since 0001-01-01 in its calendar, which runs 2 days ahead of the proleptic Gregorian one) -> ms */
-export const gradsMs = v => Math.round((v - 2 - 719162) * 864e5);
-/** 00 UTC run dates (YYYYMMDD) listed by the server, newest first */
-export const runsIn = html => [...new Set([...html.matchAll(/tavg3_2d_aer_Nx\.(\d{8})_00\b/g)].map(m => m[1]))].sort().reverse();
-
-/** The text answer of an OPeNDAP .ascii request for one 3-D variable -> { data: Float64Array [t][y][x], nt, ny, nx, time, lat, lon }
- *  (the same reader as SEA-HAF's scripts/geosfp.mjs; values of 1e14 and more are GrADS' missing value) */
-export function parseAscii(txt, name) {
-  const lines = txt.split('\n'), head = new RegExp(`^${name}, \\[(\\d+)\\]\\[(\\d+)\\]\\[(\\d+)\\]`);
-  let i = lines.findIndex(l => head.test(l)); if (i < 0) throw new Error(`no ${name} in the answer`);
-  const [, nt, ny, nx] = head.exec(lines[i]).map(Number), data = new Float64Array(nt * ny * nx).fill(NaN);
-  for (i++; i < lines.length && !/^\w+, \[\d+\]/.test(lines[i]); i++) {
-    const m = /^\[(\d+)\]\[(\d+)\], (.*)$/.exec(lines[i].trim()); if (!m) continue;
-    const t = +m[1], y = +m[2], v = m[3].split(',').map(Number); if (v.length !== nx) throw new Error(`row [${t}][${y}] has ${v.length} values, not ${nx}`);
-    for (let x = 0; x < nx; x++) data[(t * ny + y) * nx + x] = v[x] >= 1e14 || !Number.isFinite(v[x]) ? NaN : v[x];
-  }
-  const axis = n => { const k = lines.findIndex(l => l.startsWith(`${n}, [`)); return k < 0 ? null : lines[k + 1].split(',').map(Number); };
-  const miss = data.reduce((n, v) => n + (v !== v), 0); if (miss > data.length / 2) throw new Error(`${miss} of ${data.length} values missing (answer read wrongly?)`);
-  return { data, nt, ny, nx, time: axis('time'), lat: axis('lat'), lon: axis('lon') };
+/** The binary DAP2 answer (.dods) for one Grid variable [time][lat][lon] -> { data: Float32Array, nt, ny, nx, time, lat, lon }.
+ *  After the text header and "Data:\n", each array is XDR: its length twice (int32, big-endian), then the values (float32 for
+ *  the variable, float64 for the time, lat and lon maps). Values of 1e14 and more are GrADS' missing value (NaN here). */
+export function parseDods(buf, name) {
+  const mark = buf.indexOf('\nData:\n'); if (mark < 0) throw new Error('no Data section in the answer');
+  const dds = buf.subarray(0, mark).toString('latin1'), m = new RegExp(`Float32 ${name}\\[time = (\\d+)\\]\\[lat = (\\d+)\\]\\[lon = (\\d+)\\]`).exec(dds);
+  if (!m) throw new Error(`no ${name} in the answer`);
+  const [nt, ny, nx] = m.slice(1).map(Number), n = nt * ny * nx; let p = mark + 7;
+  const len = () => { const a = buf.readInt32BE(p), b = buf.readInt32BE(p + 4); p += 8; if (a !== b) throw new Error('bad array header'); return a; };
+  if (len() !== n) throw new Error('variable size does not match its header');
+  const data = new Float32Array(n);
+  for (let k = 0; k < n; k++, p += 4) { const v = buf.readFloatBE(p); data[k] = v >= 1e14 || !Number.isFinite(v) ? NaN : v; }
+  const axis = want => { const c = len(); if (c !== want) throw new Error('map size does not match'); const a = new Array(c); for (let k = 0; k < c; k++, p += 8) a[k] = buf.readDoubleBE(p); return a; };
+  const time = axis(nt), lat = axis(ny), lon = axis(nx);
+  const miss = data.reduce((s, v) => s + (v !== v), 0); if (miss > n / 2) throw new Error(`${miss} of ${n} values missing (answer read wrongly?)`);
+  return { data, nt, ny, nx, time, lat, lon };
 }
-
-/** One parsed chunk -> its fields in µg/m³ on GRID (checks that the answer is the grid we asked for). */
-export function toFields(P) {
-  const { lat0, dlat, ny, lon0, dlon, nx } = GRID, near = (a, b) => Math.abs(a - b) < 1e-6;
+/** one parsed chunk -> its native maps coded in one byte each (µg/m³; checks that the answer is NGRID) */
+export function toCodes(P) {
+  const { lat0, dlat, ny, lon0, dlon, nx } = NGRID, near = (a, b) => Math.abs(a - b) < 1e-6;
   if (P.ny !== ny || P.nx !== nx) throw new Error(`answer is ${P.ny} × ${P.nx}, not ${ny} × ${nx}`);
   if (!near(P.lat[0], lat0) || !near(P.lat[1] - P.lat[0], dlat) || !near(P.lon[0], lon0) || !near(P.lon[1] - P.lon[0], dlon))
     throw new Error(`axes ${P.lat[0]}, ${P.lat[1]} / ${P.lon[0]}, ${P.lon[1]} are not the grid's`);
-  const out = []; for (let t = 0; t < P.nt; t++) { const f = new Float32Array(ny * nx);
-    for (let k = 0; k < ny * nx; k++) { const v = P.data[t * ny * nx + k]; f[k] = v >= 0 ? v * 1e9 : NaN; }   // kg/m³ -> µg/m³
-    out.push(f); }
-  return out;
+  const out = []; let mx = 0;
+  for (let t = 0; t < P.nt; t++) { const u = new Uint8Array(ny * nx);
+    for (let k = 0; k < ny * nx; k++) { const v = P.data[t * ny * nx + k] * 1e9; u[k] = encode(v >= 0 ? v : NaN); if (v > mx) mx = v; }   // kg/m³ -> µg/m³
+    out.push(u); }
+  return { codes: out, max: mx };
+}
+/** native map -> the world map of GRID (every second native point) */
+export const coarse = u => { const out = new Uint8Array(GRID.ny * GRID.nx);
+  for (let j = 0; j < GRID.ny; j++) for (let i = 0; i < GRID.nx; i++) out[j * GRID.nx + i] = u[2 * j * NGRID.nx + 2 * i]; return out; };
+/** native maps (one per step) -> the detail file of tile [ty, tx] ([step][row][column], deflated) */
+export function ntileFile(nat, ty, tx) {
+  const { j0, j1, cols } = ntileRange(ty, tx), rows = j1 - j0 + 1, out = new Uint8Array(nat.length * rows * cols.length); let p = 0;
+  for (const u of nat) for (let j = j0; j <= j1; j++) for (const i of cols) out[p++] = u[j * NGRID.nx + i];
+  return zlib.deflateSync(out, { level: 9 });
 }
 
-/** Writes the files of one run and the model part of latest.json; returns a summary. */
-export async function writeRun(dataDir, run, times, fields) {
-  const dir = path.join(dataDir, 'g', run), tmp = dir + '.tmp';
-  await fs.rm(tmp, { recursive: true, force: true }); await fs.mkdir(path.join(tmp, 't'), { recursive: true });
-  const { steps, tiles } = buildFiles(fields.slice(0, STEPS)), pageTimes = times.slice(0, STEPS); let bytes = 0;
+/** GrADS time (days since 0001-01-01 in its calendar, which runs 2 days ahead of the proleptic Gregorian one) -> ms */
+export const gradsMs = v => Math.round((v - 2 - 719162) * 864e5);
+/** The run's time axis -> its times. A 00 UTC run starts with the mean of 21-00 UTC the day before and goes on every 3 h. The
+ *  server's axis now and then has a wrong value at a step whose data are fine (seen 14 Dec 2026: 5 of 81, e.g. 0031-01-11), so
+ *  the times are taken from the run, and the axis must agree (within 10 min) at nine steps in ten. */
+export function checkTimes(axis, r0) {
+  const times = axis.map((_, k) => r0 - 1.5 * 3600e3 + k * 3 * 3600e3), bad = [];
+  axis.forEach((t, k) => { if (!(Math.abs(t - times[k]) <= 600e3)) bad.push(k); });
+  const good = bad.length <= axis.length / 10;
+  return { good, bad, times, msg: good ? '' : `${bad.length} of ${axis.length} steps off (first: step ${bad[0]})` };
+}
+/** 00 UTC run dates (YYYYMMDD) listed by the server, newest first */
+export const runsIn = html => [...new Set([...html.matchAll(/tavg3_2d_aer_Nx\.(\d{8})_00\b/g)].map(m => m[1]))].sort().reverse();
+
+/** Writes the files of one run and the model part of latest.json; returns a summary.
+ *  nat: native maps (Uint8Array on NGRID, one per step, all steps read); times: ms of each step. */
+export async function writeRun(dataDir, run, times, nat) {
+  const dir = path.join(dataDir, 'g', run), tmp = dir + '.tmp', page = nat.slice(0, STEPS), pageTimes = times.slice(0, STEPS);
+  await fs.rm(tmp, { recursive: true, force: true }); await fs.mkdir(path.join(tmp, 't'), { recursive: true }); await fs.mkdir(path.join(tmp, 'n'), { recursive: true });
+  const { steps, tiles } = buildFilesCodes(page.map(coarse)); let bytes = 0, nbytes = 0;
   for (let k = 0; k < steps.length; k++) { await fs.writeFile(path.join(tmp, `s${String(k).padStart(2, '0')}.bin`), steps[k]); bytes += steps[k].length; }
   for (const [k, b] of tiles) { await fs.writeFile(path.join(tmp, 't', `${k}.bin`), b); bytes += b.length; }
+  for (let ty = 0; ty < 18; ty++) for (let tx = 0; tx < 36; tx++) { const b = ntileFile(page, ty, tx); await fs.writeFile(path.join(tmp, 'n', `${ty}_${tx}.bin`), b); nbytes += b.length; }
   await fs.rm(dir, { recursive: true, force: true }); await fs.rename(tmp, dir);
   for (const d of await fs.readdir(path.join(dataDir, 'g'))) if (d !== run) await fs.rm(path.join(dataDir, 'g', d), { recursive: true, force: true });
-  // keep the maps of the newest KEEP_RUNS runs (not published) so that scripts/pairs.mjs can score lead days 1-5 against the stations
+  // keep the native maps of the newest KEEP_RUNS runs (not published) so that scripts/pairs.mjs can score lead days 1-10
   const ad = path.join(dataDir, 'arch', run); await fs.rm(ad, { recursive: true, force: true }); await fs.mkdir(ad, { recursive: true });
-  for (let k = 0; k < fields.length; k++) await fs.writeFile(path.join(ad, `s${String(k).padStart(2, '0')}.bin`), k < steps.length ? steps[k] : buildStep(fields[k]));
+  for (let k = 0; k < nat.length; k++) await fs.writeFile(path.join(ad, `n${String(k).padStart(2, '0')}.bin`), zlib.deflateSync(nat[k], { level: 6 }));
   await fs.writeFile(path.join(ad, 'times.json'), JSON.stringify(times));
   const old = (await fs.readdir(path.join(dataDir, 'arch'))).sort().reverse().slice(KEEP_RUNS);
   for (const d of old) await fs.rm(path.join(dataDir, 'arch', d), { recursive: true, force: true });
   const lp = path.join(dataDir, 'latest.json'), L = JSON.parse(await fs.readFile(lp, 'utf8').catch(() => '{}'));
-  L.model = { name: 'GEOS-FP', run, built: Date.now(), times: pageTimes, grid: GRID, dir: `g/${run}/`, enc: 'sqrt8', tile: 10,
+  L.model = { name: 'GEOS-FP', run, built: Date.now(), times: pageTimes, grid: GRID, ngrid: NGRID, dir: `g/${run}/`, enc: 'sqrt8', tile: 10,
     source: 'NASA GMAO GEOS-FP forecast, surface PM2.5 (pm25, total reconstructed dry), 3-h means; raw model, not corrected' };
   await fs.writeFile(lp, JSON.stringify(L));
   const avg = steps.reduce((a, b) => a + b.length, 0) / steps.length;
-  return { steps: steps.length, tiles: tiles.size, mb: bytes / 1e6, avgStepKb: avg / 1e3 };
+  return { steps: steps.length, tiles: tiles.size, mb: bytes / 1e6, nmb: nbytes / 1e6, avgStepKb: avg / 1e3 };
 }
 
 async function main() {
@@ -92,26 +119,25 @@ async function main() {
   if (!runs.length) return warn('no 00 UTC run listed');
   const L = JSON.parse(await fs.readFile(path.join(DATA, 'latest.json'), 'utf8').catch(() => '{}'));
   for (const d of runs.slice(0, 2)) {
-    if (!force && L.model?.run && L.model.run >= d) return console.log(`GEOS-FP global: run ${L.model.run} is the newest complete one already built`);
+    // built already: skipped, unless the native detail files are missing (runs built before they were added)
+    const have = L.model?.run && L.model.run >= d && await fs.access(path.join(DATA, 'g', L.model.run, 'n')).then(() => true, () => false);
+    if (!force && have) return console.log(`GEOS-FP global: run ${L.model.run} is the newest complete one already built`);
     const t0 = Date.now();
     try {
       const info = await get(`${BASE}/tavg3_2d_aer_Nx.${d}_00.ascii?time`, 60), nt = +(/^time, \[(\d+)\]/m.exec(info)?.[1] || 0);
       if (nt < STEPS) { console.log(`GEOS-FP global: run ${d} has ${nt} time steps of ${STEPS} so far: trying the run before`); continue; }
-      const fields = [], times = [];
+      const nat = [], times = []; let mx = 0;
       const want = Math.min(nt, ALL_STEPS);
       for (let a = 0; a < want; a += CHUNK) { const b = Math.min(want, a + CHUNK) - 1;
-        const P = parseAscii(await get(`${BASE}/tavg3_2d_aer_Nx.${d}_00.ascii?pm25[${a}:${b}][0:2:720][0:2:1151]`), 'pm25');
-        fields.push(...toFields(P)); times.push(...P.time.map(gradsMs)); }
-      const r0 = Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8));
-      if (!(times[0] >= r0 - 6 * 3600e3 && times[0] <= r0 + 3 * 3600e3)) throw new Error(`first time ${new Date(times[0]).toISOString()} does not fit the run`);
-      // the axis is printed with few digits, so a time can be off by a few minutes: allow 10 min, then snap to 3-h steps
-      const bad = times.findIndex((t, k) => k && Math.abs(t - times[k - 1] - 3 * 3600e3) > 600e3);
-      if (bad > 0) throw new Error(`time steps are not 3 h apart: step ${bad} ${new Date(times[bad - 1]).toISOString()} -> ${new Date(times[bad]).toISOString()}`);
-      times[0] = Math.round(times[0] / 1800e3) * 1800e3; for (let k = 1; k < times.length; k++) times[k] = times[0] + k * 3 * 3600e3;
-      const s = await writeRun(DATA, d, times, fields);
-      let mx = 0; for (const f of fields) for (const v of f) if (v > mx) mx = v;
-      console.log(`GEOS-FP global: run ${d}: ${s.steps} 3-h means ${new Date(times[0]).toISOString().slice(0, 13)}Z – ${new Date(times.at(-1)).toISOString().slice(0, 13)}Z, ` +
-        `${s.tiles} tiles, ${s.mb.toFixed(1)} MB (a map ${s.avgStepKb.toFixed(0)} kB), highest ${mx.toFixed(0)} µg/m³, ${((Date.now() - t0) / 1e3).toFixed(0)} s`);
+        const P = parseDods(await get(`${BASE}/tavg3_2d_aer_Nx.${d}_00.dods?pm25[${a}:${b}][0:720][0:1151]`, 300, 3, true), 'pm25');
+        const C = toCodes(P); nat.push(...C.codes); mx = Math.max(mx, C.max); times.push(...P.time.map(gradsMs)); }
+      const r0 = Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8)), ok = checkTimes(times, r0);
+      if (!ok.good) throw new Error(`time axis does not fit the run: ${ok.msg}`);
+      if (ok.bad.length) console.log(`GEOS-FP global: run ${d}: the time axis has ${ok.bad.length} wrong value(s) (steps ${ok.bad.join(', ')}); times taken from the run`);
+      times.splice(0, times.length, ...ok.times);
+      const s = await writeRun(DATA, d, times, nat);
+      console.log(`GEOS-FP global: run ${d}: ${times.length} 3-h means read (${s.steps} on the page) ${new Date(times[0]).toISOString().slice(0, 13)}Z – ${new Date(times.at(-1)).toISOString().slice(0, 13)}Z, ` +
+        `world ${s.tiles} tiles ${s.mb.toFixed(1)} MB (a map ${s.avgStepKb.toFixed(0)} kB), native detail ${s.nmb.toFixed(1)} MB, highest ${mx.toFixed(0)} µg/m³, ${((Date.now() - t0) / 1e3).toFixed(0)} s`);
       return;
     } catch (e) { warn(`run ${d} not built: ${e.message}`); }
   }

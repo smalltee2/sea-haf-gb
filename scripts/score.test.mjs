@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { stepAt, leadDay, pairRows } from './pairs.mjs';
 import { score, regionName } from './score.mjs';
-import { GRID, cellOf, encode } from './grid.mjs';
+import { NGRID, encode } from './grid.mjs';
 
 const H = 3600e3, r0 = Date.UTC(2026, 11, 13);
 const times = Array.from({ length: 41 }, (_, k) => r0 - 1.5 * H + 3 * H * k);   // 22:30 the day before, then every 3 h
@@ -17,7 +17,7 @@ test('pairs: nearest 3-h mean and lead day', () => {
 });
 
 test('pairs: a station value beside each run at its lead day; nothing when no run covers it', () => {
-  const [j, i] = cellOf(13.75, 100.5), mk = v => { const a = new Uint8Array(GRID.ny * GRID.nx).fill(encode(5)); a[j * GRID.nx + i] = encode(v); return a; };
+  const mk = v => new Uint8Array(NGRID.ny * NGRID.nx).fill(encode(v));   // uniform maps: the interpolated value is the map's
   const runs = [{ run: '20261213', times, maps: () => mk(40) },
     { run: '20261212', times: times.map(t => t - 864e5), maps: () => mk(60) }];
   const t = r0 + 10 * H;                                  // 10:00 UTC on the 13th: day 1 of the 13th run, day 2 of the 12th

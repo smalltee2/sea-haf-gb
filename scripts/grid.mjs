@@ -42,8 +42,13 @@ export const cellOf = (lat, lon) => {
 /** fields: array (one per time step) of Float32Array/arrays of µg/m³ on GRID (row-major, south to north).
  *  Returns { steps: [Buffer], tiles: Map 'ty_tx' -> Buffer } (deflated). */
 export function buildFiles(fields) {
-  const { ny, nx } = GRID, n = ny * nx, codes = fields.map(f => { if (f.length !== n) throw new Error(`a field has ${f.length} values, not ${n}`);
-    const u = new Uint8Array(n); for (let k = 0; k < n; k++) u[k] = encode(f[k]); return u; });
+  const n = GRID.ny * GRID.nx;
+  return buildFilesCodes(fields.map(f => { if (f.length !== n) throw new Error(`a field has ${f.length} values, not ${n}`);
+    const u = new Uint8Array(n); for (let k = 0; k < n; k++) u[k] = encode(f[k]); return u; }));
+}
+/** the same from fields already coded (Uint8Array per step on GRID) */
+export function buildFilesCodes(codes) {
+  const { nx } = GRID;
   const steps = codes.map(u => zlib.deflateSync(u, { level: 9 })), tiles = new Map();
   for (let ty = 0; ty < 18; ty++) for (let tx = 0; tx < 36; tx++) {
     const { rows, cols } = tileCells(ty, tx), out = new Uint8Array(rows.length * cols.length * codes.length); let p = 0;
@@ -51,6 +56,29 @@ export function buildFiles(fields) {
     tiles.set(`${ty}_${tx}`, zlib.deflateSync(out, { level: 9 }));
   }
   return { steps, tiles };
+}
+
+// ---- detail: GEOS-FP's own grid (0.25° × 0.3125°, read without the stride) and the downscaling grid of 3 × 3 cells in each of
+// its cells (1/12° × 0.3125/3°, about 9 × 11 km at the equator; fine cell J, I has its centre at native cell J/3, I/3 shifted by
+// (J mod 3 - 1)/12° in latitude and (I mod 3 - 1)·0.3125/3° in longitude).
+export const NGRID = { lat0: -90, dlat: 0.25, ny: 721, lon0: -180, dlon: 0.3125, nx: 1152 };
+export const FSUB = 3;
+/** native rows and columns of the detail file of tile [ty, tx]: the tile's own cells and one more on each side (columns wrap
+ *  around the date line), so that every fine cell of the tile can be interpolated. own: the tile's own native rows. */
+export function ntileRange(ty, tx) {
+  const own0 = 40 * ty, own1 = Math.min(NGRID.ny - 1, 40 * ty + 39 + (ty === 17 ? 1 : 0));
+  const j0 = Math.max(0, own0 - 1), j1 = Math.min(NGRID.ny - 1, own1 + 1), cols = [];
+  for (let i = 32 * tx - 1; i <= 32 * tx + 32; i++) cols.push(((i % NGRID.nx) + NGRID.nx) % NGRID.nx);
+  return { j0, j1, own0, own1, cols };
+}
+/** bilinear value at (lat, lon) from a native field get(j, i) (null where a corner is missing) */
+export function bilinear(get, lat, lon) {
+  const fy = (lat - NGRID.lat0) / NGRID.dlat, L = ((((lon + 180) % 360) + 360) % 360) - 180, fx = (L - NGRID.lon0) / NGRID.dlon;
+  const j = Math.max(0, Math.min(NGRID.ny - 2, Math.floor(fy))), i = Math.floor(fx), wy = Math.min(1, Math.max(0, fy - j)), wx = fx - i;
+  const i0 = ((i % NGRID.nx) + NGRID.nx) % NGRID.nx, i1 = (i0 + 1) % NGRID.nx;
+  const a = get(j, i0), b = get(j, i1), c = get(j + 1, i0), d = get(j + 1, i1);
+  if (a == null || b == null || c == null || d == null) return null;
+  return (a * (1 - wx) + b * wx) * (1 - wy) + (c * (1 - wx) + d * wx) * wy;
 }
 
 // US EPA AQI breakpoints for PM2.5 (2024 revision; 24-h means, µg/m³): the page colours the 3-h model means and the stations'

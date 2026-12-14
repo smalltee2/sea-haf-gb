@@ -3,8 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
-import { GRID, encode, decode, tileOf, tileCells, cellOf, buildFiles, BANDS, bandOf } from './grid.mjs';
-import { parseAscii, toFields, gradsMs, runsIn } from './geos_global.mjs';
+import { GRID, NGRID, encode, decode, tileOf, tileCells, cellOf, buildFiles, BANDS, bandOf, ntileRange, bilinear } from './grid.mjs';
+import { parseDods, toCodes, coarse, gradsMs, runsIn, checkTimes } from './geos_global.mjs';
 import { toRegions, regionOf } from './stations.mjs';
 
 test('one-byte values: round trip within half a step, missing and out-of-range', () => {
@@ -44,16 +44,30 @@ test('page copies of the grid code are identical to scripts/grid.mjs', () => {
   for (const s of ['const GRID =', 'const TILE =', 'const MISSING', 'const decode', 'const tileOf', 'function tileCells', 'const cellOf', 'const BANDS', 'const bandOf'])
     assert.equal(grab(page, s), grab(src, 'export ' + s).replace(/^export /, '').replace(/ +\/\/.*$/gm, '').trim().replace(/;\s*\/\/.*$/, ';'), s);
 });
-test('GEOS-FP answer: parsed, checked against the grid, kg/m³ -> µg/m³', () => {
-  const lat = Array.from({ length: GRID.ny }, (_, j) => -90 + 0.5 * j), lon = Array.from({ length: GRID.nx }, (_, i) => -180 + 0.625 * i);
-  let txt = `pm25, [2][${GRID.ny}][${GRID.nx}]\n`;
-  for (let t = 0; t < 2; t++) { for (let y = 0; y < GRID.ny; y++) txt += `[${t}][${y}], ${lon.map((_, i) => (y === 0 && i === 0 ? 1e15 : (y + i / 100 + t) * 1e-9)).join(', ')}\n`; txt += '\n'; }
-  txt += `\ntime, [2]\n739952.9375, 739953.0625\nlat, [${GRID.ny}]\n${lat.join(', ')}\nlon, [${GRID.nx}]\n${lon.join(', ')}\n`;
-  const F = toFields(parseAscii(txt, 'pm25')); assert.equal(F.length, 2); assert.ok(Number.isNaN(F[0][0]));
-  assert.ok(Math.abs(F[1][200 * GRID.nx + 50] - (200 + 0.5 + 1)) < 1e-3);
-  const bad = txt.replace(`lon, [${GRID.nx}]\n-180`, `lon, [${GRID.nx}]\n-179`); assert.throws(() => toFields(parseAscii(bad, 'pm25')), /axes/);
+test('GEOS-FP binary answer: parsed, checked against the grid, coded; world map = every second point', () => {
+  const { ny, nx } = NGRID, nt = 2, n = nt * ny * nx;
+  const head = Buffer.from(`Dataset {\n Grid {\n ARRAY:\n Float32 pm25[time = ${nt}][lat = ${ny}][lon = ${nx}];\n MAPS: ...\n } pm25;\n} x;\nData:\n`);
+  const arr = (vals, bytes) => { const b = Buffer.alloc(8 + vals.length * bytes); b.writeInt32BE(vals.length, 0); b.writeInt32BE(vals.length, 4);
+    vals.forEach((v, k) => (bytes === 4 ? b.writeFloatBE(v, 8 + 4 * k) : b.writeDoubleBE(v, 8 + 8 * k))); return b; };
+  const vals = Array.from({ length: n }, (_, k) => (k === 0 ? 1e15 : ((Math.floor(k / nx) % ny) / 10) * 1e-9));
+  const lat = Array.from({ length: ny }, (_, j) => -90 + 0.25 * j), lon = Array.from({ length: nx }, (_, i) => -180 + 0.3125 * i);
+  const buf = Buffer.concat([head, arr(vals, 4), arr([739952.9375, 739953.0625], 8), arr(lat, 8), arr(lon, 8)]);
+  const P = parseDods(buf, 'pm25'); assert.equal(P.nt, 2); assert.ok(Number.isNaN(P.data[0]));
+  const C = toCodes(P); assert.equal(C.codes[0][0], 255); assert.ok(Math.abs(decode(C.codes[1][400 * nx + 7]) - 40) < 1.6);
+  const w = coarse(C.codes[1]); assert.equal(w[200 * GRID.nx + 5], C.codes[1][400 * nx + 10]);
+  assert.throws(() => toCodes({ ...P, lon: P.lon.map(v => v + 1) }), /axes/);
   assert.equal(new Date(gradsMs(739952.9375)).toISOString(), '2026-12-01T22:30:00.000Z');
   assert.deepEqual(runsIn('tavg3_2d_aer_Nx.20261202_00 tavg3_2d_aer_Nx.20261203_12 tavg3_2d_aer_Nx.20261203_00'), ['20261203', '20261202']);
+  const r0 = Date.UTC(2026, 11, 13), ax = Array.from({ length: 81 }, (_, k) => r0 - 1.5 * 3600e3 + k * 3 * 3600e3 + 60e3);
+  ax[12] = gradsMs(10969.4375); const ok = checkTimes(ax, r0); assert.ok(ok.good); assert.deepEqual(ok.bad, [12]); assert.equal(ok.times[12], r0 + 34.5 * 3600e3);
+  assert.equal(checkTimes(ax.map(t => t + 864e5), r0).good, false);
+});
+test('detail tiles: native rows and columns with a margin; bilinear', () => {
+  const R = ntileRange(10, 28); assert.equal(R.own0, 400); assert.equal(R.j0, 399); assert.equal(R.j1, 440); assert.equal(R.cols.length, 34); assert.equal(R.cols[0], 895);
+  assert.deepEqual(ntileRange(0, 0).cols.slice(0, 2), [1151, 0]); assert.equal(ntileRange(17, 0).own1, 720);
+  const f = (j, i) => j * 2 + i;   // linear: bilinear must be exact
+  const v = bilinear(f, 13.8, 100.55), fy = (13.8 + 90) / 0.25, fx = (100.55 + 180) / 0.3125; assert.ok(Math.abs(v - (fy * 2 + fx)) < 1e-9);
+  assert.equal(bilinear(() => null, 0, 0), null);
 });
 test('OpenAQ latest -> regions: newest value per location, age and range limits', () => {
   const now = Date.parse('2026-12-14T00:00:00Z'), m = (id, lat, lon, v, h) => ({ locationsId: id, value: v, coordinates: { latitude: lat, longitude: lon }, datetime: { utc: new Date(now - h * 3600e3).toISOString() } });
