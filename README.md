@@ -30,7 +30,7 @@ The page loads only what the viewer is looking at:
 
 | What | When | Size |
 |---|---|---|
-| `index.html` | first load | ~21 KB |
+| `index.html` | first load | ~42 KB (~11 KB compressed) |
 | `latest.json` (run, times, station index) | first load | ~1 KB |
 | one map step `g/<run>/sNN.bin` | the step shown (and the next one, prefetched) | tens of KB |
 | one 10° tile `g/<run>/t/<ty>_<tx>.bin` (all 41 steps) | when a point is clicked | a few KB |
