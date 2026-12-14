@@ -67,7 +67,8 @@ a{color:var(--accent)}
 .cities::-webkit-scrollbar{display:none}
 .cities>*{pointer-events:auto;flex:0 0 auto}
 .cities .lab{height:30px;display:flex;align-items:center;gap:4px;padding:0 10px;border-radius:999px;font-size:11.5px;font-weight:750;color:var(--accent)}
-.city{height:30px;display:flex;align-items:center;gap:7px;padding:0 4px 0 11px;border-radius:999px;font-size:12.5px;font-weight:600;white-space:nowrap}
+.city{height:30px;display:flex;align-items:center;gap:6px;padding:0 10px 0 11px;border-radius:999px;font-size:12.5px;font-weight:600;white-space:nowrap}
+.city small{font-size:11px;color:var(--muted);font-weight:600}
 .city b{font-weight:800;min-width:34px;text-align:center;padding:2px 7px;border-radius:999px;font-size:12px}
 /* right rail */
 .rail{position:fixed;z-index:1150;right:10px;top:calc(var(--top) + 90px);display:flex;flex-direction:column;align-items:flex-end;gap:8px}
@@ -150,7 +151,7 @@ table.aqi i{display:inline-block;width:12px;height:12px;border-radius:3px;vertic
 .tab[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .scale{display:block;width:250px;border:0;padding:0 34px 0 0;flex:0 0 auto;background:none;text-align:left;color:var(--muted)}
 .sbar{display:flex;height:9px;border-radius:5px;overflow:hidden}.sbar i{flex:1}
-.sticks{display:flex;font-size:10px;line-height:1.2;margin-top:2px}.sticks span{flex:1;white-space:nowrap;width:0}
+.sticks{display:block;font-size:10px;line-height:1.25;margin-top:2px}.sticks div{display:flex}.sticks div+div{opacity:.75}.sticks span{flex:1;white-space:nowrap;width:0}
 /* about modal */
 .modal{position:fixed;inset:0;z-index:1400;display:grid;place-items:center;padding:16px;background:rgba(5,12,20,.45)}
 .mbox{width:min(640px,100%);max-height:calc(100dvh - 32px);overflow:auto;border-radius:var(--r);padding:18px 20px;position:relative}
@@ -357,8 +358,9 @@ const aqiOf = v => { if (v == null) return null; const c = Math.floor(v * 10) / 
 // forecast then comes from its 28-km cell
 const RES = () => (S.res === 'auto' ? (map.getZoom() >= 5 ? '28' : '55') : S.res);
 const SRES = () => (S.res === 'auto' ? '28' : S.res);
-// the whole world: zoom 3 on a wide screen, 2 otherwise (whole zoom levels only: the base map has no tiles in between)
-const worldZoom = () => (innerWidth >= 1360 ? 3 : 2);
+// the world view: the closest whole zoom level at which all longitudes fit the window (256·2^z px wide), never below 2. Whole
+// levels only: the base map has no tiles in between
+const worldZoom = () => Math.max(2, Math.floor(Math.log2(innerWidth / 256)));
 const fmtShort = t => new Date(t).toLocaleString(LOC(), { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: TZ() });
 const resName = r => (r === '9' ? T('9 km, test', '9 กม. ทดลอง') : (r || '55') + T(' km', ' กม.'));
 // US EPA advice for the PM2.5 categories (short form)
@@ -499,7 +501,7 @@ async function coarseSeries(lat, lng) {
 // ---- map
 const saved = (() => { try { return JSON.parse(store.get('gb.here') || 'null'); } catch (e) { return null; } })();
 S.here = saved && Number.isFinite(saved.lat) ? saved : null;
-const map = L.map('map', { worldCopyJump: true, minZoom: 2, maxZoom: 10, zoomControl: false, attributionControl: true });
+const map = L.map('map', { worldCopyJump: true, minZoom: 2, maxZoom: 10, zoomControl: false, attributionControl: true, maxBounds: [[-85.05, -1e5], [85.05, 1e5]], maxBoundsViscosity: 1 });
 map.setView(S.here ? [S.here.lat, S.here.lng] : [20, 15], S.here ? 5 : worldZoom());
 const isDark = () => document.documentElement.dataset.theme === 'dark' || (document.documentElement.dataset.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
 buildLUT();
@@ -768,7 +770,9 @@ $('dStar').onclick = () => {
   else { S.here = { lat: p.lat, lng: p.lng, name: p.mine ? null : p.name || null, nameTh: p.nameTh || null }; store.set('gb.here', JSON.stringify(S.here)); }
   placePill(); renderDrawer();
 };
-map.on('click', e => openPlace({ lat: e.latlng.lat, lng: ((e.latlng.lng + 540) % 360) - 180 }));
+// a drag on the locked world view is not a click on a place
+let downAt = null; map.on('mousedown', e => { downAt = e.containerPoint; });
+map.on('click', e => { if (downAt && e.containerPoint.distanceTo(downAt) > 6) return; openPlace({ lat: e.latlng.lat, lng: ((e.latlng.lng + 540) % 360) - 180 }); });
 // ---- My place pill (its colour from the map shown: no fetch)
 function placePill() {
   const h = S.here, el = $('placePill'); el.hidden = !h; if (!h) return;
@@ -814,6 +818,14 @@ $('q').onblur = () => setTimeout(() => { $('sugg').hidden = true; $('searchBox')
 $('zIn').onclick = () => map.zoomIn(); $('zOut').onclick = () => map.zoomOut();
 $('btnWorld').onclick = () => map.flyTo([20, 15], worldZoom(), { duration: 0.9 });
 map.on('zoomend', () => { $('btnWorld').hidden = map.getZoom() <= worldZoom(); });
+// the world view does not move (owner, 14 Dec 2026): while the whole world is in the window, dragging is off and the map is
+// centred. On a narrow screen the world never fits, so there it still moves sideways (never past the poles: maxBounds)
+function lockWorld() {
+  const z = map.getZoom(), lock = z <= worldZoom() && 256 * 2 ** z <= innerWidth;
+  map.dragging[lock ? 'disable' : 'enable'](); map.keyboard[lock ? 'disable' : 'enable'](); $('map').style.cursor = lock ? 'default' : '';
+  if (lock) { const c = map.getCenter(); if (Math.abs(c.lat - 20) > 0.5 || Math.abs((((c.lng - 15) % 360) + 540) % 360 - 180) > 0.5) map.panTo([20, 15], { animate: true, duration: 0.4 }); }
+}
+map.on('zoomend', lockWorld); addEventListener('resize', lockWorld); lockWorld();
 function togglePop(open) {
   const p = $('pop'); p.hidden = open == null ? !p.hidden : !open; $('btnLayers').setAttribute('aria-expanded', String(!p.hidden));
   // below the Layers button, above the time dock
@@ -825,17 +837,17 @@ $('btnLayers').onclick = e => { e.stopPropagation(); togglePop(); };
 document.addEventListener('pointerdown', e => { if (!$('pop').hidden && !$('pop').contains(e.target) && !$('btnLayers').contains(e.target)) togglePop(false); });
 // city strip under the top bar: the map shown at each city (no fetch), highest first, as US AQI or µg/m³; a click opens the city
 function cityStrip() {
-  const aq = S.unit === 'aqi', sw = T(`Showing ${aq ? 'US AQI' : 'PM2.5 in µg/m³'}: switch to ${aq ? 'µg/m³' : 'US AQI'}. Raw model value at the time shown; the AQI (US EPA 2024) is defined for 24-h means, so a 3-hour value only indicates it.`,
-    `กำลังแสดง${aq ? ' US AQI' : ' PM2.5 หน่วย µg/m³'}: กดเพื่อสลับเป็น${aq ? ' µg/m³' : ' US AQI'} เป็นค่าแบบจำลองดิบ ณ เวลาที่แสดง AQI (US EPA 2024) กำหนดสำหรับค่าเฉลี่ย 24 ชม. ค่า 3 ชม. จึงเป็นเพียงค่าบ่งชี้`);
+  const aq = S.unit === 'aqi', sw = T(`Both are shown; ${aq ? 'US AQI' : 'PM2.5 in µg/m³'} comes first: press to put ${aq ? 'µg/m³' : 'US AQI'} first. Raw model value at the time shown; the AQI (US EPA 2024) is defined for 24-h means, so a 3-hour value only indicates it.`,
+    `แสดงทั้งสองค่า โดย${aq ? ' US AQI' : ' PM2.5 หน่วย µg/m³'} อยู่หน้า: กดเพื่อให้${aq ? ' µg/m³' : ' US AQI'} อยู่หน้า เป็นค่าแบบจำลองดิบ ณ เวลาที่แสดง AQI (US EPA 2024) กำหนดสำหรับค่าเฉลี่ย 24 ชม. ค่า 3 ชม. จึงเป็นเพียงค่าบ่งชี้`);
   const rows = HOTSPOTS.map((c, k) => ({ c, k, v: curAt(c[3], c[4]) })).sort((a, b) => (b.v == null ? -1 : b.v) - (a.v == null ? -1 : a.v));
-  $('cities').innerHTML = `<button class="lab hud" id="unitBtn" type="button" title="${esc(sw)}" aria-label="${esc(sw)}">${aq ? 'AQI' : 'µg/m³'} ⇅</button>` + rows.map(({ c, k, v }) => { const b = v == null ? null : bandOf(v), a = aqiOf(v);
-    return `<button class="city hud" type="button" data-k="${k}" title="${esc(cityName(c))}: AQI ${a == null ? '–' : a} · PM2.5 ${fmt(v)} µg/m³${b ? ' · ' + T(b[3], b[4]) : ''}">${esc(cityName(c))}<b style="${b ? `background:${b[2]};color:${inkOn(b)}` : ''}">${v == null ? '–' : aq ? a : fmt(v)}</b></button>`; }).join('');
+  $('cities').innerHTML = `<button class="lab hud" id="unitBtn" type="button" title="${esc(sw)}" aria-label="${esc(sw)}">${aq ? 'AQI · µg/m³' : 'µg/m³ · AQI'} ⇅</button>` + rows.map(({ c, k, v }) => { const b = v == null ? null : bandOf(v), a = aqiOf(v);
+    return `<button class="city hud" type="button" data-k="${k}" title="${esc(cityName(c))}: AQI ${a == null ? '–' : a} · PM2.5 ${fmt(v)} µg/m³${b ? ' · ' + T(b[3], b[4]) : ''}">${esc(cityName(c))}<b style="${b ? `background:${b[2]};color:${inkOn(b)}` : ''}">${v == null ? '–' : aq ? a : fmt(v)}</b>${v == null ? '' : `<small>${aq ? fmt(v) + ' µg/m³' : 'AQI ' + a}</small>`}</button>`; }).join('');
   $('cities').setAttribute('aria-label', T('Large cities, highest first', 'เมืองใหญ่ เรียงจากค่าสูงสุด'));
   $('unitBtn').onclick = () => { S.unit = aq ? 'ug' : 'aqi'; store.set('gb.unit', S.unit); cityStrip(); scaleTicks(); };
   for (const b of $('cities').querySelectorAll('.city')) b.onclick = () => { const c = HOTSPOTS[+b.dataset.k]; togglePop(false); openPlace({ lat: c[3], lng: c[4], name: c[0], nameTh: c[1] }, 6); };
 }
-// numbers under the colour scale, in the unit of the city strip (the lower edge of each category)
-function scaleTicks() { const aq = S.unit === 'aqi'; $('scaleTicks').innerHTML = (aq ? ['0', '50', '100', '150', '200', '300+ AQI'] : ['0', '9', '35', '55', '125', '225+ µg/m³']).map(x => `<span>${x}</span>`).join(''); }
+// numbers under the colour scale: the lower edge of each category in both units, the one chosen in the city strip first
+function scaleTicks() { const A = ['0', '50', '100', '150', '200', '300+ AQI'], U = ['0', '9', '35', '55', '125', '225+ µg/m³'], row = r => '<div>' + r.map(x => `<span>${x}</span>`).join('') + '</div>'; $('scaleTicks').innerHTML = S.unit === 'aqi' ? row(A) + row(U) : row(U) + row(A); }
 // foot of the layers panel: the run and the grid on the map now
 function popFoot() { const m = S.L && S.L.model, r = RES(), g = r === '55' ? '55 ' + T('km', 'กม.') + ' (0.5° × 0.625°)' : r === '28' ? '28 ' + T('km', 'กม.') + ' (0.25° × 0.3125°)' : T('9 km (test)', '9 กม. (ทดลอง)');
   $('popFoot').textContent = (m ? T(`GEOS-FP run ${m.run.slice(6)}/${m.run.slice(4, 6)}/${m.run.slice(0, 4)} 00 UTC`, `GEOS-FP รอบ ${m.run.slice(6)}/${m.run.slice(4, 6)}/${m.run.slice(0, 4)} 00 UTC`) + ' · ' : '') + T('grid on the map: ', 'กริดบนแผนที่: ') + g; }
