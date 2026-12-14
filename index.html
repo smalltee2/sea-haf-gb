@@ -5,145 +5,234 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>SEA-HAF Global</title>
 <meta name="description" content="PM2.5 forecast for the whole world: the NASA GEOS-FP model, 5 days, every 3 hours, with the latest measurements from OpenAQ.">
-<meta name="theme-color" content="#f4f6fb">
+<meta name="theme-color" content="#eef1f4">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%230c3b66'/%3E%3Cpath d='M2 16h28M16 2c4.5 4 6.5 9 6.5 14S20.5 26 16 30M16 2c-4.5 4-6.5 9-6.5 14s2 10 6.5 14M5 9h22M5 23h22' fill='none' stroke='%23fff' stroke-width='1.6'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<script>try{var t=localStorage.getItem('gb.theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
 <style>
-:root{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef1f8;--ink:#101828;--muted:#475467;--line:#d9dee8;--accent:#23388f;--accent-ink:#ffffff;--chip:#e7ebf6;
-  --shadow:0 6px 24px rgba(16,24,40,.12);--r:16px;--hdr:56px;--tab:calc(60px + env(safe-area-inset-bottom));--side:400px}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d1118;--panel:#161b24;--panel2:#1d2430;--ink:#e9edf4;--muted:#a3adbd;--line:#2b3340;--accent:#9db4ff;--accent-ink:#0d1118;--chip:#232b38;--shadow:0 6px 24px rgba(0,0,0,.5)}}
-:root[data-theme="dark"]{--bg:#0d1118;--panel:#161b24;--panel2:#1d2430;--ink:#e9edf4;--muted:#a3adbd;--line:#2b3340;--accent:#9db4ff;--accent-ink:#0d1118;--chip:#232b38;--shadow:0 6px 24px rgba(0,0,0,.5)}
+:root{--bg:#eef1f4;--surface:rgba(255,255,255,.86);--solid:#ffffff;--solid2:#f2f5f8;--ink:#0f1b2a;--muted:#4a5868;--line:#d3dae3;--accent:#0c3b66;--accent-ink:#ffffff;--chip:#e6ebf1;
+  --shadow:0 4px 18px rgba(15,27,42,.14);--r:14px;--top:calc(10px + env(safe-area-inset-top));--dockH:118px;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b1017;--surface:rgba(16,23,32,.84);--solid:#121a24;--solid2:#182230;--ink:#e6edf5;--muted:#9aa8b8;--line:#2a3747;--accent:#60a5fa;--accent-ink:#06121f;--chip:#1c2735;--shadow:0 4px 18px rgba(0,0,0,.5);color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0b1017;--surface:rgba(16,23,32,.84);--solid:#121a24;--solid2:#182230;--ink:#e6edf5;--muted:#9aa8b8;--line:#2a3747;--accent:#60a5fa;--accent-ink:#06121f;--chip:#1c2735;--shadow:0 4px 18px rgba(0,0,0,.5);color-scheme:dark}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Thai","Noto Sans",sans-serif}
-button{font:inherit;color:inherit}
-:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-/* header */
-header{position:fixed;left:0;right:0;top:0;z-index:1100;height:calc(var(--hdr) + env(safe-area-inset-top));padding:env(safe-area-inset-top) 12px 0;display:flex;align-items:center;gap:10px;
-  background:color-mix(in srgb,var(--panel) 88%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
-.logo{width:34px;height:34px;border-radius:10px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-weight:800;font-size:13px;letter-spacing:.5px;flex:0 0 auto}
-.brand{min-width:0;flex:1}.brand b{display:block;font-size:16px;line-height:1.2}.brand small{display:block;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ibtn{min-width:44px;min-height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font-weight:700;cursor:pointer}
-/* map */
-#map{position:fixed;left:0;right:0;top:calc(var(--hdr) + env(safe-area-inset-top));bottom:var(--tab);background:var(--bg)}
-.leaflet-container{background:var(--bg);font:inherit}
-.leaflet-control-attribution{font-size:11px}
-@media (max-width:899px){.leaflet-control-zoom{display:none}}
-.st{width:14px;height:14px;border-radius:50%;border:2px solid #101828;box-shadow:0 0 0 1px #fff}
-/* views over the map (phones): Here and About are full panels, Map shows the map */
-.view{position:fixed;left:0;right:0;top:calc(var(--hdr) + env(safe-area-inset-top));bottom:var(--tab);overflow:auto;background:var(--bg);z-index:1000;padding:14px 14px 24px;overscroll-behavior:contain}
-.view[hidden]{display:none}
-.wrap{max-width:640px;margin:0 auto;display:grid;gap:12px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:14px}
-.card h2{font-size:15px;margin:0 0 6px}.card h3{font-size:14px;margin:0 0 6px;color:var(--muted);font-weight:600}
-.muted{color:var(--muted)}.small{font-size:12.5px}
-/* hero */
-.hero{display:grid;gap:8px}
-.place{display:flex;align-items:center;gap:8px;font-weight:700}.place span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.hrow{display:flex;align-items:center;gap:14px}
-.ring{width:104px;height:104px;border-radius:50%;display:grid;place-items:center;flex:0 0 auto;border:8px solid var(--chip);background:var(--panel)}
-.ring b{font-size:34px;line-height:1;display:block;text-align:center}.ring small{display:block;text-align:center;color:var(--muted);font-size:12px}
-.band{display:inline-block;padding:3px 10px;border-radius:999px;font-weight:800;font-size:14px}
-.advice{margin:4px 0 0}
-.btn{min-height:44px;padding:0 16px;border-radius:12px;border:0;background:var(--accent);color:var(--accent-ink);font-weight:700;cursor:pointer}
-.btn.ghost{background:var(--chip);color:var(--ink)}
-.days{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
-.day{border-radius:12px;padding:8px 4px;text-align:center;background:var(--panel2);border:1px solid var(--line)}
-.day b{display:block;font-size:12.5px}.day .dv{display:block;font-size:19px;font-weight:800;margin:4px auto;border-radius:8px;padding:2px 0;max-width:56px}.day small{display:block;color:var(--muted);font-size:11.5px}
-.chart{width:100%;height:150px;display:block}
-.chart text{fill:var(--muted);font-size:11px}
-.legend{display:flex;flex-wrap:wrap;gap:6px}
-.legend span{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;padding:3px 9px;border-radius:999px;background:var(--chip)}
-.legend i{width:12px;height:12px;border-radius:3px;border:1px solid rgba(0,0,0,.3)}
-/* time player (map) */
-.player{position:fixed;left:10px;right:10px;bottom:calc(var(--tab) + 10px);z-index:1050;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:8px 10px;max-width:640px;margin:0 auto}
-.prow{display:flex;align-items:center;gap:6px}
-.when{flex:1;min-width:0;font-weight:700;font-size:14px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dchips{display:flex;gap:4px;margin-top:6px;overflow-x:auto;scrollbar-width:none}
-.dchip{flex:1 0 auto;min-height:32px;padding:0 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel2);font-size:12.5px;font-weight:600;cursor:pointer}
-.dchip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
-.slider{width:100%;margin:6px 0 0;accent-color:var(--accent)}
-.lgline{display:flex;gap:2px;margin-top:6px;height:6px;border-radius:3px;overflow:hidden}.lgline i{flex:1}
-/* point sheet (map) */
-.sheet{position:fixed;left:10px;right:10px;bottom:var(--sheetB,170px);z-index:1060;max-width:640px;margin:0 auto;max-height:calc(100% - var(--sheetB,170px) - var(--hdr) - 24px);overflow:auto;
-  background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:12px 14px}
-.sheet[hidden]{display:none}
-.x{position:absolute;right:8px;top:8px}
-/* tab bar (phones) */
-nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:1100;height:var(--tab);padding-bottom:env(safe-area-inset-bottom);display:flex;background:color-mix(in srgb,var(--panel) 92%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line)}
-nav.tabs button{flex:1;border:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;font-weight:600;color:var(--muted);cursor:pointer}
-nav.tabs button svg{width:22px;height:22px}
-nav.tabs button[aria-selected="true"]{color:var(--accent)}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:14.5px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Thai","Noto Sans",sans-serif}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 a{color:var(--accent)}
-/* wide screens: the Here and About panels side by side with the map, no tab bar */
-@media (min-width:900px){
-  :root{--tab:0px}
-  nav.tabs{display:none}
-  .view{right:auto;width:var(--side);border-right:1px solid var(--line);z-index:1000}
-  #viewAbout{left:var(--side);width:420px;box-shadow:var(--shadow)}
-  #map{left:var(--side)}
-  .player{left:calc(var(--side) + 16px);right:16px;bottom:16px}
-  .sheet{left:auto;right:16px;width:420px;margin:0}
-  .days{grid-template-columns:repeat(5,minmax(0,1fr))}
+.num,.tnum{font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}.small{font-size:12.5px}
+#map{position:fixed;inset:0;width:100vw;height:100dvh;background:var(--bg)}
+.leaflet-container{background:var(--bg);font:inherit}
+.leaflet-control-attribution{font-size:10.5px;background:var(--surface)!important;color:var(--muted)}
+.leaflet-control-attribution a{color:var(--accent)}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--solid);color:var(--ink)}
+.st{width:14px;height:14px;border-radius:50%;border:2px solid #0f1b2a;box-shadow:0 0 0 1px #fff}
+/* frosted surfaces */
+.hud{background:var(--surface);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);border:1px solid var(--line);box-shadow:var(--shadow)}
+.solid{background:var(--solid);border:1px solid var(--line);box-shadow:var(--shadow)}
+.ib{min-width:38px;height:38px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);font-weight:650;display:inline-flex;align-items:center;justify-content:center;gap:6px;box-shadow:var(--shadow);white-space:nowrap}
+.ib svg{width:18px;height:18px;flex:0 0 auto}
+.ib[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+/* top command bar */
+.topbar{position:fixed;z-index:1200;top:var(--top);left:10px;right:10px;display:flex;align-items:center;gap:8px;pointer-events:none}
+.topbar>*{pointer-events:auto}
+.brand{height:38px;display:flex;align-items:center;gap:8px;padding:0 10px 0 5px;border-radius:999px}
+.brand .globe{width:28px;height:28px;flex:0 0 auto}
+.brand b{font-size:14px;white-space:nowrap}
+.runb{font-size:11.5px;padding:2px 7px;border-radius:999px;background:var(--chip);color:var(--muted);white-space:nowrap;font-weight:600}
+.search{position:relative;flex:1 1 280px;max-width:340px;min-width:120px}
+.search input{width:100%;height:38px;border-radius:999px;border:1px solid var(--line);background:var(--surface);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);padding:0 12px 0 34px;box-shadow:var(--shadow);outline:none}
+.search input:focus{border-color:var(--accent)}
+.search>svg{position:absolute;left:11px;top:10px;width:18px;height:18px;color:var(--muted);pointer-events:none}
+.sugg{position:absolute;left:0;right:0;top:44px;margin:0;padding:4px;list-style:none;border-radius:12px;max-height:min(60dvh,360px);overflow:auto;z-index:1300}
+.sugg li{padding:8px 10px;border-radius:8px;display:flex;justify-content:space-between;gap:8px;cursor:pointer}
+.sugg li[aria-selected="true"],.sugg li:hover{background:var(--chip)}
+.sugg small{color:var(--muted)}
+.spacer{flex:1}
+.place-pill{height:38px;border-radius:999px;padding:0 12px 0 10px;max-width:210px}
+.place-pill span{overflow:hidden;text-overflow:ellipsis}
+.dot{width:12px;height:12px;border-radius:50%;flex:0 0 auto;border:1px solid rgba(0,0,0,.35);display:inline-block}
+.util{display:flex;gap:6px}
+/* right rail */
+.rail{position:fixed;z-index:1150;right:10px;top:calc(var(--top) + 50px);display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.zoom{display:flex;flex-direction:column;border-radius:10px;overflow:hidden}
+.zoom button{width:38px;height:38px;border:0;background:transparent;font-size:20px;font-weight:600}
+.zoom button+button{border-top:1px solid var(--line)}
+.pill{height:36px;border-radius:999px;padding:0 12px}
+.badge{font-size:11px;padding:1px 6px;border-radius:999px;background:var(--chip);color:var(--ink);font-weight:700}
+.ib[aria-expanded="true"]{border-color:var(--accent)}
+.pop{position:fixed;z-index:1250;right:10px;top:calc(var(--top) + 140px);width:min(340px,calc(100vw - 20px));overflow:auto;border-radius:var(--r);padding:12px}
+.pop h3{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:12px 0 6px}
+.pop h3:first-child{margin-top:0}
+.seg{display:flex;padding:3px;border-radius:10px;background:var(--chip);gap:3px}
+.seg button{flex:1;height:32px;border:0;border-radius:8px;background:transparent;font-weight:650;font-size:13px}
+.seg button[aria-pressed="true"],.seg button[aria-selected="true"]{background:var(--solid);box-shadow:0 1px 3px rgba(0,0,0,.18);color:var(--accent)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+.grid2 button{display:flex;align-items:center;gap:7px;min-height:38px;padding:4px 9px;border-radius:9px;border:1px solid var(--line);background:var(--solid2);text-align:left;font-size:13px}
+.grid2 button .v{margin-left:auto;font-weight:700}
+.row{display:flex;align-items:center;gap:8px;justify-content:space-between}
+input[type=range]{accent-color:var(--accent)}
+.switch{position:relative;width:42px;height:24px;border-radius:999px;border:1px solid var(--line);background:var(--chip);flex:0 0 auto;padding:0}
+.switch::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:var(--solid);box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .15s}
+.switch[aria-checked="true"]{background:var(--accent);border-color:var(--accent)}.switch[aria-checked="true"]::after{left:20px}
+.m-only{display:none}
+/* hint and probe */
+.hint{position:fixed;z-index:1100;left:50%;transform:translateX(-50%);top:calc(var(--top) + 52px);border-radius:999px;padding:6px 6px 6px 14px;display:flex;align-items:center;gap:8px;font-size:13px;max-width:calc(100vw - 120px)}
+.hint button{width:28px;height:28px;border-radius:50%;border:0;background:var(--chip)}
+.probe{position:fixed;z-index:1120;pointer-events:none;border-radius:999px;padding:4px 10px;font-size:12.5px;display:flex;gap:7px;align-items:center;white-space:nowrap}
+/* place drawer */
+.drawer{position:fixed;z-index:1180;left:10px;top:calc(var(--top) + 50px);width:380px;max-height:calc(100dvh - var(--top) - 60px - var(--dockH) - 32px);overflow:auto;border-radius:var(--r);padding:0;overscroll-behavior:contain}
+.dh{position:sticky;top:0;z-index:1;display:flex;align-items:flex-start;gap:6px;padding:12px 10px 8px 14px;background:var(--solid);border-bottom:1px solid var(--line)}
+.dh h2{font-size:15px;margin:0;line-height:1.3}
+.dh .sub{font-size:12px;color:var(--muted)}
+.dh .grow{flex:1;min-width:0}
+.dh button{width:34px;height:34px;border-radius:9px;border:1px solid var(--line);background:var(--solid2);display:grid;place-items:center;flex:0 0 auto}
+.dh button svg{width:18px;height:18px}
+#dStar[aria-pressed="true"]{color:#d99a00}
+.db{padding:12px 14px 14px;display:grid;gap:12px}
+.handle{display:none}
+.hrow{display:flex;align-items:center;gap:14px}
+.ring{width:96px;height:96px;border-radius:50%;display:grid;place-items:center;flex:0 0 auto;border:7px solid var(--chip);background:var(--solid)}
+.ring b{font-size:31px;line-height:1;display:block;text-align:center}.ring small{display:block;text-align:center;color:var(--muted);font-size:11.5px}
+.band{display:inline-block;padding:3px 10px;border-radius:999px;font-weight:750;font-size:13.5px}
+.btn{min-height:36px;padding:0 12px;border-radius:9px;border:1px solid var(--line);background:var(--solid2);font-weight:650;font-size:13px}
+.btn.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.callout{border-left:3px solid var(--accent);background:var(--solid2);padding:8px 10px;border-radius:0 8px 8px 0;font-size:12.5px;color:var(--muted)}
+.sec h4{margin:0 0 6px;font-size:13px}
+.days{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.day{border-radius:10px;padding:6px 2px;text-align:center;background:var(--solid2);border:1px solid var(--line)}
+.day[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.day b{display:block;font-size:12px}.day .dv{display:block;font-size:17px;font-weight:800;margin:3px auto;border-radius:7px;padding:1px 0;max-width:52px}.day small{display:block;color:var(--muted);font-size:11px}
+.chart{width:100%;height:150px;display:block;cursor:pointer;touch-action:pan-y}
+.chart text{fill:var(--muted);font-size:10.5px}
+.readout{font-size:12px;color:var(--muted);min-height:18px}
+details summary{cursor:pointer;font-weight:650;font-size:13px}
+table.aqi{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:6px}
+table.aqi td,table.aqi th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left}
+table.aqi i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:6px;border:1px solid rgba(0,0,0,.3)}
+/* timeline dock */
+.dock{position:fixed;z-index:1160;left:50%;transform:translateX(-50%);bottom:calc(22px + env(safe-area-inset-bottom));width:min(760px,calc(100vw - 20px));border-radius:var(--r);padding:8px 10px}
+.drow{display:flex;align-items:center;gap:6px}
+.dock .ib{box-shadow:none;background:var(--solid2);height:34px;min-width:34px}
+.when{flex:1;min-width:0;text-align:center;line-height:1.2}
+.when b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.when small{color:var(--muted);font-size:11.5px;white-space:nowrap}
+.lead{font-size:11px;font-weight:750;padding:1px 7px;border-radius:999px;background:var(--accent);color:var(--accent-ink);margin-left:4px;vertical-align:1px}
+.slider{width:100%;margin:6px 0 2px}
+.drow2{display:flex;align-items:center;gap:8px;margin-top:2px}
+.tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;flex:1;min-width:0}
+.tab{flex:0 0 auto;height:28px;padding:0 10px;border-radius:999px;border:1px solid var(--line);background:var(--solid2);font-size:12.5px;font-weight:600}
+.tab[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.scale{display:flex;width:132px;height:10px;border-radius:5px;overflow:hidden;border:0;padding:0;flex:0 0 auto;background:none}
+.scale i{flex:1}
+/* about modal */
+.modal{position:fixed;inset:0;z-index:1400;display:grid;place-items:center;padding:16px;background:rgba(5,12,20,.45)}
+.mbox{width:min(640px,100%);max-height:calc(100dvh - 32px);overflow:auto;border-radius:var(--r);padding:18px 20px;position:relative}
+.mbox h2{margin:0 40px 8px 0;font-size:18px}.mbox h3{font-size:14px;margin:16px 0 4px}
+.mbox p{margin:6px 0}
+.mbox .x{position:absolute;right:12px;top:12px}
+/* phones */
+@media (max-width:899px){
+  .zoom{display:none}
+  .drawer{left:0;right:0;top:auto;bottom:0;width:auto;max-height:78dvh;border-radius:var(--r) var(--r) 0 0;padding-bottom:env(safe-area-inset-bottom);z-index:1260}
+  .handle{display:block;width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 6px}
+  .dh{flex-wrap:wrap;padding-top:8px}.dh .handle{flex:0 0 100%}
+  .probe{display:none}
+  .place-pill{max-width:120px}
+}
+@media (max-width:560px){
+  .brand b,.runb,#btnAbout,.d-only{display:none}
+  .brand{padding:0 5px}
+  .m-only{display:revert}
+  .search{min-width:120px}
+  .place-pill{padding:0 9px;max-width:44px}.place-pill span{display:none}
+  .topbar{gap:6px}
+  .drow{flex-wrap:wrap}.when{order:-1;flex:0 0 100%;margin-bottom:4px}.drow #btnNow{margin-left:auto}
+  .when b{font-size:13px}
+  .scale{width:70px}
+  .hint{max-width:calc(100vw - 30px);top:calc(var(--top) + 150px)}
 }
 </style>
 </head>
 <body>
-<header>
-  <div class="logo" aria-hidden="true">GB</div>
-  <div class="brand"><b>SEA-HAF Global</b><small id="tag"></small></div>
-  <button class="ibtn" id="btnLoc" type="button" aria-label="My location" title="My location"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
-  <button class="ibtn" id="btnAbout" type="button">i</button>
-  <button class="ibtn" id="btnLang" type="button">ไทย</button>
-</header>
 <div id="map" role="application" aria-label="Map"></div>
 
-<section class="view" id="viewHere" aria-labelledby="hereTitle">
-  <div class="wrap">
-    <div class="card hero" id="hero">
-      <div class="place"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg><span id="hereTitle">…</span></div>
-      <div id="heroBody"></div>
-    </div>
-    <div class="card" id="cardDays" hidden><h2 id="daysT"></h2><div class="days" id="days"></div><p class="small muted" id="daysNote"></p></div>
-    <div class="card" id="cardChart" hidden><h2 id="chartT"></h2><svg class="chart" id="chart" role="img"></svg><p class="small muted" id="chartNote"></p></div>
-    <div class="card" id="cardSt" hidden><h2 id="stT"></h2><div id="stBody"></div></div>
-    <div class="card"><h2 id="lgT"></h2><div class="legend" id="legend"></div><p class="small muted" id="note"></p></div>
+<div class="topbar">
+  <button class="brand hud" id="brand" type="button" aria-label="About">
+    <svg class="globe" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="var(--accent)"/><path d="M2 16h28M16 2c4.5 4 6.5 9 6.5 14S20.5 26 16 30M16 2c-4.5 4-6.5 9-6.5 14s2 10 6.5 14M5 9h22M5 23h22" fill="none" stroke="var(--accent-ink)" stroke-width="1.6"/></svg>
+    <b>SEA-HAF Global</b><span class="runb tnum" id="runb">GEOS-FP</span>
+  </button>
+  <div class="search" role="combobox" aria-haspopup="listbox" aria-owns="sugg" aria-expanded="false" id="searchBox">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+    <input id="q" type="search" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="sugg">
+    <ul class="sugg solid" id="sugg" role="listbox" hidden></ul>
   </div>
-</section>
-
-<section class="view" id="viewAbout" hidden aria-labelledby="aboutT">
-  <div class="wrap"><div class="card" id="about"></div></div>
-</section>
-
-<div class="sheet" id="sheet" hidden role="dialog" aria-labelledby="shTitle">
-  <button class="ibtn x" id="shX" type="button" aria-label="Close">×</button>
-  <h2 id="shTitle" style="margin:0 44px 6px 0;font-size:15px"></h2>
-  <div id="shBody"></div>
-  <svg class="chart" id="shChart" role="img"></svg>
-  <button class="btn ghost" id="shMore" type="button" style="width:100%;margin-top:6px"></button>
+  <div class="spacer"></div>
+  <button class="ib place-pill" id="placePill" type="button" hidden><i class="dot" id="placeDot"></i><span id="placeName"></span></button>
+  <button class="ib" id="btnLoc" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+  <div class="util">
+    <button class="ib d-only tnum" id="btnTz" type="button"></button>
+    <button class="ib d-only" id="btnTheme" type="button"></button>
+    <button class="ib" id="btnLang" type="button"></button>
+    <button class="ib" id="btnAbout" type="button"><b>i</b></button>
+  </div>
 </div>
 
-<div class="player" id="panel">
-  <div class="prow">
-    <button class="ibtn" id="play" type="button" aria-label="Play">▶</button>
-    <button class="ibtn" id="prev" type="button" aria-label="3 hours earlier">‹</button>
-    <div class="when" id="when" aria-live="polite">…</div>
-    <button class="ibtn" id="next" type="button" aria-label="3 hours later">›</button>
-  </div>
-  <input class="slider" id="slider" type="range" min="0" max="0" value="0" aria-label="Forecast time">
-  <div class="dchips" id="dchips"></div>
-  <div class="lgline" id="lgline" aria-hidden="true"></div>
-  <div class="dchips" id="resRow" role="group" aria-label="Grid">
-    <button class="dchip" type="button" data-res="55" aria-pressed="false">55 km</button>
-    <button class="dchip" type="button" data-res="28" aria-pressed="false">28 km</button>
-    <button class="dchip" type="button" data-res="9" aria-pressed="false">9 km</button>
-  </div>
-  <p class="small muted" id="resNote" style="margin:4px 0 0"></p>
+<div class="rail">
+  <div class="zoom hud"><button id="zIn" type="button">+</button><button id="zOut" type="button">−</button></div>
+  <button class="ib pill" id="btnWorld" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 4 6 4 9s-1 6-4 9M12 3c-3 3-4 6-4 9s1 6 4 9"/></svg><span id="worldT"></span></button>
+  <button class="ib pill" id="btnLayers" type="button" aria-expanded="false" aria-controls="pop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5"/></svg><span id="layersT"></span><span class="badge tnum" id="resBadge"></span></button>
 </div>
 
-<nav class="tabs" role="tablist" aria-label="Views">
-  <button id="tabHere" role="tab" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg><span></span></button>
-  <button id="tabMap" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg><span></span></button>
-  <button id="tabAbout" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg><span></span></button>
-</nav>
+<div class="pop solid" id="pop" hidden role="dialog" aria-labelledby="popT">
+  <h3 id="popT"></h3>
+  <div class="seg" role="tablist"><button id="tabHot" role="tab" type="button" aria-selected="true"></button><button id="tabReg" role="tab" type="button" aria-selected="false"></button></div>
+  <div class="grid2" id="hotList"></div>
+  <div class="grid2" id="regList" hidden></div>
+  <h3 id="gridT"></h3>
+  <div class="seg" id="resRow" role="group">
+    <button type="button" data-res="55" aria-pressed="false"></button><button type="button" data-res="28" aria-pressed="false"></button><button type="button" data-res="9" aria-pressed="false"></button>
+  </div>
+  <p class="small muted" id="resNote" style="margin:6px 0 0"></p>
+  <h3 id="opT"></h3>
+  <div class="row"><input type="range" id="op" min="30" max="95" step="1" style="flex:1"><span class="tnum small" id="opV" style="width:38px;text-align:right"></span></div>
+  <h3 id="stH"></h3>
+  <div class="row"><span class="small" id="stLbl"></span><button class="switch" id="stSw" role="switch" type="button" aria-checked="true"></button></div>
+  <div class="m-only">
+    <h3 id="dispT"></h3>
+    <div class="row"><button class="btn tnum" id="btnTz2" type="button"></button><button class="btn" id="btnTheme2" type="button"></button></div>
+  </div>
+</div>
+
+<div class="hint hud" id="hint" hidden><span id="hintT"></span><button type="button" id="hintX">×</button></div>
+<div class="probe solid tnum" id="probe" hidden></div>
+
+<section class="drawer solid" id="drawer" hidden aria-labelledby="dTitle">
+  <div class="dh">
+    <span class="handle" aria-hidden="true"></span>
+    <div class="grow"><h2 id="dTitle"></h2><div class="sub tnum" id="dSub"></div></div>
+    <button id="dStar" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg></button>
+    <button id="dX" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div class="db" id="dBody"></div>
+</section>
+
+<div class="dock hud" id="dock">
+  <div class="drow">
+    <button class="ib" id="play" type="button">▶</button>
+    <button class="ib tnum" id="prev" type="button">−3h</button>
+    <button class="ib tnum" id="next" type="button">+3h</button>
+    <button class="ib tnum" id="speed" type="button">1×</button>
+    <div class="when tnum" aria-live="polite"><b id="when">…</b><small id="when2"></small></div>
+    <button class="ib" id="btnNow" type="button"></button>
+  </div>
+  <input class="slider" id="slider" type="range" min="0" max="0" value="0">
+  <div class="drow2"><div class="tabs" id="tabs"></div><button class="scale" id="scale" type="button"></button></div>
+</div>
+
+<div class="modal" id="about" hidden><div class="mbox solid" role="dialog" aria-modal="true" aria-labelledby="aboutT"><button class="ib x" id="aboutX" type="button">×</button><div id="aboutBody"></div></div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
 <script>window.L||document.write('<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"><\/script>')</script>
@@ -219,13 +308,22 @@ const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { 
 let LANG = store.get('gb.lang') || ((navigator.language || '').toLowerCase().startsWith('th') ? 'th' : 'en');
 const T = (en, th) => (LANG === 'th' ? th : en);
 const LOC = () => (LANG === 'th' ? 'th-TH' : 'en-GB');
+const S = { L: null, step: 0, maps: new Map(), tiles: new Map(), stRegions: new Map(), res: store.get('gb.res') || '55', ntiles: new Map(), xtiles: new Map(), dimg: new Map(), ds: null,
+  cur: null, sel: null, here: null, playing: null, speed: 1, tz: store.get('gb.tz') === 'utc' ? 'utc' : 'local', stOn: store.get('gb.st') !== '0',
+  op: Math.min(95, Math.max(30, +(store.get('gb.op') || 68))), ser: null, serState: 'none', tab: 'hot' };
+const TZ = () => (S.tz === 'utc' ? 'UTC' : undefined);
+const browserUTC = new Date().getTimezoneOffset() === 0 && new Date(2026, 6, 1).getTimezoneOffset() === 0;
 const fmt = v => (v == null ? '–' : v < 10 ? v.toFixed(1) : String(Math.round(v)));
-const fmtT = t => new Date(t).toLocaleString(LOC(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' });
-const fmtH = t => new Date(t).toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit' });
-const dayKey = t => { const d = new Date(t); return d.getFullYear() * 1e4 + (d.getMonth() + 1) * 100 + d.getDate(); };
-const dayName = t => new Date(t).toLocaleDateString(LOC(), { weekday: 'short' });
+const fmtT = t => new Date(t).toLocaleString(LOC(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: TZ(), timeZoneName: 'short' });
+const fmtAlt = t => new Date(t).toLocaleString(LOC(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: S.tz === 'utc' ? undefined : 'UTC', timeZoneName: 'short' });
+const fmtH = t => new Date(t).toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit', timeZone: TZ() });
+const P = t => { const d = new Date(t); return S.tz === 'utc' ? [d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), d.getUTCHours()] : [d.getFullYear(), d.getMonth(), d.getDate(), d.getHours()]; };
+const dayKey = t => { const p = P(t); return p[0] * 1e4 + (p[1] + 1) * 100 + p[2]; };
+const dayName = t => new Date(t).toLocaleDateString(LOC(), { weekday: 'short', timeZone: TZ() });
 const inkOn = b => (['unhealthy', 'vunhealthy', 'hazardous'].includes(b[0]) ? '#fff' : '#101828');
 const coordName = (lat, lng) => { const L0 = ((lng + 540) % 360) - 180; return `${Math.abs(lat).toFixed(2)}°${lat >= 0 ? 'N' : 'S'} ${Math.abs(L0).toFixed(2)}°${L0 >= 0 ? 'E' : 'W'}`; };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const resName = r => (r === '9' ? T('9 km, test', '9 กม. ทดลอง') : (r || '55') + T(' km', ' กม.'));
 // US EPA advice for the PM2.5 categories (short form)
 const ADVICE = {
   good: ['Air quality is good. A good day to be active outside.', 'คุณภาพอากาศดี ทำกิจกรรมกลางแจ้งได้ตามปกติ'],
@@ -235,15 +333,44 @@ const ADVICE = {
   vunhealthy: ['Everyone: avoid long or heavy exertion outdoors. Sensitive groups: stay indoors and keep activity light.', 'ทุกคนควรงดกิจกรรมกลางแจ้งที่หนักหรือนาน กลุ่มเสี่ยงควรอยู่ในอาคาร'],
   hazardous: ['Everyone: avoid all physical activity outdoors.', 'ทุกคนควรงดกิจกรรมกลางแจ้งทั้งหมด'],
 };
-const S = { L: null, step: 0, maps: new Map(), tiles: new Map(), res: store.get('gb.res') || '55', ntiles: new Map(), xtiles: new Map(), dimg: new Map(), ds: null, stRegions: new Map(), sel: null, here: null, view: 'here', playing: null };
+// places for the search box (no geocoding service is called): English, Thai, country, lat, lon
+const CITIES = [
+  ['Bangkok', 'กรุงเทพฯ', 'TH', 13.75, 100.5], ['Chiang Mai', 'เชียงใหม่', 'TH', 18.79, 98.98], ['Chiang Rai', 'เชียงราย', 'TH', 19.91, 99.83], ['Khon Kaen', 'ขอนแก่น', 'TH', 16.43, 102.84],
+  ['Phuket', 'ภูเก็ต', 'TH', 7.88, 98.39], ['Hat Yai', 'หาดใหญ่', 'TH', 7.01, 100.47], ['Nakhon Ratchasima', 'นครราชสีมา', 'TH', 14.97, 102.1], ['Ubon Ratchathani', 'อุบลราชธานี', 'TH', 15.24, 104.85],
+  ['Vientiane', 'เวียงจันทน์', 'LA', 17.97, 102.6], ['Luang Prabang', 'หลวงพระบาง', 'LA', 19.89, 102.13], ['Yangon', 'ย่างกุ้ง', 'MM', 16.84, 96.17], ['Mandalay', 'มัณฑะเลย์', 'MM', 21.97, 96.08],
+  ['Phnom Penh', 'พนมเปญ', 'KH', 11.56, 104.92], ['Siem Reap', 'เสียมราฐ', 'KH', 13.36, 103.86], ['Hanoi', 'ฮานอย', 'VN', 21.03, 105.85], ['Ho Chi Minh City', 'โฮจิมินห์', 'VN', 10.82, 106.63],
+  ['Kuala Lumpur', 'กัวลาลัมเปอร์', 'MY', 3.14, 101.69], ['Singapore', 'สิงคโปร์', 'SG', 1.35, 103.82], ['Jakarta', 'จาการ์ตา', 'ID', -6.2, 106.85], ['Palembang', 'ปาเล็มบัง', 'ID', -2.98, 104.76],
+  ['Manila', 'มะนิลา', 'PH', 14.6, 120.98], ['Beijing', 'ปักกิ่ง', 'CN', 39.9, 116.4], ['Shanghai', 'เซี่ยงไฮ้', 'CN', 31.23, 121.47], ['Guangzhou', 'กว่างโจว', 'CN', 23.13, 113.26],
+  ['Chengdu', 'เฉิงตู', 'CN', 30.57, 104.07], ['Hong Kong', 'ฮ่องกง', 'HK', 22.32, 114.17], ['Taipei', 'ไทเป', 'TW', 25.03, 121.57], ['Seoul', 'โซล', 'KR', 37.57, 126.98],
+  ['Tokyo', 'โตเกียว', 'JP', 35.68, 139.69], ['Osaka', 'โอซากา', 'JP', 34.69, 135.5], ['Ulaanbaatar', 'อูลานบาตอร์', 'MN', 47.89, 106.91], ['New Delhi', 'นิวเดลี', 'IN', 28.61, 77.21],
+  ['Mumbai', 'มุมไบ', 'IN', 19.08, 72.88], ['Kolkata', 'โกลกาตา', 'IN', 22.57, 88.36], ['Bengaluru', 'เบงกาลูรู', 'IN', 12.97, 77.59], ['Chennai', 'เจนไน', 'IN', 13.08, 80.27],
+  ['Lahore', 'ลาฮอร์', 'PK', 31.55, 74.34], ['Karachi', 'การาจี', 'PK', 24.86, 67.0], ['Dhaka', 'ธากา', 'BD', 23.81, 90.41], ['Kathmandu', 'กาฐมาณฑุ', 'NP', 27.72, 85.32],
+  ['Colombo', 'โคลัมโบ', 'LK', 6.93, 79.86], ['Kabul', 'คาบูล', 'AF', 34.56, 69.21], ['Tehran', 'เตหะราน', 'IR', 35.69, 51.39], ['Baghdad', 'แบกแดด', 'IQ', 33.31, 44.36],
+  ['Riyadh', 'ริยาด', 'SA', 24.71, 46.68], ['Dubai', 'ดูไบ', 'AE', 25.2, 55.27], ['Istanbul', 'อิสตันบูล', 'TR', 41.01, 28.98], ['Moscow', 'มอสโก', 'RU', 55.76, 37.62],
+  ['London', 'ลอนดอน', 'GB', 51.51, -0.13], ['Paris', 'ปารีส', 'FR', 48.86, 2.35], ['Berlin', 'เบอร์ลิน', 'DE', 52.52, 13.4], ['Madrid', 'มาดริด', 'ES', 40.42, -3.7],
+  ['Rome', 'โรม', 'IT', 41.9, 12.5], ['Warsaw', 'วอร์ซอ', 'PL', 52.23, 21.01], ['Cairo', 'ไคโร', 'EG', 30.04, 31.24], ['Lagos', 'ลากอส', 'NG', 6.52, 3.38],
+  ['Kinshasa', 'กินชาซา', 'CD', -4.44, 15.27], ['Nairobi', 'ไนโรบี', 'KE', -1.29, 36.82], ['Johannesburg', 'โจฮันเนสเบิร์ก', 'ZA', -26.2, 28.05], ['Dakar', 'ดาการ์', 'SN', 14.72, -17.47],
+  ['New York', 'นิวยอร์ก', 'US', 40.71, -74.01], ['Los Angeles', 'ลอสแอนเจลิส', 'US', 34.05, -118.24], ['Chicago', 'ชิคาโก', 'US', 41.88, -87.63], ['Toronto', 'โทรอนโต', 'CA', 43.65, -79.38],
+  ['Mexico City', 'เม็กซิโกซิตี', 'MX', 19.43, -99.13], ['Bogotá', 'โบโกตา', 'CO', 4.71, -74.07], ['Lima', 'ลิมา', 'PE', -12.05, -77.04], ['Santiago', 'ซานติอาโก', 'CL', -33.45, -70.67],
+  ['São Paulo', 'เซาเปาโล', 'BR', -23.55, -46.63], ['Buenos Aires', 'บัวโนสไอเรส', 'AR', -34.6, -58.38], ['Sydney', 'ซิดนีย์', 'AU', -33.87, 151.21], ['Melbourne', 'เมลเบิร์น', 'AU', -37.81, 144.96],
+  ['Auckland', 'โอ๊กแลนด์', 'NZ', -36.85, 174.76],
+];
+const HOTSPOTS = ['New Delhi', 'Beijing', 'Bangkok', 'Cairo', 'London', 'Los Angeles', 'Tokyo', 'São Paulo'].map(n => CITIES.find(c => c[0] === n));
+const REGIONS = [
+  ['World', 'ทั้งโลก', 20, 15, 2], ['E & SE Asia', 'เอเชียตะวันออกและตะวันออกเฉียงใต้', 22, 112, 4], ['South Asia', 'เอเชียใต้', 23, 80, 4], ['Middle East', 'ตะวันออกกลาง', 27, 46, 4],
+  ['Europe', 'ยุโรป', 50, 12, 4], ['Africa', 'แอฟริกา', 3, 20, 3], ['N. America', 'อเมริกาเหนือ', 42, -100, 3], ['S. America', 'อเมริกาใต้', -18, -60, 3], ['Oceania', 'โอเชียเนีย', -25, 140, 4],
+];
+const cityName = c => T(c[0], c[1]);
 async function inflate(url) {
   const r = await fetch(url); if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + url);
   return new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
 }
-// colour lookup: one RGBA per code (the band of the decoded value), transparent where missing
+// colour lookup: one RGBA per code, the band colour of the decoded value; alpha grows with the concentration, so clean air is
+// only a tint (coasts and borders stay sharp) and moderate and higher plumes stand out; transparent where missing
+const alphaOf = v => (v <= 9 ? 34 + 50 * v / 9 : v <= 35.4 ? 148 + 42 * (v - 9) / 26.4 : 224);
 const LUT = new Uint8ClampedArray(256 * 4);
 for (let c = 0; c < 256; c++) { const v = decode(c); if (v == null) continue; const h = bandOf(v)[2];
-  LUT.set([parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16), 150], c * 4); }
+  LUT.set([parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16), Math.round(alphaOf(v))], c * 4); }
 function imageOf(codes) {   // one pixel per cell, row 0 = the southernmost row
   const cv = document.createElement('canvas'); cv.width = GRID.nx; cv.height = GRID.ny;
   const ctx = cv.getContext('2d'), im = ctx.createImageData(GRID.nx, GRID.ny);
@@ -251,9 +378,11 @@ function imageOf(codes) {   // one pixel per cell, row 0 = the southernmost row
   ctx.putImageData(im, 0, 0); return cv;
 }
 async function loadStep(k) {
-  if (!S.maps.has(k)) S.maps.set(k, inflate(S.L.model.dir + 's' + String(k).padStart(2, '0') + '.bin').then(codes => ({ codes, img: imageOf(codes) })));
+  if (!S.maps.has(k)) S.maps.set(k, inflate(S.L.model.dir + 's' + String(k).padStart(2, '0') + '.bin').then(codes => ({ codes, img: imageOf(codes) })).catch(e => { S.maps.delete(k); throw e; }));
   return S.maps.get(k);
 }
+// value of the 55-km map at the step shown (no fetch)
+const curAt = (lat, lng) => { if (!S.cur) return null; const [j, i] = cellOf(lat, lng); return decode(S.cur[j * GRID.nx + i]); };
 // ---- detail (28 km: GEOS-FP's own cells; 9 km: the downscaling, a test): per 10° tile, the native cells of every step
 // (g/<run>/n/, with a margin of one cell) and, for 9 km, the sub-grid anomalies (ds/x/, static) and β of day and night
 // (ds/fit.json); loaded only for the tiles in view, at zoom 5 and closer, when 28 or 9 km is chosen
@@ -264,14 +393,14 @@ function ntile(ty, tx) {
 }
 async function dsMeta() {
   if (!S.ds) S.ds = Promise.all([fetch('ds/x.json').then(r => (r.ok ? r.json() : null)).catch(() => null), fetch('ds/fit.json', { cache: 'no-cache' }).then(r => (r.ok ? r.json() : null)).catch(() => null)])
-    .then(([x, fit]) => ({ tiles: new Set(x ? x.tiles : []), fit }));
+    .then(([x, fit]) => ({ tiles: new Set(x ? x.tiles : []), v: x && x.built, fit }));
   return S.ds;
 }
 async function xtile(ty, tx) {
   const key = ty + '_' + tx, m = await dsMeta(); if (!m.tiles.has(key)) return null;
-  if (!S.xtiles.has(key)) S.xtiles.set(key, inflate('ds/x/' + key + '.bin').then(u => new Int8Array(u.buffer, u.byteOffset, u.length)).catch(() => null)); return S.xtiles.get(key);
+  if (!S.xtiles.has(key)) S.xtiles.set(key, inflate('ds/x/' + key + '.bin' + (m.v ? '?v=' + m.v : '')).then(u => new Int8Array(u.buffer, u.byteOffset, u.length)).catch(() => null)); return S.xtiles.get(key);
 }
-const betaOf = (fit, day) => (fit && fit.beta ? fit.beta[day ? 'day' : 'night'] : [0, 0, 0]);
+const betaOf = (fit, day) => (fit && fit.beta ? fit.beta[day ? 'day' : 'night'] : XNAMES.map(() => 0));
 // value getters on a tile: native cell (j, i) at step k, and the 9-km value at fine cell (J, I) at step k
 function tileGet(u, ty, tx, k) {
   const R = ntileRange(ty, tx), nr = R.j1 - R.j0 + 1, nc = R.cols.length, c0 = 32 * tx - 1, off = k * nr * nc;
@@ -330,20 +459,22 @@ async function coarseSeries(lat, lng) {
   const p = (r * cols.length + c) * n; return Array.from({ length: n }, (_, k) => decode(u[p + k]));
 }
 // ---- map
-const map = L.map('map', { worldCopyJump: true, minZoom: 2, maxZoom: 10, zoomControl: false, attributionControl: true }).setView([15, 100], 3);
-L.control.zoom({ position: 'topright' }).addTo(map);   // hidden on phones (pinch to zoom)
-const dark = () => document.documentElement.dataset.theme === 'dark' || (document.documentElement.dataset.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
-// base map: Esri's grey canvas (no key; CARTO's basemaps now answer "API key required"), with its place names in a pane above the
-// PM2.5 layer so towns and borders stay readable through the colours
-const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/', shade = dark() ? 'Dark' : 'Light';
+const saved = (() => { try { return JSON.parse(store.get('gb.here') || 'null'); } catch (e) { return null; } })();
+S.here = saved && Number.isFinite(saved.lat) ? saved : null;
+const map = L.map('map', { worldCopyJump: true, minZoom: 2, maxZoom: 10, zoomControl: false, attributionControl: true });
+map.setView(S.here ? [S.here.lat, S.here.lng] : [20, 15], S.here ? 5 : 2);
+const isDark = () => document.documentElement.dataset.theme === 'dark' || (document.documentElement.dataset.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+// base map: Esri's grey canvas (no key), with its place names in a pane above the PM2.5 layer
+const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/';
+const esriUrl = kind => `${ESRI}World_${isDark() ? 'Dark' : 'Light'}_Gray_${kind}/MapServer/tile/{z}/{y}/{x}`;
 map.createPane('labels').style.zIndex = 450; map.getPane('labels').style.pointerEvents = 'none';
-const base = L.tileLayer(`${ESRI}World_${shade}_Gray_Base/MapServer/tile/{z}/{y}/{x}`, { maxZoom: 16,
+const base = L.tileLayer(esriUrl('Base'), { maxZoom: 16,
   attribution: 'Base map &copy; <a href="https://www.esri.com">Esri</a>, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · PM2.5: <a href="https://gmao.gsfc.nasa.gov/GMAO_products/NRT_products.php">NASA GMAO GEOS-FP</a> · <a href="https://openaq.org">OpenAQ</a>' }).addTo(map);
-L.tileLayer(`${ESRI}World_${shade}_Gray_Reference/MapServer/tile/{z}/{y}/{x}`, { maxZoom: 16, pane: 'labels' }).addTo(map);
+const ref = L.tileLayer(esriUrl('Reference'), { maxZoom: 16, pane: 'labels' }).addTo(map);
 // the model layer: the one-pixel-per-cell image drawn row by row onto a canvas over the map, so each row lands on its own
 // Mercator latitude (an image overlay would stretch it linearly)
 const GridLayer = L.Layer.extend({
-  onAdd(m) { this._c = L.DomUtil.create('canvas', 'leaflet-zoom-hide'); m.getPanes().overlayPane.appendChild(this._c); m.on('moveend zoomend resize', this.draw, this); this.draw(); },
+  onAdd(m) { this._c = L.DomUtil.create('canvas', 'leaflet-zoom-hide'); this._c.style.opacity = S.op / 100; m.getPanes().overlayPane.appendChild(this._c); m.on('moveend zoomend resize', this.draw, this); this.draw(); },
   onRemove(m) { this._c.remove(); m.off('moveend zoomend resize', this.draw, this); },
   draw() {
     const m = this._map, c = this._c, sz = m.getSize(); if (!c) return;
@@ -387,14 +518,14 @@ const stRegion = k => { if (!S.stRegions.has(k)) S.stRegions.set(k, fetch('st/' 
 const stPopup = (v, tm, id) => `<b>${fmt(v)} µg/m³</b> · ${T(bandOf(v)[3], bandOf(v)[4])}<br>${T('Measured', 'วัดได้')} ${fmtT(tm * 60e3)}<br>` +
   `<a href="https://explore.openaq.org/locations/${id}" target="_blank" rel="noopener">OpenAQ ${id}</a><br><small>${T('As reported by the provider; some report 24-h means.', 'ค่าตามที่ผู้ให้ข้อมูลรายงาน บางแห่งเป็นค่าเฉลี่ย 24 ชม.')}</small>`;
 async function drawStations() {
-  stLayer.clearLayers(); const st = S.L && S.L.stations; if (!st || map.getZoom() < 5) return;
+  stLayer.clearLayers(); const st = S.L && S.L.stations; if (!st || !S.stOn || map.getZoom() < 5) return;
   const b = map.getBounds(), R = st.region, want = [];
   for (let ry = 0; ry < 6; ry++) for (let rx = 0; rx < 12; rx++) {
     const s = -90 + ry * R, w = -180 + rx * R, k = ry + '_' + rx; if (!st.regions.includes(k)) continue;
     for (let o = -360; o <= 360; o += 360) if (s < b.getNorth() && s + R > b.getSouth() && w + o < b.getEast() && w + R + o > b.getWest()) { want.push([k, o]); }
   }
   for (const [k, o] of want) {
-    const rows = await stRegion(k); if (map.getZoom() < 5) return;
+    const rows = await stRegion(k); if (!S.stOn || map.getZoom() < 5) return;
     for (const [lat, lon, v, tm, id] of rows) {
       const ic = L.divIcon({ className: '', html: `<div class="st" style="background:${bandOf(v)[2]}"></div>`, iconSize: [14, 14] });
       L.marker([lat, lon + o], { icon: ic, keyboard: false, title: fmt(v) + ' µg/m³' }).addTo(stLayer).bindPopup(() => stPopup(v, tm, id));
@@ -412,176 +543,333 @@ async function nearestStation(lat, lng) {
   return best;
 }
 const km = (a1, o1, a2, o2) => { const r = Math.PI / 180, x = (o2 - o1) * r * Math.cos((a1 + a2) / 2 * r), y = (a2 - a1) * r; return 6371 * Math.hypot(x, y); };
+// ---- theme, time zone, language
+function applyTheme() {
+  base.setUrl(esriUrl('Base')); ref.setUrl(esriUrl('Reference'));
+  document.querySelector('meta[name=theme-color]').content = isDark() ? '#0b1017' : '#eef1f4';
+  utilTexts(); if (!$('drawer').hidden) renderDrawer();
+}
+function toggleTheme() { document.documentElement.dataset.theme = isDark() ? 'light' : 'dark'; store.set('gb.theme', document.documentElement.dataset.theme); applyTheme(); }
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (!document.documentElement.dataset.theme) applyTheme(); });
+function toggleTz() { S.tz = S.tz === 'utc' ? 'local' : 'utc'; store.set('gb.tz', S.tz); utilTexts(); if (S.L && S.L.model) { dayTabs(); setStep(S.step); } }
+function utilTexts() {
+  const tz = S.tz === 'utc' ? 'UTC' : T('Local', 'ท้องถิ่น'), tzA = T(`Times in ${S.tz === 'utc' ? 'UTC' : 'local time'} (switch)`, `เวลาแบบ${S.tz === 'utc' ? ' UTC' : 'ท้องถิ่น'} (สลับ)`);
+  for (const id of ['btnTz', 'btnTz2']) { $(id).textContent = tz; $(id).title = tzA; $(id).setAttribute('aria-label', tzA); }
+  const th = isDark() ? T('Light map', 'แผนที่สว่าง') : T('Dark map', 'แผนที่มืด');
+  $('btnTheme').innerHTML = isDark() ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>'
+    : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>';
+  $('btnTheme').title = th; $('btnTheme').setAttribute('aria-label', th); $('btnTheme2').textContent = th;
+}
 // ---- time
 function nearestStep(times) { const now = Date.now(); let b = 0; times.forEach((t, k) => { if (Math.abs(t - now) < Math.abs(times[b] - now)) b = k; }); return b; }
+function leadText(t) {
+  const h = (t - Date.now()) / 3600e3; if (Math.abs(h) < 1.5) return T('Now', 'ตอนนี้');
+  const s = h > 0 ? '+' : '−', a = Math.abs(h); return a < 48 ? `${s}${Math.round(a)}${T('h', ' ชม.')}` : `${s}${Math.round(a / 24)}${T('d', ' วัน')}`;
+}
 async function setStep(k) {
   const tm = S.L.model.times; S.step = Math.max(0, Math.min(tm.length - 1, k)); $('slider').value = S.step;
-  $('when').textContent = fmtT(tm[S.step]) + (S.step === nearestStep(tm) ? ' · ' + T('now', 'ตอนนี้') : '');
-  for (const b of $('dchips').children) b.setAttribute('aria-pressed', String(+b.dataset.day === dayKey(tm[S.step])));
-  try { const m = await loadStep(S.step); if (S.step !== k && k >= 0 && k < tm.length) return; grid.img = m.img; grid.draw(); }
+  const t = tm[S.step], now = nearestStep(tm);
+  $('when').innerHTML = `${esc(fmtT(t))}<span class="lead">${esc(leadText(t))}</span>`;
+  $('when2').textContent = browserUTC ? '' : fmtAlt(t); $('when2').hidden = browserUTC;
+  $('btnNow').disabled = S.step === now;
+  $('slider').setAttribute('aria-valuetext', fmtT(t));
+  for (const b of $('tabs').children) b.setAttribute('aria-pressed', String(+b.dataset.day === dayKey(t)));
+  try { const m = await loadStep(S.step); if (S.step !== k && k >= 0 && k < tm.length) return; grid.img = m.img; S.cur = m.codes; grid.draw(); }
   catch (e) { $('when').textContent = T('The map could not be loaded.', 'โหลดแผนที่ไม่สำเร็จ'); }
-  loadStep(S.step + 1).catch(() => {});   // the next one ahead, for › and play
-  if (S.sel && !$('sheet').hidden) showPoint(S.sel.lat, S.sel.lng, false);
+  loadStep(S.step + 1).catch(() => {});   // the next one ahead, for +3h and play
+  placePill(); if (!$('pop').hidden && S.tab === 'hot') hotList();
+  if (!$('drawer').hidden) renderDrawer();
 }
 function play(on) {
   clearInterval(S.playing); S.playing = null; $('play').textContent = on ? '❚❚' : '▶'; $('play').setAttribute('aria-label', on ? T('Pause', 'หยุด') : T('Play', 'เล่น'));
-  if (on) S.playing = setInterval(() => setStep(S.step + 1 >= S.L.model.times.length ? 0 : S.step + 1), 800);
+  if (on) S.playing = setInterval(() => setStep(S.step + 1 >= S.L.model.times.length ? 0 : S.step + 1), S.speed === 2 ? 400 : 800);
 }
-function dayChips() {
-  const tm = S.L.model.times, seen = new Map();
-  const today = dayKey(Date.now()); tm.forEach((t, k) => { const d = dayKey(t); if (d >= today && !seen.has(d)) seen.set(d, k); });   // days already over are left out
-  $('dchips').innerHTML = [...seen].map(([d, k]) => `<button class="dchip" type="button" data-day="${d}" data-k="${k}" aria-pressed="false">${today === d ? T('Today', 'วันนี้') : dayName(tm[k])}</button>`).join('');
-  for (const b of $('dchips').children) b.onclick = () => { play(false); const d = +b.dataset.day, k = tm.findIndex(t => dayKey(t) === d && new Date(t).getHours() >= 12); setStep(k >= 0 ? k : +b.dataset.k); };
+function dayTabs() {
+  const tm = S.L.model.times, seen = new Map(), today = dayKey(Date.now());
+  tm.forEach((t, k) => { const d = dayKey(t); if (d >= today && !seen.has(d)) seen.set(d, k); });   // days already over are left out
+  $('tabs').innerHTML = [...seen].map(([d, k]) => `<button class="tab" type="button" data-day="${d}" data-k="${k}" aria-pressed="false">${today === d ? T('Today', 'วันนี้') : esc(dayName(tm[k]))}</button>`).join('');
+  for (const b of $('tabs').children) b.onclick = () => { play(false); goDay(+b.dataset.day); };
 }
-// ---- the forecast at a place: number, category, advice, day cards, chart
-const resName = r => (r === '9' ? T('9 km, test', '9 กม. ทดลอง') : (r || '55') + T(' km', ' กม.'));
-function heroHTML(v, t, big, res) {
-  if (v == null) return `<p class="muted">${T('No model value here.', 'ไม่มีค่าแบบจำลองที่จุดนี้')}</p>`;
-  const b = bandOf(v);
-  return `<div class="hrow"><div class="ring" style="border-color:${b[2]}"><div><b>${fmt(v)}</b><small>µg/m³</small></div></div>
+// a day: its step nearest to noon
+function goDay(d) { const tm = S.L.model.times; let best = -1; tm.forEach((t, k) => { if (dayKey(t) === d && (best < 0 || Math.abs(P(t)[3] - 12) < Math.abs(P(tm[best])[3] - 12))) best = k; }); if (best >= 0) setStep(best); }
+$('slider').oninput = e => { play(false); setStep(+e.target.value); };
+$('prev').onclick = () => { play(false); setStep(S.step - 1); }; $('next').onclick = () => { play(false); setStep(S.step + 1); };
+$('play').onclick = () => play(!S.playing);
+$('speed').onclick = () => { S.speed = S.speed === 1 ? 2 : 1; $('speed').textContent = S.speed + '×'; if (S.playing) play(true); };
+$('btnNow').onclick = () => { play(false); setStep(nearestStep(S.L.model.times)); };
+// ---- the place drawer: number, category, advice, day cards, chart, nearest station
+function heroHTML(v, t) {
+  if (v == null) return `<p class="muted" style="margin:0">${T('No model value here.', 'ไม่มีค่าแบบจำลองที่จุดนี้')}</p>`;
+  const b = bandOf(v), now = nearestStep(S.L.model.times);
+  return `<div class="hrow"><div class="ring" style="border-color:${b[2]}"><div><b class="tnum">${fmt(v)}</b><small>µg/m³</small></div></div>
     <div><span class="band" style="background:${b[2]};color:${inkOn(b)}">${T(b[3], b[4])}</span>
-    <p class="small muted" style="margin:6px 0 0">PM2.5 · ${resName(res)} · ${T('3-h mean around', 'ค่าเฉลี่ย 3 ชม. รอบ')} ${fmtT(t)}</p></div></div>` +
-    (big ? `<p class="advice">${T(...ADVICE[b[0]])}</p>` : '');
+    <p class="small muted tnum" style="margin:6px 0 4px">PM2.5 · ${T('3-h mean around', 'ค่าเฉลี่ย 3 ชม. รอบ')} ${esc(fmtT(t))}</p>
+    ${S.step !== now ? `<button class="btn" type="button" id="dNow">${T('Back to now', 'กลับไปตอนนี้')}</button>` : ''}</div></div>
+    <p style="margin:0">${T(...ADVICE[b[0]])}</p>`;
 }
 function daysHTML(ser, tm) {
-  const by = new Map(), today = dayKey(Date.now()); ser.forEach((v, k) => { if (v == null) return; const d = dayKey(tm[k]); if (d < today) return; if (!by.has(d)) by.set(d, { t: tm[k], vs: [] }); by.get(d).vs.push(v); });
+  const by = new Map(), today = dayKey(Date.now()); ser.forEach((v, k) => { if (v == null) return; const d = dayKey(tm[k]); if (d < today) return; if (!by.has(d)) by.set(d, { d, t: tm[k], vs: [] }); by.get(d).vs.push(v); });
+  const cur = dayKey(tm[S.step]);
   return [...by.values()].filter(x => x.vs.length >= 4).slice(0, 5).map(x => { const m = x.vs.reduce((a, b) => a + b, 0) / x.vs.length, mx = Math.max(...x.vs), b = bandOf(m);
-    return `<div class="day"><b>${dayKey(x.t) === dayKey(Date.now()) ? T('Today', 'วันนี้') : dayName(x.t)}</b><span class="dv" style="background:${b[2]};color:${inkOn(b)}">${fmt(m)}</span><small>${T('max', 'สูงสุด')} ${fmt(mx)}</small></div>`; }).join('');
+    return `<button class="day" type="button" data-day="${x.d}" aria-pressed="${x.d === cur}"><b>${x.d === today ? T('Today', 'วันนี้') : esc(dayName(x.t))}</b><span class="dv tnum" style="background:${b[2]};color:${inkOn(b)}">${fmt(m)}</span><small class="tnum">${T('max', 'สูงสุด')} ${fmt(mx)}</small></button>`; }).join('');
 }
-function chart(svg, ser, tm, mark) {
-  const W = svg.clientWidth || 400, H = 150, P = { l: 30, r: 6, t: 8, b: 20 }, top = Math.max(60, ...ser.filter(v => v != null)) * 1.1;
-  const x = k => P.l + (W - P.l - P.r) * k / (ser.length - 1), y = v => H - P.b - (H - P.t - P.b) * v / top;
+function chart(svg, ser, tm) {
+  const W = svg.clientWidth || 350, H = 150, Pd = { l: 30, r: 6, t: 8, b: 20 }, top = Math.max(60, ...ser.filter(v => v != null)) * 1.1;
+  const x = k => Pd.l + (W - Pd.l - Pd.r) * k / (ser.length - 1), y = v => H - Pd.b - (H - Pd.t - Pd.b) * v / top, w = Math.max(2, (W - Pd.l - Pd.r) / ser.length - 1);
   let s = '';
-  for (const b of BANDS) if (b[1] < top) s += `<line x1="${P.l}" x2="${W - P.r}" y1="${y(b[1])}" y2="${y(b[1])}" stroke="${b[2]}" stroke-dasharray="3 3" stroke-width="1"/><text x="2" y="${y(b[1]) + 4}">${b[1]}</text>`;
-  ser.forEach((v, k) => { if (v == null) return; const w = Math.max(2, (W - P.l - P.r) / ser.length - 1); s += `<rect x="${x(k) - w / 2}" y="${y(v)}" width="${w}" height="${H - P.b - y(v)}" fill="${bandOf(v)[2]}" stroke="rgba(0,0,0,.35)" stroke-width=".5"><title>${fmtT(tm[k])}: ${fmt(v)} µg/m³</title></rect>`; });
-  if (mark != null) s += `<line x1="${x(mark)}" x2="${x(mark)}" y1="${P.t}" y2="${H - P.b}" stroke="var(--accent)" stroke-width="2"/>`;
-  tm.forEach((t, k) => { const d = new Date(t); if (d.getHours() < 3 && k > 0) s += `<text x="${x(k)}" y="${H - 5}" text-anchor="middle">${d.toLocaleDateString(LOC(), { weekday: 'short', day: 'numeric' })}</text>`; });
+  for (const b of BANDS) if (b[1] < top) s += `<line x1="${Pd.l}" x2="${W - Pd.r}" y1="${y(b[1])}" y2="${y(b[1])}" stroke="${b[2]}" stroke-dasharray="3 3" stroke-width="1"/><text x="2" y="${y(b[1]) + 4}">${b[1]}</text>`;
+  ser.forEach((v, k) => { if (v == null) return; s += `<rect data-k="${k}" x="${x(k) - w / 2}" y="${y(v)}" width="${w}" height="${H - Pd.b - y(v)}" fill="${bandOf(v)[2]}" stroke="rgba(0,0,0,.35)" stroke-width=".5" opacity="${k === S.step ? 1 : 0.85}"/>`; });
+  s += `<line x1="${x(S.step)}" x2="${x(S.step)}" y1="${Pd.t}" y2="${H - Pd.b}" stroke="var(--accent)" stroke-width="2"/>`;
+  tm.forEach((t, k) => { if (P(t)[3] < 3 && k > 0) s += `<text x="${x(k)}" y="${H - 5}" text-anchor="middle">${esc(new Date(t).toLocaleDateString(LOC(), { weekday: 'short', day: 'numeric', timeZone: TZ() }))}</text>`; });
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = s;
-  svg.setAttribute('aria-label', T('PM2.5 forecast, 3-hour means, 5 days', 'พยากรณ์ PM2.5 ค่าเฉลี่ยทุก 3 ชม. 5 วัน'));
+  svg.setAttribute('aria-label', T('PM2.5 forecast, 3-hour means, 5 days. Click a bar to show that time on the map.', 'พยากรณ์ PM2.5 ค่าเฉลี่ยทุก 3 ชม. 5 วัน คลิกแท่งเพื่อแสดงเวลานั้นบนแผนที่'));
+  const kAt = e => { const r = svg.getBoundingClientRect(), px = (e.clientX - r.left) * W / r.width; return Math.max(0, Math.min(ser.length - 1, Math.round((px - Pd.l) / (W - Pd.l - Pd.r) * (ser.length - 1)))); };
+  svg.onpointermove = e => { const k = kAt(e); $('dRead').textContent = `${fmtT(tm[k])}: ${ser[k] == null ? '–' : fmt(ser[k]) + ' µg/m³'}`; };
+  svg.onpointerleave = () => { $('dRead').textContent = T('Point at a bar for its value; click to show that time on the map.', 'ชี้ที่แท่งเพื่อดูค่า คลิกเพื่อแสดงเวลานั้นบนแผนที่'); };
+  svg.onclick = e => { play(false); setStep(kAt(e)); };
+  svg.onpointerleave();
 }
 function stHTML(ns) {
   if (!ns) return `<p class="small muted" style="margin:0">${T('No OpenAQ station has reported within 25 km in the last 3 hours.', 'ไม่มีสถานี OpenAQ ในรัศมี 25 กม. ที่รายงานใน 3 ชม. ที่ผ่านมา')}</p>`;
   const [, , v, tm, id] = ns.row, b = bandOf(v);
-  return `<div class="hrow"><span class="band" style="background:${b[2]};color:${inkOn(b)}">${fmt(v)} µg/m³</span><span class="small">${T(b[3], b[4])}</span></div>
-    <p class="small muted" style="margin:6px 0 0">${T(`${ns.d.toFixed(0)} km away, measured ${fmtH(tm * 60e3)}`, `ห่าง ${ns.d.toFixed(0)} กม. วัดเมื่อ ${fmtH(tm * 60e3)}`)} · <a href="https://explore.openaq.org/locations/${id}" target="_blank" rel="noopener">OpenAQ ${id}</a><br>
+  return `<div class="hrow" style="gap:8px"><span class="band tnum" style="background:${b[2]};color:${inkOn(b)}">${fmt(v)} µg/m³</span><span class="small">${T(b[3], b[4])}</span></div>
+    <p class="small muted tnum" style="margin:6px 0 0">${T(`${ns.d.toFixed(0)} km away, measured ${fmtH(tm * 60e3)}`, `ห่าง ${ns.d.toFixed(0)} กม. วัดเมื่อ ${fmtH(tm * 60e3)}`)} · <a href="https://explore.openaq.org/locations/${id}" target="_blank" rel="noopener">OpenAQ ${id}</a><br>
     ${T('As reported by the provider (low-cost sensors and monitors mixed; some report 24-h means).', 'ค่าตามที่ผู้ให้ข้อมูลรายงาน (มีทั้งเซนเซอร์ราคาประหยัดและสถานีมาตรฐาน บางแห่งเป็นค่าเฉลี่ย 24 ชม.)')}</p>`;
 }
-// Here: the remembered place (or my location); the first visit asks before using the location
-async function renderHere() {
-  const h = S.here, hb = $('heroBody');
-  for (const id of ['cardDays', 'cardChart', 'cardSt']) $(id).hidden = !h;
-  if (!h) { $('hereTitle').textContent = T('Your place', 'ที่ของคุณ');
-    hb.innerHTML = `<p style="margin:0 0 10px">${T('See the PM2.5 forecast where you are: the next 5 days, every 3 hours.', 'ดูพยากรณ์ PM2.5 ที่ที่คุณอยู่ 5 วันข้างหน้า ทุก 3 ชม.')}</p>
-      <button class="btn" id="useLoc" type="button">${T('Use my location', 'ใช้ตำแหน่งของฉัน')}</button> <button class="btn ghost" id="goMap" type="button">${T('Pick on the map', 'เลือกบนแผนที่')}</button>`;
-    $('useLoc').onclick = locate; $('goMap').onclick = () => setView('map'); return; }
-  $('hereTitle').textContent = h.mine ? T('My location', 'ตำแหน่งของฉัน') + ' · ' + coordName(h.lat, h.lng) : coordName(h.lat, h.lng);
+const aqiTable = () => `<table class="aqi tnum"><tr><th>${T('Category', 'ระดับ')}</th><th>µg/m³ (24 h)</th></tr>` +
+  BANDS.map((b, k) => `<tr><td><i style="background:${b[2]}"></i>${T(b[3], b[4])}</td><td>${k ? (BANDS[k - 1][1] + 0.1).toFixed(1) + (b[1] < Infinity ? '–' + b[1].toFixed(1) : '+') : '0–' + b[1].toFixed(1)}</td></tr>`).join('') + '</table>';
+const rawNote = () => T('Raw GEOS-FP model, not corrected with measurements: in tests over Southeast Asia it read higher than the monitors.', 'แบบจำลอง GEOS-FP ดิบ ยังไม่ปรับแก้ด้วยค่าตรวจวัด จากการทดสอบในเอเชียตะวันออกเฉียงใต้ ค่าสูงกว่าสถานีตรวจวัด');
+const samePlace = (a, b) => a && b && Math.abs(a.lat - b.lat) < 1e-4 && Math.abs(a.lng - b.lng) < 1e-4;
+function renderDrawer() {
+  const p = S.sel; if (!p || !S.L || !S.L.model) return; const tm = S.L.model.times;
+  $('dTitle').textContent = p.mine ? T('My location', 'ตำแหน่งของฉัน') : p.name ? (LANG === 'th' && p.nameTh ? p.nameTh : p.name) : coordName(p.lat, p.lng);
+  $('dSub').textContent = `${(p.name || p.mine) ? coordName(p.lat, p.lng) + ' · ' : ''}${T('Grid', 'กริด')} ${resName(S.ser && S.ser.res || S.res)}`;
+  const pinned = samePlace(p, S.here); $('dStar').setAttribute('aria-pressed', String(pinned));
+  const sl = pinned ? T('Remove from My place', 'เลิกตั้งเป็นที่ของฉัน') : T('Pin as My place', 'ตั้งเป็นที่ของฉัน'); $('dStar').title = sl; $('dStar').setAttribute('aria-label', sl);
+  $('dX').setAttribute('aria-label', T('Close', 'ปิด')); $('dX').title = T('Close', 'ปิด');
+  const body = $('dBody');
+  if (S.serState === 'loading') { body.innerHTML = `<p class="muted" style="margin:0">${T('Loading the forecast…', 'กำลังโหลดพยากรณ์…')}</p>`; return; }
+  if (S.serState === 'error') { body.innerHTML = `<p class="muted" style="margin:0">${T('The forecast for this place could not be loaded.', 'โหลดพยากรณ์ของจุดนี้ไม่สำเร็จ')}</p><div class="callout">${rawNote()}</div>`; return; }
+  const ser = S.ser;
+  body.innerHTML = heroHTML(ser[S.step], tm[S.step]) + `<div class="callout">${rawNote()}</div>
+    <div class="sec"><h4>${T('Next days (daily mean)', 'วันข้างหน้า (ค่าเฉลี่ยทั้งวัน)')}</h4><div class="days" id="dDays">${daysHTML(ser, tm)}</div>
+      <p class="small muted" style="margin:6px 0 0">${T('The colours are set for 24-h means, so the daily mean is the number to compare with them.', 'เกณฑ์สีกำหนดสำหรับค่าเฉลี่ย 24 ชม. จึงควรเทียบกับค่าเฉลี่ยทั้งวัน')}</p></div>
+    <div class="sec"><h4>${T('Every 3 hours', 'ทุก 3 ชม.')}</h4><svg class="chart" id="dChart" role="img"></svg><div class="readout tnum" id="dRead"></div></div>
+    <div class="sec"><h4>${T('Measured nearby (OpenAQ)', 'ค่าวัดใกล้เคียง (OpenAQ)')}</h4><div id="dSt"><p class="small muted" style="margin:0">…</p></div></div>
+    <details><summary>${T('US EPA PM2.5 categories (2024)', 'ระดับ PM2.5 ของ US EPA (2024)')}</summary>${aqiTable()}</details>`;
+  chart($('dChart'), ser, tm);
+  for (const b of $('dDays').children) b.onclick = () => { play(false); goDay(+b.dataset.day); };
+  if ($('dNow')) $('dNow').onclick = () => { play(false); setStep(nearestStep(tm)); };
+  const key = p.lat + ',' + p.lng; S.stKey = key;
+  nearestStation(p.lat, p.lng).then(ns => { if (S.stKey === key && $('dSt')) $('dSt').innerHTML = stHTML(ns); });
+}
+async function openPlace(p, fly) {
+  S.sel = p; $('drawer').hidden = false; dismissHint();
+  if (pin) pin.setLatLng([p.lat, p.lng]); else pin = L.circleMarker([p.lat, p.lng], { radius: 7, color: '#0f1b2a', weight: 2, fillColor: '#fff', fillOpacity: 1 }).addTo(map);
+  if (fly) map.flyTo([p.lat, p.lng], Math.max(map.getZoom(), fly), { duration: 0.8 });
   if (!S.L || !S.L.model) return;
-  const tm = S.L.model.times, now = nearestStep(tm);
-  try { const ser = await seriesAt(h.lat, h.lng);
-    hb.innerHTML = heroHTML(ser[now], tm[now], true, ser.res);
-    $('days').innerHTML = daysHTML(ser, tm); chart($('chart'), ser, tm, now); }
-  catch (e) { hb.innerHTML = `<p class="muted">${T('The forecast for this place could not be loaded.', 'โหลดพยากรณ์ของจุดนี้ไม่สำเร็จ')}</p>`; }
-  $('stBody').innerHTML = stHTML(await nearestStation(h.lat, h.lng));
+  S.serState = 'loading'; S.ser = null; renderDrawer(); const want = S.sel;
+  try { const ser = await seriesAt(p.lat, p.lng); if (S.sel !== want) return; S.ser = ser; S.serState = 'ok'; }
+  catch (e) { if (S.sel !== want) return; S.serState = 'error'; }
+  renderDrawer();
 }
-function setHere(lat, lng, mine) { S.here = { lat, lng, mine }; store.set('gb.here', JSON.stringify(S.here)); renderHere(); }
-// a point on the map: a sheet with the value at the time shown and the 5-day chart
-async function showPoint(lat, lng, open = true) {
-  S.sel = { lat, lng }; const tm = S.L.model.times, sh = $('sheet');
-  if (open) sh.hidden = false;
-  if (pin) pin.setLatLng([lat, lng]); else pin = L.circleMarker([lat, lng], { radius: 7, color: '#101828', weight: 2, fillColor: '#fff', fillOpacity: 1 }).addTo(map);
-  $('shTitle').textContent = coordName(lat, lng);
-  try { const ser = await seriesAt(lat, lng); $('shBody').innerHTML = heroHTML(ser[S.step], tm[S.step], false, ser.res); chart($('shChart'), ser, tm, S.step); }
-  catch (e) { $('shBody').innerHTML = `<p class="muted">${T('The forecast for this place could not be loaded.', 'โหลดพยากรณ์ของจุดนี้ไม่สำเร็จ')}</p>`; $('shChart').innerHTML = ''; }
+function closeDrawer() { $('drawer').hidden = true; S.sel = null; if (pin) { pin.remove(); pin = null; } }
+$('dX').onclick = closeDrawer;
+$('dStar').onclick = () => {
+  const p = S.sel; if (!p) return;
+  if (samePlace(p, S.here)) { S.here = null; store.set('gb.here', 'null'); }
+  else { S.here = { lat: p.lat, lng: p.lng, name: p.mine ? null : p.name || null, nameTh: p.nameTh || null }; store.set('gb.here', JSON.stringify(S.here)); }
+  placePill(); renderDrawer();
+};
+map.on('click', e => openPlace({ lat: e.latlng.lat, lng: ((e.latlng.lng + 540) % 360) - 180 }));
+// ---- My place pill (its colour from the map shown: no fetch)
+function placePill() {
+  const h = S.here, el = $('placePill'); el.hidden = !h; if (!h) return;
+  const nm = h.name ? (LANG === 'th' && h.nameTh ? h.nameTh : h.name) : T('My place', 'ที่ของฉัน'), v = curAt(h.lat, h.lng);
+  $('placeName').textContent = nm; $('placeDot').style.background = v == null ? 'transparent' : bandOf(v)[2];
+  const a = T(`My place: ${nm}`, `ที่ของฉัน: ${nm}`) + (v == null ? '' : ` · ${fmt(v)} µg/m³`); el.title = a; el.setAttribute('aria-label', a);
 }
-map.on('click', e => showPoint(e.latlng.lat, e.latlng.lng));
-$('shX').onclick = () => { $('sheet').hidden = true; S.sel = null; if (pin) { pin.remove(); pin = null; } };
-$('shMore').onclick = () => { if (S.sel) { setHere(S.sel.lat, S.sel.lng, false); setView('here'); } };
-// keep the point sheet just above the player, whatever its height
-const placeSheet = () => document.documentElement.style.setProperty('--sheetB', (innerHeight - $('panel').getBoundingClientRect().top + 8) + 'px');
-if (window.ResizeObserver) new ResizeObserver(placeSheet).observe($('panel')); addEventListener('resize', placeSheet);
-$('slider').oninput = e => { play(false); setStep(+e.target.value); };
-$('prev').onclick = () => { play(false); setStep(S.step - 1); }; $('next').onclick = () => { play(false); setStep(S.step + 1); };
-$('play').onclick = () => play(!S.playing);
+$('placePill').onclick = () => { if (S.here) openPlace({ ...S.here }, 6); };
+// ---- my location
+function locate() {
+  if (!navigator.geolocation) return;
+  navigator.geolocation.getCurrentPosition(p => { const { latitude: a, longitude: o } = p.coords; openPlace({ lat: a, lng: o, mine: true }, 7); },
+    () => { showHint(T('Your location could not be found.', 'หาตำแหน่งของคุณไม่ได้')); }, { timeout: 15000, maximumAge: 600e3 });
+}
+$('btnLoc').onclick = locate;
+// ---- search: the city list and "lat, lon" (nothing is sent anywhere)
+const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+function suggestions(q) {
+  const out = [], m = q.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,\s]\s*(-?\d+(?:\.\d+)?)\s*$/);
+  if (m) { const a = +m[1], o = +m[2]; if (Math.abs(a) <= 90 && Math.abs(o) <= 180) out.push({ lat: a, lng: o, label: coordName(a, o), small: T('coordinates', 'พิกัด') }); }
+  const n = norm(q.trim()); if (n.length >= 1 && !m)
+    for (const c of CITIES) { const hit = norm(c[0]).includes(n) || c[1].includes(q.trim()) || c[2].toLowerCase() === n; if (hit) out.push({ lat: c[3], lng: c[4], name: c[0], nameTh: c[1], label: cityName(c), small: c[2], starts: norm(c[0]).startsWith(n) || c[1].startsWith(q.trim()) }); }
+  return out.sort((a, b) => (b.starts ? 1 : 0) - (a.starts ? 1 : 0)).slice(0, 8);
+}
+let SG = [], sgI = -1;
+function showSugg() {
+  const q = $('q').value, ul = $('sugg'); SG = q.trim() ? suggestions(q) : []; sgI = SG.length ? 0 : -1;
+  ul.innerHTML = SG.length ? SG.map((s, k) => `<li role="option" id="sg${k}" data-k="${k}" aria-selected="${k === sgI}"><span>${esc(s.label)}</span><small>${esc(s.small)}</small></li>`).join('')
+    : q.trim() ? `<li role="option" aria-disabled="true"><span class="muted">${T('No match. Try a big city or "lat, lon".', 'ไม่พบ ลองชื่อเมืองใหญ่หรือ "ละติจูด, ลองจิจูด"')}</span></li>` : '';
+  ul.hidden = !q.trim(); $('searchBox').setAttribute('aria-expanded', String(!ul.hidden));
+  for (const li of ul.querySelectorAll('li[data-k]')) li.onmousedown = e => { e.preventDefault(); pick(+li.dataset.k); };
+}
+function pick(k) { const s = SG[k]; if (!s) return; $('sugg').hidden = true; $('q').value = ''; $('q').blur(); $('searchBox').setAttribute('aria-expanded', 'false'); openPlace({ lat: s.lat, lng: s.lng, name: s.name, nameTh: s.nameTh }, 7); }
+$('q').oninput = showSugg;
+$('q').onkeydown = e => {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!SG.length) return; sgI = (sgI + (e.key === 'ArrowDown' ? 1 : SG.length - 1)) % SG.length;
+    for (const li of $('sugg').querySelectorAll('li[data-k]')) li.setAttribute('aria-selected', String(+li.dataset.k === sgI)); $('q').setAttribute('aria-activedescendant', 'sg' + sgI); }
+  else if (e.key === 'Enter') { e.preventDefault(); pick(Math.max(0, sgI)); }
+  else if (e.key === 'Escape') { $('q').value = ''; showSugg(); $('q').blur(); }
+};
+$('q').onblur = () => setTimeout(() => { $('sugg').hidden = true; $('searchBox').setAttribute('aria-expanded', 'false'); }, 120);
+// ---- right rail: zoom, world view, layers
+$('zIn').onclick = () => map.zoomIn(); $('zOut').onclick = () => map.zoomOut();
+$('btnWorld').onclick = () => map.flyTo([20, 15], 2, { duration: 0.9 });
+map.on('zoomend', () => { $('btnWorld').hidden = map.getZoom() <= 2; });
+function togglePop(open) {
+  const p = $('pop'); p.hidden = open == null ? !p.hidden : !open; $('btnLayers').setAttribute('aria-expanded', String(!p.hidden));
+  // below the Layers button, above the time dock
+  const top = $('btnLayers').getBoundingClientRect().bottom + 8; p.style.top = top + 'px';
+  p.style.maxHeight = Math.max(160, $('dock').getBoundingClientRect().top - top - 10) + 'px';
+  if (!p.hidden) { hotList(); regList(); resNote(); if (S.res === '9') dsMeta().then(resNote); }
+}
+$('btnLayers').onclick = e => { e.stopPropagation(); togglePop(); };
+document.addEventListener('pointerdown', e => { if (!$('pop').hidden && !$('pop').contains(e.target) && !$('btnLayers').contains(e.target)) togglePop(false); });
+function setTab(t) { S.tab = t; $('tabHot').setAttribute('aria-selected', String(t === 'hot')); $('tabReg').setAttribute('aria-selected', String(t === 'reg')); $('hotList').hidden = t !== 'hot'; $('regList').hidden = t !== 'reg'; if (t === 'hot') hotList(); }
+$('tabHot').onclick = () => setTab('hot'); $('tabReg').onclick = () => setTab('reg');
+function hotList() {
+  $('hotList').innerHTML = HOTSPOTS.map((c, k) => { const v = curAt(c[3], c[4]);
+    return `<button type="button" data-k="${k}"><i class="dot" style="background:${v == null ? 'transparent' : bandOf(v)[2]}"></i><span>${esc(cityName(c))}</span><span class="v tnum">${fmt(v)}</span></button>`; }).join('');
+  for (const b of $('hotList').children) b.onclick = () => { const c = HOTSPOTS[+b.dataset.k]; togglePop(false); openPlace({ lat: c[3], lng: c[4], name: c[0], nameTh: c[1] }, 6); };
+}
+function regList() {
+  $('regList').innerHTML = REGIONS.map((r, k) => `<button type="button" data-k="${k}"><span>${esc(T(r[0], r[1]))}</span></button>`).join('');
+  for (const b of $('regList').children) b.onclick = () => { const r = REGIONS[+b.dataset.k]; togglePop(false); map.flyTo([r[2], r[3]], r[4] - (innerWidth < 560 && r[4] > 2 ? 1 : 0), { duration: 0.9 }); };
+}
 // grid: 55 km (the whole map), 28 km (GEOS-FP's own cells) or 9 km (downscaling, test); the detail shows at zoom 5 and closer
 function setRes(r) {
   S.res = r; store.set('gb.res', r); for (const b of $('resRow').children) b.setAttribute('aria-pressed', String(b.dataset.res === r));
-  resNote(); if (r === '9') dsMeta().then(resNote); grid.draw(); renderHere(); if (S.sel && !$('sheet').hidden) showPoint(S.sel.lat, S.sel.lng, false);
+  $('resBadge').textContent = r === '9' ? T('9 km*', '9 กม.*') : r + T(' km', ' กม.');
+  resNote(); if (r === '9' && (map.getZoom() >= 5 || !$('pop').hidden)) dsMeta().then(resNote); grid.draw();
+  if (S.sel && !$('drawer').hidden) openPlace(S.sel);
 }
 for (const b of $('resRow').children) b.onclick = () => setRes(b.dataset.res);
 map.on('moveend', resNote);
 async function resNote() {
   const el = $('resNote'), z = map.getZoom(); let t = '';
-  if (S.res !== '55' && z < 5) t = T('Zoom in to see the finer grid.', 'ซูมเข้าเพื่อดูกริดละเอียด');
+  if (S.res !== '55' && z < 5) t = T('Zoom in (level 5 or closer) to see the finer grid.', 'ซูมเข้า (ระดับ 5 ขึ้นไป) เพื่อดูกริดละเอียด');
   else if (S.res !== '55' && !tilesInView(map)) t = T('Zoom in a little more to see the finer grid.', 'ซูมเข้าอีกเล็กน้อยเพื่อดูกริดละเอียด');
   if (S.res === '9') {
-    const m = S.ds ? await S.ds : null, f = m && m.fit;
+    const m = S.ds ? await S.ds : null, f = m && m.fit, a = f && f.aod;
     t += (t ? ' ' : '') + (!f ? T('9 km: no fit yet, so it equals the 28-km cells interpolated.', '9 กม.: ยังไม่มีผล fit จึงเท่ากับค่า 28 กม. ที่ประมาณค่าระหว่างจุด')
-      : f.used ? T(`9 km: population, terrain and night lights, fitted on ${f.stations.day} stations; tested region by region: RMSE ${f.cv.pooled.rmse9km} vs ${f.cv.pooled.rmseModel} µg/m³.`,
-        `9 กม.: ใช้ความหนาแน่นประชากร ภูมิประเทศ และแสงกลางคืน fit จาก ${f.stations.day} สถานี ทดสอบแบบตัดทีละภูมิภาค RMSE ${f.cv.pooled.rmse9km} เทียบ ${f.cv.pooled.rmseModel} µg/m³`)
+      : f.used ? T(`9 km: population, terrain and night lights${a && a.gain ? ' and satellite AOD' : ''}, fitted on ${f.stations.day} stations; tested region by region: RMSE ${f.cv.pooled.rmse9km} vs ${f.cv.pooled.rmseModel} µg/m³.`,
+        `9 กม.: ใช้ความหนาแน่นประชากร ภูมิประเทศ แสงกลางคืน${a && a.gain ? ' และ AOD จากดาวเทียม' : ''} fit จาก ${f.stations.day} สถานี ทดสอบแบบตัดทีละภูมิภาค RMSE ${f.cv.pooled.rmse9km} เทียบ ${f.cv.pooled.rmseModel} µg/m³`)
       : T(`9 km: the fit did not pass its test (${f.reason}), so it equals the 28-km cells interpolated.`, `9 กม.: ผล fit ยังไม่ผ่านการทดสอบ (${f.reason}) จึงเท่ากับค่า 28 กม. ที่ประมาณค่าระหว่างจุด`));
+    if (f && a) t += ' ' + (a.gain ? T('Satellite AOD: kept (it lowered the left-out error).', 'AOD ดาวเทียม: ใช้ (ลดความคลาดเคลื่อนในการทดสอบ)') : T(`Satellite AOD: not used (${a.reason}).`, `AOD ดาวเทียม: ยังไม่ใช้ (${a.reason})`));
   }
   el.textContent = t; el.hidden = !t;
 }
-function locate() {
-  if (!navigator.geolocation) return;
-  navigator.geolocation.getCurrentPosition(p => { const { latitude: a, longitude: o } = p.coords; setHere(a, o, true); map.setView([a, o], 6); },
-    () => { $('hereTitle').textContent = T('Your location could not be found.', 'หาตำแหน่งของคุณไม่ได้'); }, { timeout: 15000, maximumAge: 600e3 });
+$('op').oninput = e => { S.op = +e.target.value; store.set('gb.op', S.op); $('opV').textContent = S.op + '%'; if (grid._c) grid._c.style.opacity = S.op / 100; };
+$('stSw').onclick = () => { S.stOn = !S.stOn; store.set('gb.st', S.stOn ? '1' : '0'); $('stSw').setAttribute('aria-checked', String(S.stOn)); drawStations(); };
+// ---- hover probe (mouse only; the 55-km map shown, no fetch)
+const fine = matchMedia('(hover: hover) and (pointer: fine)');
+map.on('mousemove', e => {
+  if (!fine.matches || !S.cur) return; const v = curAt(e.latlng.lat, e.latlng.lng), pr = $('probe');
+  pr.innerHTML = `<i class="dot" style="background:${v == null ? 'transparent' : bandOf(v)[2]}"></i><b>${fmt(v)}</b> µg/m³ <span class="muted">${coordName(e.latlng.lat, e.latlng.lng)} · 55 ${T('km', 'กม.')}</span>`;
+  pr.style.left = (e.originalEvent.clientX + 14) + 'px'; pr.style.top = (e.originalEvent.clientY + 14) + 'px'; pr.hidden = false;
+});
+map.on('mouseout dragstart zoomstart', () => { $('probe').hidden = true; });
+// ---- hint (first visit)
+function showHint(t) { $('hintT').textContent = t; $('hint').hidden = false; }
+function dismissHint() { if (!$('hint').hidden) { $('hint').hidden = true; store.set('gb.hint', '1'); } }
+$('hintX').onclick = dismissHint;
+// ---- about
+function aboutHTML() {
+  const m = S.L && S.L.model, st = S.L && S.L.stations;
+  return `<h2 id="aboutT">${T('About SEA-HAF Global', 'เกี่ยวกับ SEA-HAF Global')}</h2>
+  <p>${T('A light, world-wide PM2.5 forecast: the newest 00 UTC run of the NASA GEOS-FP model, 5 days in 3-hour means, and the latest values of the OpenAQ stations.', 'พยากรณ์ PM2.5 ทั่วโลกแบบเบา: แบบจำลอง NASA GEOS-FP รอบ 00 UTC ล่าสุด 5 วัน ค่าเฉลี่ยทุก 3 ชม. และค่าล่าสุดของสถานี OpenAQ')}
+  ${m ? T(` Run shown: ${m.run.slice(6)}/${m.run.slice(4, 6)} 00 UTC.`, ` รอบที่แสดง: ${m.run.slice(6)}/${m.run.slice(4, 6)} 00 UTC`) : ''}${st ? T(` Stations: ${st.n}.`, ` สถานี: ${st.n} แห่ง`) : ''}</p>
+  <div class="callout">${T('<b>The model values are raw</b>: not corrected with measurements and not bias-adjusted. In tests over Southeast Asia GEOS-FP read higher than the reference monitors; other regions are being scored against the OpenAQ stations, and the scores will decide any correction.', '<b>ค่าแบบจำลองเป็นค่าดิบ</b> ยังไม่ปรับด้วยค่าตรวจวัดและยังไม่แก้ค่าเอนเอียง จากการทดสอบในเอเชียตะวันออกเฉียงใต้ GEOS-FP ให้ค่าสูงกว่าสถานีมาตรฐาน ภูมิภาคอื่นกำลังถูกให้คะแนนเทียบกับสถานี OpenAQ และคะแนนนี้จะใช้ตัดสินการปรับแก้')}</div>
+  <h3>${T('Grids', 'ขนาดกริด')}</h3>
+  <p>${T('<b>55 km</b>: the whole-world map (every second model point). <b>28 km</b>: GEOS-FP\'s own 0.25° × 0.3125° cells, at zoom 5 and closer. <b>9 km (test)</b>: each model cell split into 3 × 3; the value is the interpolated model × a factor from population density (GHS-POP), terrain (ETOPO) and satellite night lights (VIIRS), with satellite AOD (VIIRS, the last 10 days) as a candidate. The weights are fitted every day on the stations and used only while a test that leaves out one region at a time shows a lower error, at least as many high hours caught and no more false alarms; otherwise the 9-km layer is the interpolated model. The factor never shifts the model\'s mean level.',
+    '<b>55 กม.</b>: แผนที่ทั้งโลก (ทุกจุดที่สองของแบบจำลอง) <b>28 กม.</b>: ช่องของ GEOS-FP เอง 0.25° × 0.3125° เมื่อซูมระดับ 5 ขึ้นไป <b>9 กม. (ทดลอง)</b>: แบ่งช่องแบบจำลองเป็น 3 × 3 ค่า = ค่าแบบจำลองที่ประมาณค่าระหว่างจุด × ตัวคูณจากความหนาแน่นประชากร (GHS-POP) ภูมิประเทศ (ETOPO) และแสงกลางคืนจากดาวเทียม (VIIRS) โดยมี AOD จากดาวเทียม (VIIRS 10 วันล่าสุด) เป็นตัวแปรที่กำลังทดสอบ น้ำหนัก fit ใหม่ทุกวันจากสถานี และใช้เฉพาะเมื่อการทดสอบแบบตัดทีละภูมิภาคแสดงว่าความคลาดเคลื่อนลดลง จับชั่วโมงค่าสูงได้ไม่น้อยลง และเตือนผิดไม่มากขึ้น มิฉะนั้นชั้น 9 กม. คือค่าแบบจำลองที่ประมาณค่าระหว่างจุด ตัวคูณไม่เปลี่ยนระดับเฉลี่ยของแบบจำลอง')}</p>
+  <h3>${T('Colours: US EPA AQI breakpoints for PM2.5 (2024)', 'สี: เกณฑ์ US EPA AQI สำหรับ PM2.5 (2024)')}</h3>
+  <p class="small muted">${T('Set for 24-h means: a 3-hour value only indicates the band. Clean air is drawn faint so coasts and borders stay readable.', 'กำหนดสำหรับค่าเฉลี่ย 24 ชม. ค่า 3 ชม. จึงบอกได้เพียงช่วงโดยประมาณ อากาศดีแสดงด้วยสีจาง เพื่อให้เห็นชายฝั่งและพรมแดนชัด')}</p>
+  ${aqiTable()}
+  <p>${T('For mainland Southeast Asia, the corrected hourly forecast is on', 'สำหรับเอเชียตะวันออกเฉียงใต้ภาคพื้นทวีป พยากรณ์รายชั่วโมงที่ปรับแก้แล้วอยู่ที่')} <a href="https://sea-haf.pages.dev">SEA-HAF</a>.</p>
+  <h3>${T('Sources', 'ที่มาของข้อมูล')}</h3>
+  <p class="small muted">${T('PM2.5: NASA GMAO GEOS-FP. Stations: OpenAQ (values as reported by the providers, under their licences). 9-km inputs: GHS-POP R2023A (European Commission JRC, CC BY 4.0); ETOPO 2022 (NOAA NCEI); VIIRS Black Marble night lights (NASA, via GIBS); VIIRS aerosol optical depth JRR-AOD (NOAA, NOAA Open Data Dissemination on AWS). Base map © Esri, HERE, Garmin, © OpenStreetMap contributors. Map library: Leaflet.',
+    'PM2.5: NASA GMAO GEOS-FP สถานี: OpenAQ (ค่าตามที่ผู้ให้ข้อมูลรายงาน ภายใต้สัญญาอนุญาตของผู้ให้ข้อมูล) ข้อมูลสำหรับ 9 กม.: GHS-POP R2023A (European Commission JRC, CC BY 4.0); ETOPO 2022 (NOAA NCEI); แสงกลางคืน VIIRS Black Marble (NASA ผ่าน GIBS); ความลึกเชิงแสงของฝุ่นละออง VIIRS JRR-AOD (NOAA, NOAA Open Data Dissemination บน AWS) แผนที่ฐาน © Esri, HERE, Garmin, © OpenStreetMap contributors ไลบรารีแผนที่: Leaflet')}</p>`;
 }
-$('btnLoc').onclick = () => { setView('here'); locate(); };
-// ---- views: Here, Map, About (phones: a tab bar; wide screens: Here beside the map, About as a panel)
-const wide = () => matchMedia('(min-width:900px)').matches;
-function setView(v) {
-  S.view = v; const w = wide();
-  $('viewHere').hidden = !(v === 'here' || w); $('viewAbout').hidden = v !== 'about';
-  $('panel').hidden = !w && v !== 'map'; if (!w && v !== 'map') $('sheet').hidden = true;
-  for (const [id, k] of [['tabHere', 'here'], ['tabMap', 'map'], ['tabAbout', 'about']]) $(id).setAttribute('aria-selected', String(v === k));
-  if (v === 'map' || w) setTimeout(() => { map.invalidateSize(); placeSheet(); }, 0);
-  if (v === 'here' && S.here) renderHere();
-}
-$('tabHere').onclick = () => setView('here'); $('tabMap').onclick = () => setView('map'); $('tabAbout').onclick = () => setView('about');
-$('btnAbout').onclick = () => setView(S.view === 'about' ? (wide() ? 'here' : 'map') : 'about');
-addEventListener('resize', () => setView(S.view));
+let aboutFrom = null;
+function openAbout() { aboutFrom = document.activeElement; $('aboutBody').innerHTML = aboutHTML(); $('about').hidden = false; $('aboutX').focus(); }
+function closeAbout() { $('about').hidden = true; if (aboutFrom && aboutFrom.focus) aboutFrom.focus(); }
+$('btnAbout').onclick = openAbout; $('brand').onclick = openAbout; $('scale').onclick = openAbout;
+$('aboutX').onclick = closeAbout; $('about').onclick = e => { if (e.target === $('about')) closeAbout(); };
+$('btnTz').onclick = toggleTz; $('btnTz2').onclick = toggleTz; $('btnTheme').onclick = toggleTheme; $('btnTheme2').onclick = toggleTheme;
+// ---- keyboard: Space play, arrows step, Esc closes
+document.addEventListener('keydown', e => {
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.type !== 'range';
+  if (e.key === 'Escape' && e.target.id === 'q') return;
+  if (e.key === 'Escape') { if (!$('about').hidden) closeAbout(); else if (!$('pop').hidden) togglePop(false); else if (!$('drawer').hidden) closeDrawer(); return; }
+  if (typing || !S.L || !S.L.model || !$('about').hidden) return;
+  if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); play(!S.playing); }
+  else if (e.key === 'ArrowLeft' && e.target.type !== 'range') { e.preventDefault(); play(false); setStep(S.step - 1); }
+  else if (e.key === 'ArrowRight' && e.target.type !== 'range') { e.preventDefault(); play(false); setStep(S.step + 1); }
+});
+// ---- the dock's height keeps the drawer and the layers panel above it
+const dockH = () => document.documentElement.style.setProperty('--dockH', $('dock').getBoundingClientRect().height + 'px');
+if (window.ResizeObserver) new ResizeObserver(dockH).observe($('dock')); addEventListener('resize', dockH);
 // ---- texts in two languages
 function texts() {
-  document.documentElement.lang = LANG; $('btnLang').textContent = LANG === 'th' ? 'EN' : 'ไทย';
-  $('btnLang').setAttribute('aria-label', T('ภาษาไทย', 'English')); $('btnLoc').setAttribute('aria-label', T('My location', 'ตำแหน่งของฉัน')); $('btnLoc').title = $('btnLoc').getAttribute('aria-label');
-  $('btnAbout').setAttribute('aria-label', T('About this page', 'เกี่ยวกับหน้านี้')); $('btnAbout').title = $('btnAbout').getAttribute('aria-label');
-  $('tag').textContent = T('PM2.5 forecast for the whole world · test', 'พยากรณ์ PM2.5 ทั่วโลก · ทดลอง');
-  $('tabHere').lastChild.textContent = T('Here', 'ที่นี่'); $('tabMap').lastChild.textContent = T('Map', 'แผนที่'); $('tabAbout').lastChild.textContent = T('About', 'เกี่ยวกับ');
-  $('daysT').textContent = T('Next days (daily mean)', 'วันข้างหน้า (ค่าเฉลี่ยทั้งวัน)');
-  $('daysNote').textContent = T('The colours are set for 24-h means, so the daily mean is the number to compare with them.', 'เกณฑ์สีกำหนดสำหรับค่าเฉลี่ย 24 ชม. จึงควรเทียบกับค่าเฉลี่ยทั้งวัน');
-  $('chartT').textContent = T('Every 3 hours', 'ทุก 3 ชม.'); $('stT').textContent = T('Measured nearby (OpenAQ)', 'ค่าวัดใกล้เคียง (OpenAQ)');
-  $('chartNote').textContent = T('Raw GEOS-FP model, not corrected with measurements: in tests over Southeast Asia it read higher than the monitors.', 'แบบจำลอง GEOS-FP ที่ยังไม่ปรับแก้ด้วยค่าตรวจวัด จากการทดสอบในเอเชียตะวันออกเฉียงใต้ ค่าสูงกว่าสถานีตรวจวัด');
-  $('lgT').textContent = T('Colours (US AQI, PM2.5)', 'สี (US AQI, PM2.5)');
-  $('legend').innerHTML = BANDS.map((b, k) => `<span><i style="background:${b[2]}"></i>${T(b[3], b[4])} ${k ? '' : '≤ '}${k ? (BANDS[k - 1][1] + 0.1).toFixed(1) + (b[1] < Infinity ? '–' + b[1] : '+') : b[1]}</span>`).join('');
-  $('lgline').innerHTML = BANDS.map(b => `<i style="background:${b[2]}"></i>`).join('');
-  const m = S.L && S.L.model, st = S.L && S.L.stations;
-  $('note').textContent = (m ? T(`Model run ${m.run.slice(6)}/${m.run.slice(4, 6)} 00 UTC. `, `รอบแบบจำลอง ${m.run.slice(6)}/${m.run.slice(4, 6)} 00 UTC `) : '') +
-    T('US EPA AQI breakpoints for PM2.5 (2024).', 'เกณฑ์ US EPA AQI สำหรับ PM2.5 (2024)') + (st ? T(` Map dots (zoom in): ${st.n} OpenAQ stations.`, ` จุดบนแผนที่ (ซูมเข้า): สถานี OpenAQ ${st.n} แห่ง`) : '');
-  $('shMore').textContent = T('Set as my place', 'ตั้งเป็นที่ของฉัน');
-  $('about').innerHTML = `<h2 id="aboutT">${T('About SEA-HAF Global', 'เกี่ยวกับ SEA-HAF Global')}</h2>
-    <p>${T('A light, world-wide PM2.5 forecast: the newest 00 UTC run of the NASA GEOS-FP model, 5 days in 3-hour means, on a 0.5° × 0.625° grid (about 55 km), and the latest values of the OpenAQ stations.', 'พยากรณ์ PM2.5 ทั่วโลกแบบเบา: แบบจำลอง NASA GEOS-FP รอบ 00 UTC ล่าสุด 5 วัน ค่าเฉลี่ยทุก 3 ชม. ช่องกริด 0.5° × 0.625° (ราว 55 กม.) และค่าล่าสุดของสถานี OpenAQ')}</p>
-    <p>${T('<b>The model values are raw</b>: not corrected with measurements. A model cell cannot show a single town, valley or road. Scores against the stations are being logged and will decide any correction.', '<b>ค่าแบบจำลองเป็นค่าดิบ</b> ยังไม่ได้ปรับด้วยค่าตรวจวัด ช่องหนึ่งของแบบจำลองแยกเมือง หุบเขา หรือถนนไม่ได้ ระบบกำลังบันทึกคะแนนเทียบกับสถานี เพื่อใช้ตัดสินการปรับแก้ในอนาคต')}</p>
-    <p>${T('Finer grids (zoom in): 28 km is the model\'s own cells; 9 km (test) spreads each cell\'s value by population, terrain and satellite night lights, with weights fitted on the stations and used only while a region-by-region test shows a gain.', 'กริดละเอียด (ซูมเข้า): 28 กม. คือช่องของแบบจำลองเอง ส่วน 9 กม. (ทดลอง) กระจายค่าในช่องตามความหนาแน่นประชากร ภูมิประเทศ และแสงกลางคืนจากดาวเทียม โดยใช้น้ำหนักที่ fit จากสถานี และใช้เฉพาะเมื่อการทดสอบแบบตัดทีละภูมิภาคแสดงว่าดีขึ้น')}</p>
-    <p>${T('The colours are the US EPA AQI breakpoints for PM2.5 (2024), which are set for 24-h means: a 3-hour value only indicates the band.', 'สีใช้เกณฑ์ US EPA AQI สำหรับ PM2.5 (2024) ซึ่งกำหนดสำหรับค่าเฉลี่ย 24 ชม. ค่า 3 ชม. จึงบอกได้เพียงช่วงโดยประมาณ')}</p>
-    <p>${T('For mainland Southeast Asia, the corrected hourly forecast is on', 'สำหรับเอเชียตะวันออกเฉียงใต้ภาคพื้นทวีป พยากรณ์รายชั่วโมงที่ปรับแก้แล้วอยู่ที่')} <a href="https://sea-haf.pages.dev">SEA-HAF</a>.</p>
-    <p class="small muted">${T('Sources: NASA GMAO GEOS-FP; OpenAQ (values as reported by the providers); base map © Esri, HERE, Garmin, © OpenStreetMap contributors.', 'ที่มา: NASA GMAO GEOS-FP; OpenAQ (ค่าตามที่ผู้ให้ข้อมูลรายงาน); แผนที่ฐาน © Esri, HERE, Garmin, © OpenStreetMap contributors')}</p>`;
+  document.documentElement.lang = LANG;
+  $('btnLang').textContent = LANG === 'th' ? 'EN' : 'ไทย'; $('btnLang').setAttribute('aria-label', T('ภาษาไทย', 'English')); $('btnLang').title = T('ภาษาไทย', 'English');
+  const ab = T('About this page', 'เกี่ยวกับหน้านี้'); $('btnAbout').setAttribute('aria-label', ab); $('btnAbout').title = ab; $('brand').setAttribute('aria-label', 'SEA-HAF Global · ' + ab);
+  $('aboutX').setAttribute('aria-label', T('Close', 'ปิด'));
+  const lo = T('My location', 'ตำแหน่งของฉัน'); $('btnLoc').setAttribute('aria-label', lo); $('btnLoc').title = lo;
+  $('q').placeholder = T('Search a city or lat, lon', 'ค้นหาเมือง หรือ ละติจูด, ลองจิจูด'); $('q').setAttribute('aria-label', T('Search a city or coordinates', 'ค้นหาเมืองหรือพิกัด'));
+  $('sugg').setAttribute('aria-label', T('Places', 'สถานที่'));
+  $('zIn').setAttribute('aria-label', T('Zoom in', 'ซูมเข้า')); $('zIn').title = T('Zoom in', 'ซูมเข้า'); $('zOut').setAttribute('aria-label', T('Zoom out', 'ซูมออก')); $('zOut').title = T('Zoom out', 'ซูมออก');
+  $('worldT').textContent = T('World view', 'ดูทั้งโลก'); $('btnWorld').setAttribute('aria-label', T('Back to the whole world', 'กลับไปดูทั้งโลก'));
+  $('layersT').textContent = T('Layers', 'ชั้นข้อมูล'); $('btnLayers').setAttribute('aria-label', T('Layers and places', 'ชั้นข้อมูลและสถานที่'));
+  $('popT').textContent = T('Explore', 'สำรวจ'); $('tabHot').textContent = T('Hotspots', 'จุดน่าสนใจ'); $('tabReg').textContent = T('Regions', 'ภูมิภาค');
+  $('gridT').textContent = T('Grid', 'ขนาดกริด'); $('resRow').setAttribute('aria-label', T('Grid size', 'ขนาดช่องกริด'));
+  for (const b of $('resRow').children) b.textContent = b.dataset.res === '9' ? T('9 km test', '9 กม. ทดลอง') : b.dataset.res + T(' km', ' กม.');
+  $('resBadge').textContent = S.res === '9' ? T('9 km*', '9 กม.*') : S.res + T(' km', ' กม.');
+  $('opT').textContent = T('Plume opacity', 'ความทึบของชั้นฝุ่น'); $('op').setAttribute('aria-label', T('Plume opacity', 'ความทึบของชั้นฝุ่น'));
+  $('stH').textContent = T('OpenAQ stations', 'สถานี OpenAQ');
+  const st = S.L && S.L.stations; $('stLbl').textContent = (st ? T(`${st.n} stations`, `${st.n} สถานี`) + ' · ' : '') + T('shown at zoom 5 and closer', 'แสดงเมื่อซูมระดับ 5 ขึ้นไป');
+  $('stSw').setAttribute('aria-label', T('Show OpenAQ stations', 'แสดงสถานี OpenAQ'));
+  $('dispT').textContent = T('Display', 'การแสดงผล');
+  $('prev').textContent = T('−3h', '−3 ชม.'); $('next').textContent = T('+3h', '+3 ชม.');
   $('prev').setAttribute('aria-label', T('3 hours earlier', 'ย้อน 3 ชม.')); $('next').setAttribute('aria-label', T('3 hours later', 'ถัดไป 3 ชม.'));
   $('play').setAttribute('aria-label', S.playing ? T('Pause', 'หยุด') : T('Play', 'เล่น'));
-  $('resRow').setAttribute('aria-label', T('Grid size', 'ขนาดช่องกริด')); for (const b of $('resRow').children) b.textContent = b.dataset.res === '9' ? T('9 km test', '9 กม. ทดลอง') : b.dataset.res + T(' km', ' กม.'); resNote();
-  $('slider').setAttribute('aria-label', T('Forecast time', 'เวลาพยากรณ์')); $('shX').setAttribute('aria-label', T('Close', 'ปิด'));
+  $('speed').setAttribute('aria-label', T('Playback speed', 'ความเร็วการเล่น')); $('speed').title = T('Playback speed', 'ความเร็วการเล่น');
+  $('btnNow').textContent = T('Now', 'ตอนนี้'); $('btnNow').setAttribute('aria-label', T('Back to the current time', 'กลับไปเวลาปัจจุบัน'));
+  $('slider').setAttribute('aria-label', T('Forecast time', 'เวลาพยากรณ์')); $('tabs').setAttribute('aria-label', T('Days', 'วัน'));
+  $('scale').setAttribute('aria-label', T('US EPA PM2.5 colour scale (opens About)', 'แถบสี PM2.5 ของ US EPA (เปิดหน้าเกี่ยวกับ)')); $('scale').title = $('scale').getAttribute('aria-label');
+  $('scale').innerHTML = BANDS.map(b => `<i style="background:${b[2]}"></i>`).join('');
+  $('dock').setAttribute('aria-label', T('Forecast time', 'เวลาพยากรณ์')); $('pop').setAttribute('aria-label', T('Layers', 'ชั้นข้อมูล'));
+  $('hintX').setAttribute('aria-label', T('Close the hint', 'ปิดคำแนะนำ'));
+  if (!$('hint').hidden && !store.get('gb.hint')) $('hintT').textContent = T('Tap anywhere on the map for its 5-day forecast.', 'แตะที่ใดก็ได้บนแผนที่เพื่อดูพยากรณ์ 5 วัน');
+  const m = S.L && S.L.model; $('runb').textContent = m ? `GEOS-FP · ${m.run.slice(6)}/${m.run.slice(4, 6)} 00Z` : 'GEOS-FP';
+  $('runb').title = T('Model run shown', 'รอบแบบจำลองที่แสดง');
+  utilTexts(); placePill(); resNote();
+  if (!$('about').hidden) $('aboutBody').innerHTML = aboutHTML();
 }
-$('btnLang').onclick = () => { LANG = LANG === 'th' ? 'en' : 'th'; store.set('gb.lang', LANG); texts(); if (S.L && S.L.model) { dayChips(); setStep(S.step); } renderHere(); };
-// ---- start: latest.json (about 1 kB), then the map of the hour shown and, for a remembered place, its 10° tile
+$('btnLang').onclick = () => { LANG = LANG === 'th' ? 'en' : 'th'; store.set('gb.lang', LANG); texts(); if (S.L && S.L.model) { dayTabs(); setStep(S.step); } if (!$('pop').hidden) { hotList(); regList(); } };
+// ---- start: latest.json (a few kB) and the map of the hour shown (+ the next one); nothing else until asked
 (async () => {
-  try { S.here = JSON.parse(store.get('gb.here') || 'null'); } catch (e) { S.here = null; }
-  texts(); setView('here'); renderHere();
+  $('op').value = S.op; $('opV').textContent = S.op + '%'; $('stSw').setAttribute('aria-checked', String(S.stOn));
+  for (const b of $('resRow').children) b.setAttribute('aria-pressed', String(b.dataset.res === S.res));
+  $('btnWorld').hidden = map.getZoom() <= 2; $('speed').textContent = '1×';
+  if (!store.get('gb.hint')) $('hint').hidden = false;
+  texts(); dockH();
   try { const r = await fetch('latest.json?ts=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); S.L = await r.json(); }
   catch (e) { $('when').textContent = T('The forecast could not be loaded.', 'โหลดข้อมูลพยากรณ์ไม่สำเร็จ'); return; }
   if (!S.L.model) { $('when').textContent = T('No forecast yet.', 'ยังไม่มีข้อมูลพยากรณ์'); texts(); return; }
-  $('slider').max = S.L.model.times.length - 1; texts(); dayChips(); setStep(nearestStep(S.L.model.times)); drawStations(); setRes(S.res);
-  if (S.here) map.setView([S.here.lat, S.here.lng], 5);
-  else if (navigator.permissions) navigator.permissions.query({ name: 'geolocation' }).then(p => { if (p.state === 'granted') locate(); }).catch(() => {});
+  $('slider').max = S.L.model.times.length - 1; texts(); dayTabs(); await setStep(nearestStep(S.L.model.times)); drawStations(); setRes(S.res);
 })();
 </script>
 </body>

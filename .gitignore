@@ -3,3 +3,4 @@ data/*
 _site/
 node_modules/
 .claude/settings.local.json
+__pycache__/
