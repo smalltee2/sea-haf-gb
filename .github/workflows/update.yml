@@ -1,0 +1,79 @@
+name: Update global data
+
+on:
+  schedule:
+    - cron: '23 * * * *'   # hourly; a new GEOS-FP 00 UTC run is built once, at the first run that finds it
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Rebuild the GEOS-FP run even if it is already built'
+        type: boolean
+        default: false
+
+concurrency:
+  group: update
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Tests
+        run: |
+          for f in scripts/*.mjs; do node --check "$f"; done
+          node --test scripts/*.test.mjs
+      # data/ (the built GEOS-FP run and the station files) is carried between runs in the Actions cache, never committed.
+      # Cache keys cannot be overwritten, so each run saves under its own id and restores the newest one.
+      - name: Restore data
+        uses: actions/cache/restore@v4
+        with:
+          path: data
+          key: gb-data-${{ github.run_id }}
+          restore-keys: gb-data-
+      - name: GEOS-FP global PM2.5
+        timeout-minutes: 30
+        run: node scripts/geos_global.mjs ${{ inputs.force && '--force' || '' }}
+      - name: OpenAQ stations
+        timeout-minutes: 5
+        env:
+          OPENAQ_API_KEY: ${{ secrets.OPENAQ_API_KEY }}
+        run: node scripts/stations.mjs
+      - name: Save data
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: data
+          key: gb-data-${{ github.run_id }}
+      - name: Build site
+        id: build
+        run: |
+          test -f data/latest.json || { echo "::warning title=Build::no data yet: nothing to publish"; exit 1; }
+          rm -rf _site && mkdir -p _site && cp index.html _site/ && cp -r data/. _site/
+          # the run folders g/<run>/ never change once written: let browsers keep them; latest.json and stations stay fresh
+          printf '%s\n' '/g/*' '  Cache-Control: public, max-age=86400, immutable' '/latest.json' '  Cache-Control: no-cache' '/st/*' '  Cache-Control: public, max-age=300' > _site/_headers
+          du -sh _site; find _site -type f | wc -l
+      # wrangler runs in a folder outside the repository; a Cloudflare failure never fails the run
+      - name: Deploy to Cloudflare Pages
+        if: steps.build.outcome == 'success'
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then echo "::warning title=Cloudflare::secrets not set: not deployed"; exit 0; fi
+          D="$RUNNER_TEMP/cfpages"; rm -rf "$D"; mkdir -p "$D" && cp -r _site "$D/site" && cd "$D"
+          W="npx -y wrangler@4.160.1"
+          $W pages project list 2>/dev/null | grep -q 'sea-haf-gb' || $W pages project create sea-haf-gb --production-branch main || true
+          for i in 1 2 3; do
+            $W pages deploy site --project-name sea-haf-gb --branch main --commit-dirty=true && exit 0
+            echo "Cloudflare deploy attempt $i failed"; [ $i -lt 3 ] && sleep $((20 * i))
+          done
+          echo "::warning title=Cloudflare::deploy failed 3 times; the next run tries again"; exit 1

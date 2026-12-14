@@ -1,0 +1,58 @@
+# SEA-HAF Global (sea-haf-gb)
+
+A light global PM2.5 map: the newest **NASA GEOS-FP** 5-day forecast of surface PM2.5 on one page, plus the latest
+**OpenAQ** station values. It is the world-wide companion of [SEA-HAF](https://sea-haf.pages.dev), which covers mainland
+Southeast Asia with corrected forecasts.
+
+แผนที่ PM2.5 ทั้งโลกแบบเบา: พยากรณ์ PM2.5 ผิวพื้น 5 วันจากแบบจำลอง NASA GEOS-FP รอบล่าสุด และค่าล่าสุดของสถานีตรวจวัดจาก OpenAQ
+เป็นหน้าคู่ของ SEA-HAF ซึ่งครอบคลุมเอเชียตะวันออกเฉียงใต้ภาคพื้นทวีปด้วยค่าพยากรณ์ที่ปรับแก้แล้ว
+
+## What is shown
+
+- **Model:** GEOS-FP `tavg3_2d_aer_Nx`, variable `pm25` (total reconstructed dry PM2.5: dust, sea salt, black and organic carbon, sulphate; kg/m³, shown in µg/m³), 00 UTC
+  run, 3-hour means, 41 steps (5 days). Read through NASA's OPeNDAP server (no key) at every second point: 0.5° × 0.625°
+  (361 × 576 cells).
+- **Stations:** OpenAQ v3, the latest PM2.5 value of each location, kept if at most 3 h old and between 0 and 1000 µg/m³.
+  Values are shown as the providers report them (different averaging times and instruments, including low-cost sensors).
+- **Colours:** the US EPA AQI breakpoints for PM2.5 (2024 revision): 9.0 / 35.4 / 55.4 / 125.4 / 225.4 µg/m³. These are set
+  for 24-h means; a 3-hour model value or a 1-hour station value only indicates the band.
+
+## Limits
+
+- The model values are **raw**: no correction with measurements, no bias adjustment. In SEA-HAF's tests over Thailand GEOS-FP
+  ran high against the reference monitors; other regions have not been checked here.
+- A model cell is about 55 × 70 km at the equator: it cannot show a single town, valley or road.
+- OpenAQ coverage is uneven; regions without stations show the model only.
+
+## Keeping the load small
+
+The page loads only what the viewer is looking at:
+
+| What | When | Size |
+|---|---|---|
+| `index.html` | first load | ~21 KB |
+| `latest.json` (run, times, station index) | first load | ~1 KB |
+| one map step `g/<run>/sNN.bin` | the step shown (and the next one, prefetched) | tens of KB |
+| one 10° tile `g/<run>/t/<ty>_<tx>.bin` (all 41 steps) | when a point is clicked | a few KB |
+| one 30° station region `st/<ry>_<rx>.json` | at zoom 5 and closer | a few KB |
+
+Each cell is one byte, `round(8·√PM)` (255 = missing), deflated. The error is at most half a step: ±0.06 µg/m³ at 1 µg/m³,
+±0.6 at 100.
+
+## Pipeline
+
+`.github/workflows/update.yml` runs every hour (Node 22, no dependencies):
+
+1. `scripts/geos_global.mjs` builds the newest complete 00 UTC run once (it is skipped while that run is already built);
+2. `scripts/stations.mjs` fetches the OpenAQ latest values (secret `OPENAQ_API_KEY`);
+3. the site (`index.html` + `data/`) is deployed to the Cloudflare Pages project `sea-haf-gb` (secrets `CLOUDFLARE_API_TOKEN`,
+   `CLOUDFLARE_ACCOUNT_ID`). `data/` is carried between runs in the Actions cache and is not committed.
+
+Local preview with invented data: `node scripts/demo.mjs`, then serve the folder (`npx serve .` or similar).
+Tests: `node --test scripts/*.test.mjs`.
+
+## Sources and credits
+
+- GEOS-FP: NASA Global Modeling and Assimilation Office (GMAO), https://gmao.gsfc.nasa.gov/GMAO_products/
+- OpenAQ: https://openaq.org (data under the licences of the original providers)
+- Map: © OpenStreetMap contributors, © CARTO; Leaflet
