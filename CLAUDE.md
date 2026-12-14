@@ -21,7 +21,9 @@ Global PM2.5 map: vanilla JS + Leaflet page (`index.html`), Node 22 pipeline (`s
    same test.
 7. Scores (`pairs.mjs`, `score.mjs`): logs on the branch `history` (35 days). A change to the model, a correction or a threshold
    is judged on them (bias, RMSE, high days caught and false alarms) before it is made; report the test.
-8. `data/` is not committed (Actions cache). Don't add files to the cache path.
+8. `data/` is not committed (Actions cache). Don't change the cache path lists: the cache version depends on them, so the next
+   run starts with no data (it happened on 14 Dec 2026 and the site went out without a model). The build step publishes nothing
+   unless `data/latest.json` has a model run whose folder exists.
 9. Check before committing: `for f in scripts/*.mjs; do node --check "$f"; done && node --test scripts/*.test.mjs`.
 10. Commits and PRs: no model name and no Claude co-author line. Sign with
    `Co-Authored-By: SEA-HAF <noreply@sea-haf.pages.dev>`.
