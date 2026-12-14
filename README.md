@@ -54,7 +54,7 @@ Tests: `node --test scripts/*.test.mjs`.
 ## Scores against the stations
 
 Every hour `scripts/pairs.mjs` puts each new OpenAQ value beside the GEOS-FP value of the same cell and time in the runs kept
-in the cache (the newest 6: lead days 1–5), and the workflow adds the file to the branch `history` (`pairs/pairs-YYYYMMDD-HH.csv.gz`,
+in the cache (the newest 11: lead days 1–10; the page shows days 1–5, days 6–10 are only scored), and the workflow adds the file to the branch `history` (`pairs/pairs-YYYYMMDD-HH.csv.gz`,
 last 35 days). Every 6 h `scripts/score.mjs` scores them by region and lead day into `score.json` (published, not yet shown on
 the page): bias, RMSE and correlation of the hourly pairs, and of the 24-h means (station-days with at least 18 hours) the high
 days above 35.4 µg/m³ caught and missed and the false alarms. Rerun any time with `node scripts/score.mjs <folder>` on a copy of

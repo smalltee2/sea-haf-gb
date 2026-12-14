@@ -1,7 +1,8 @@
 // NASA GEOS-FP aerosol forecast over the whole globe, surface PM2.5, for SEA-HAF GB (phase 1: the raw model, no correction).
 // Source: the public OPeNDAP (GrADS Data Server) of NASA NCCS, no key:
 //   https://opendap.nccs.nasa.gov/dods/GEOS-5/fp/0.25_deg/fcast/tavg3_2d_aer_Nx/tavg3_2d_aer_Nx.<YYYYMMDD>_00
-// The 00 UTC run reaches 10 days in 3-h means (the first one 21–00 UTC of the day before); we keep the first DAYS days.
+// The 00 UTC run reaches 10 days in 3-h means (the first one 21–00 UTC of the day before): all of it is read and kept for the
+// scores (data/arch), the page shows the first DAYS days (days 6-10 go on the page only if the scores show they are worth it).
 // Variable pm25 ("total reconstructed dry particulate matter < 2.5 microns": dust, sea salt, black and organic carbon, sulphate,
 // nitrate, ammonium), kg/m³ at the surface, read with a stride of 2 (see scripts/grid.mjs), in chunks of CHUNK time steps
 // (each answer is about 20 MB of text). Writes <DATA>/g/<run>/ (the files of grid.mjs) and the "model" part of
@@ -9,11 +10,15 @@
 // Run: node scripts/geos_global.mjs [--force]
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { GRID, buildFiles } from './grid.mjs';
+import zlib from 'node:zlib';
+import { GRID, buildFiles, encode } from './grid.mjs';
 
-export const KEEP_RUNS = 6;   // runs kept in data/arch for the scores (today's and the 5 before)
+const buildStep = f => { const u = new Uint8Array(f.length); for (let k = 0; k < f.length; k++) u[k] = encode(f[k]); return zlib.deflateSync(u, { level: 9 }); };
+
+export const KEEP_RUNS = 11;   // runs kept in data/arch for the scores (today's and the 10 before)
 const BASE = 'https://opendap.nccs.nasa.gov/dods/GEOS-5/fp/0.25_deg/fcast/tavg3_2d_aer_Nx';
-export const DAYS = 5, CHUNK = 8, STEPS = DAYS * 8 + 1;   // 41 three-hour means: 22:30 the day before to 22:30 on day 5
+export const DAYS = 5, CHUNK = 8, STEPS = DAYS * 8 + 1;   // 41 three-hour means on the page: 22:30 the day before to 22:30 on day 5
+export const ALL_STEPS = 81;                              // all 10 days, for the scores
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'), DATA = process.env.GB_DATA || path.join(ROOT, 'data');
 const warn = m => { console.log('GEOS-FP global: ' + m); if (process.env.GITHUB_ACTIONS) console.log(`::warning title=GEOS-FP::${m}`); };
 
@@ -62,19 +67,19 @@ export function toFields(P) {
 export async function writeRun(dataDir, run, times, fields) {
   const dir = path.join(dataDir, 'g', run), tmp = dir + '.tmp';
   await fs.rm(tmp, { recursive: true, force: true }); await fs.mkdir(path.join(tmp, 't'), { recursive: true });
-  const { steps, tiles } = buildFiles(fields); let bytes = 0;
+  const { steps, tiles } = buildFiles(fields.slice(0, STEPS)), pageTimes = times.slice(0, STEPS); let bytes = 0;
   for (let k = 0; k < steps.length; k++) { await fs.writeFile(path.join(tmp, `s${String(k).padStart(2, '0')}.bin`), steps[k]); bytes += steps[k].length; }
   for (const [k, b] of tiles) { await fs.writeFile(path.join(tmp, 't', `${k}.bin`), b); bytes += b.length; }
   await fs.rm(dir, { recursive: true, force: true }); await fs.rename(tmp, dir);
   for (const d of await fs.readdir(path.join(dataDir, 'g'))) if (d !== run) await fs.rm(path.join(dataDir, 'g', d), { recursive: true, force: true });
   // keep the maps of the newest KEEP_RUNS runs (not published) so that scripts/pairs.mjs can score lead days 1-5 against the stations
   const ad = path.join(dataDir, 'arch', run); await fs.rm(ad, { recursive: true, force: true }); await fs.mkdir(ad, { recursive: true });
-  for (let k = 0; k < steps.length; k++) await fs.writeFile(path.join(ad, `s${String(k).padStart(2, '0')}.bin`), steps[k]);
+  for (let k = 0; k < fields.length; k++) await fs.writeFile(path.join(ad, `s${String(k).padStart(2, '0')}.bin`), k < steps.length ? steps[k] : buildStep(fields[k]));
   await fs.writeFile(path.join(ad, 'times.json'), JSON.stringify(times));
   const old = (await fs.readdir(path.join(dataDir, 'arch'))).sort().reverse().slice(KEEP_RUNS);
   for (const d of old) await fs.rm(path.join(dataDir, 'arch', d), { recursive: true, force: true });
   const lp = path.join(dataDir, 'latest.json'), L = JSON.parse(await fs.readFile(lp, 'utf8').catch(() => '{}'));
-  L.model = { name: 'GEOS-FP', run, built: Date.now(), times, grid: GRID, dir: `g/${run}/`, enc: 'sqrt8', tile: 10,
+  L.model = { name: 'GEOS-FP', run, built: Date.now(), times: pageTimes, grid: GRID, dir: `g/${run}/`, enc: 'sqrt8', tile: 10,
     source: 'NASA GMAO GEOS-FP forecast, surface PM2.5 (pm25, total reconstructed dry), 3-h means; raw model, not corrected' };
   await fs.writeFile(lp, JSON.stringify(L));
   const avg = steps.reduce((a, b) => a + b.length, 0) / steps.length;
@@ -93,7 +98,8 @@ async function main() {
       const info = await get(`${BASE}/tavg3_2d_aer_Nx.${d}_00.ascii?time`, 60), nt = +(/^time, \[(\d+)\]/m.exec(info)?.[1] || 0);
       if (nt < STEPS) { console.log(`GEOS-FP global: run ${d} has ${nt} time steps of ${STEPS} so far: trying the run before`); continue; }
       const fields = [], times = [];
-      for (let a = 0; a < STEPS; a += CHUNK) { const b = Math.min(STEPS, a + CHUNK) - 1;
+      const want = Math.min(nt, ALL_STEPS);
+      for (let a = 0; a < want; a += CHUNK) { const b = Math.min(want, a + CHUNK) - 1;
         const P = parseAscii(await get(`${BASE}/tavg3_2d_aer_Nx.${d}_00.ascii?pm25[${a}:${b}][0:2:720][0:2:1151]`), 'pm25');
         fields.push(...toFields(P)); times.push(...P.time.map(gradsMs)); }
       const r0 = Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8));

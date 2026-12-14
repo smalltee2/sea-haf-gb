@@ -42,7 +42,7 @@ function fin(s, daily) {
 }
 
 /** CSV texts of pair logs -> { hourly: {region: [lead stats]}, daily: {...} } (duplicates of loc + time counted once) */
-export function score(texts, leads = 5) {
+export function score(texts, leads = 10) {
   const seen = new Set(), H = new Map(), D = new Map(), days = new Map();
   const get = (M, reg, d) => { if (!M.has(reg)) M.set(reg, Array.from({ length: leads }, acc)); return M.get(reg)[d]; };
   for (const txt of texts) for (const line of txt.split('\n').slice(1)) {

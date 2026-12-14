@@ -16,7 +16,7 @@ import zlib from 'node:zlib';
 import { GRID, cellOf, decode } from './grid.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'), DATA = process.env.GB_DATA || path.join(ROOT, 'data');
-export const LEADS = 5;
+export const LEADS = 10;
 const warn = m => { console.log('pairs: ' + m); if (process.env.GITHUB_ACTIONS) console.log(`::warning title=Pairs::${m}`); };
 
 /** Index of the 3-h mean whose centre is nearest to time tc (ms), or -1 when none is within 1.5 h. */
