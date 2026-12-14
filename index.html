@@ -147,6 +147,19 @@ table.aqi i{display:inline-block;width:12px;height:12px;border-radius:3px;vertic
 .when small{color:var(--muted);font-size:11.5px;white-space:nowrap}
 .lead{font-size:11px;font-weight:750;padding:1px 7px;border-radius:999px;background:var(--accent);color:var(--accent-ink);margin-left:4px;vertical-align:1px}
 .slider{width:100%;margin:6px 0 2px}
+/* the dock folded away (the arrow at its right end): only play, the time and the arrow stay */
+.dock.min{width:auto;max-width:calc(100vw - 20px)}
+.dock.min .slider,.dock.min .drow2,.dock.min #prev,.dock.min #next,.dock.min #speed,.dock.min #btnNow{display:none}
+.dock.min .when{flex:0 1 auto;padding:0 6px}.dock.min .when small{display:none}
+.dock.min #dockHide svg{transform:rotate(180deg)}
+/* ranking of the cities, worst air first */
+.rk{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.rk button{width:100%;display:flex;align-items:center;gap:8px;padding:5px 6px;border:0;background:none;border-radius:10px;text-align:left;color:inherit;font:inherit;cursor:pointer}
+.rk button:hover{background:var(--chip)}
+.rk i{font-style:normal;flex:0 0 22px;text-align:right;color:var(--muted);font-size:12px;font-weight:700}
+.rk span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;font-size:13.5px}
+.rk span small{color:var(--muted);font-weight:500;margin-left:5px}
+.rk b{flex:0 0 auto;min-width:40px;text-align:center;padding:2px 8px;border-radius:999px;font-size:12.5px;font-weight:800}
 .drow2{display:flex;align-items:center;gap:8px;margin-top:2px}
 .tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;flex:1;min-width:0}
 .tab{flex:0 0 auto;height:28px;padding:0 10px;border-radius:999px;border:1px solid var(--line);background:var(--solid2);font-size:12.5px;font-weight:600}
@@ -164,6 +177,7 @@ table.aqi i{display:inline-block;width:12px;height:12px;border-radius:3px;vertic
 /* phones */
 @media (max-width:899px){
   .zoom{display:none}
+  .rail{flex-direction:row;flex-wrap:wrap;justify-content:flex-end;left:10px;gap:6px}
   .drawer{left:0;right:0;top:auto;bottom:0;width:auto;max-height:78dvh;border-radius:var(--r) var(--r) 0 0;padding-bottom:env(safe-area-inset-bottom);z-index:1260}
   .handle{display:block;width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 6px}
   .dh{flex-wrap:wrap;padding-top:8px}.dh .handle{flex:0 0 100%}
@@ -179,8 +193,11 @@ table.aqi i{display:inline-block;width:12px;height:12px;border-radius:3px;vertic
   .brand{padding:0 5px}
   .place-pill{padding:0 9px;max-width:44px}.place-pill span{display:none}
   .topbar{gap:6px}
-  .drow{flex-wrap:wrap}.when{order:-1;flex:0 0 100%;margin-bottom:4px}.drow #btnNow{margin-left:auto}
-  .when b{font-size:13px}
+  /* a low dock on a phone: the time beside the buttons (two lines at most), no speed button, no second time line */
+  .dock #speed,.when small{display:none}
+  .when b{font-size:12.5px;white-space:normal;line-height:1.25;max-height:2.5em}
+  .dock .ib{padding:0 8px}
+  .when:has(+ #btnNow:not([hidden])) .lead{display:none}
   .drow2{flex-wrap:wrap;row-gap:6px}.tabs{flex:0 0 100%}.scale{flex:1;width:auto;min-width:0}
   .hint{max-width:calc(100vw - 30px);top:calc(var(--top) + 190px)}
 }
@@ -215,7 +232,14 @@ table.aqi i{display:inline-block;width:12px;height:12px;border-radius:3px;vertic
 <div class="rail">
   <div class="zoom hud"><button id="zIn" type="button">+</button><button id="zOut" type="button">−</button></div>
   <button class="ib pill" id="btnWorld" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 4 6 4 9s-1 6-4 9M12 3c-3 3-4 6-4 9s1 6 4 9"/></svg><span id="worldT"></span></button>
+  <button class="ib pill" id="btnRank" type="button" aria-expanded="false" aria-controls="rank"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg><span id="rankT"></span></button>
   <button class="ib pill" id="btnLayers" type="button" aria-expanded="false" aria-controls="pop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5"/></svg><span id="layersT"></span><span class="badge tnum" id="resBadge"></span></button>
+</div>
+
+<div class="pop solid" id="rank" hidden role="dialog" aria-labelledby="rankH">
+  <h3 id="rankH"></h3>
+  <ol class="rk" id="rankList"></ol>
+  <p class="small muted" id="rankNote" style="margin:8px 0 0"></p>
 </div>
 
 <div class="pop solid" id="pop" hidden role="dialog" aria-labelledby="popT">
@@ -258,6 +282,7 @@ table.aqi i{display:inline-block;width:12px;height:12px;border-radius:3px;vertic
     <button class="ib tnum" id="speed" type="button">1×</button>
     <div class="when tnum" aria-live="polite"><b id="when">…</b><small id="when2"></small></div>
     <button class="ib" id="btnNow" type="button"></button>
+    <button class="ib" id="dockHide" type="button" aria-expanded="true" aria-controls="dock"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
   </div>
   <input class="slider" id="slider" type="range" min="0" max="0" value="0">
   <div class="drow2"><div class="tabs" id="tabs"></div><span class="useg" id="unitSeg" role="group"><button type="button" data-u="aqi">AQI</button><button type="button" data-u="ug">µg/m³</button></span><button class="scale" id="scale" type="button"><span class="sbar" id="scaleBar"></span><span class="sticks" id="scaleTicks"></span></button></div>
@@ -375,7 +400,8 @@ const atWorld = () => map.getZoom() <= worldZoom() + 0.01;
 const LATMAX = [[-85.05, -1e5], [85.05, 1e5]];
 function worldCentre() {
   const N = Math.max(200, innerWidth), H = innerHeight, y = la => 0.5 - Math.log(Math.tan(Math.PI / 4 + la * Math.PI / 360)) / (2 * Math.PI); let yc;
-  if (H >= N) { const top = $('cities').getBoundingClientRect().bottom || 90, bot = $('dock').getBoundingClientRect().top || H - 150; yc = N / 2 + H / 2 - (top + bot) / 2; }
+  // (the whole world when it fits there, else the inhabited latitudes, and Antarctica goes under the dock)
+  if (H >= N) { const top = $('cities').getBoundingClientRect().bottom || 90, bot = $('dock').getBoundingClientRect().top || H - 150; yc = (N <= bot - top ? N / 2 : (y(72) + y(-58)) * N / 2) + H / 2 - (top + bot) / 2; }
   // the inhabited latitudes (72°N to 58°S) in the middle when they fit the height, else from 72°N down
   else { const yT = y(72) * N, yB = y(-58) * N; yc = Math.min(N - H / 2, Math.max(H / 2, H >= yB - yT ? (yT + yB) / 2 : yT + H / 2)); }
   yc = Math.min(0.97 * N, Math.max(0.03 * N, yc));
@@ -527,6 +553,7 @@ async function coarseSeries(lat, lng) {
 const saved = (() => { try { return JSON.parse(store.get('gb.here') || 'null'); } catch (e) { return null; } })();
 S.here = saved && Number.isFinite(saved.lat) ? saved : null;
 const map = L.map('map', { worldCopyJump: true, minZoom: 0, maxZoom: 10, zoomControl: false, attributionControl: true, maxBoundsViscosity: 1 });
+if (store.get('gb.dock') === 'min') $('dock').classList.add('min');
 if (S.here) { map.options.zoomSnap = 0; map.setMinZoom(worldZoom()); map.options.zoomSnap = 1; map.setView([S.here.lat, S.here.lng], 5); } else worldView(false);
 const isDark = () => document.documentElement.dataset.theme === 'dark' || (document.documentElement.dataset.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
 buildLUT();
@@ -858,7 +885,7 @@ function lockWorld() {
 addEventListener('resize', () => { const was = map.getZoom() <= map.getMinZoom() + 0.01; map.options.zoomSnap = 0; map.setMinZoom(worldZoom()); map.options.zoomSnap = 1; if (was) worldView(false); });
 map.on('zoomend', lockWorld); addEventListener('resize', lockWorld); lockWorld();
 function togglePop(open) {
-  const p = $('pop'); p.hidden = open == null ? !p.hidden : !open; $('btnLayers').setAttribute('aria-expanded', String(!p.hidden));
+  const p = $('pop'); p.hidden = open == null ? !p.hidden : !open; $('btnLayers').setAttribute('aria-expanded', String(!p.hidden)); if (!p.hidden) toggleRank(false);
   // below the Layers button, above the time dock
   const top = $('btnLayers').getBoundingClientRect().bottom + 8; p.style.top = top + 'px';
   p.style.maxHeight = Math.max(160, $('dock').getBoundingClientRect().top - top - 10) + 'px';
@@ -869,12 +896,37 @@ document.addEventListener('pointerdown', e => { if (!$('pop').hidden && !$('pop'
 // city strip under the top bar: the map shown at each city (no fetch), highest first, in the unit chosen beside the colour
 // scale; a click opens the city
 function cityStrip() {
+  if (!$('rank').hidden) rankList();
   const rows = HOTSPOTS.map((c, k) => ({ c, k, v: curAt(c[3], c[4]) })).sort((a, b) => (b.v == null ? -1 : b.v) - (a.v == null ? -1 : a.v));
   $('cities').innerHTML = `<span class="lab">${AQ() ? T('AQI · major cities', 'AQI เมืองใหญ่') : T('PM2.5 · major cities (µg/m³)', 'PM2.5 เมืองใหญ่ (µg/m³)')}</span>` + rows.map(({ c, k, v }) => { const b = v == null ? null : bandOf(v);
     return `<button class="city hud" type="button" data-k="${k}" title="${esc(cityName(c))}: ${UV(v)}${b ? ' · ' + T(b[3], b[4]) : ''}">${esc(cityName(c))}<b style="${b ? `background:${b[2]};color:${inkOn(b)}` : ''}">${UN(v)}</b></button>`; }).join('');
   $('cities').setAttribute('aria-label', T('Large cities, highest first', 'เมืองใหญ่ เรียงจากค่าสูงสุด'));
   for (const b of $('cities').querySelectorAll('.city')) b.onclick = () => { const c = HOTSPOTS[+b.dataset.k]; togglePop(false); openPlace({ lat: c[3], lng: c[4], name: c[0], nameTh: c[1] }, 6); };
 }
+// ranking: the cities of the search list by the map's value at the time shown (the raw model, no fetch), worst first
+const RANKN = 20;
+function rankList() {
+  const rows = CITIES.map((c, k) => ({ c, k, v: curAt(c[3], c[4]) })).filter(r => r.v != null).sort((a, b) => b.v - a.v).slice(0, RANKN);
+  $('rankH').textContent = T(`Worst air · top ${rows.length} cities`, `อากาศแย่ที่สุด · ${rows.length} อันดับแรก`) + (AQ() ? ' (AQI)' : ' (µg/m³)');
+  $('rankList').innerHTML = rows.map(({ c, k, v }, n) => { const b = bandOf(v); return `<li><button type="button" data-k="${k}" title="${esc(cityName(c))}: ${UV(v)} · ${T(b[3], b[4])}"><i>${n + 1}</i><span>${esc(cityName(c))}<small>${esc(c[2])}</small></span><b style="background:${b[2]};color:${inkOn(b)}">${UN(v)}</b></button></li>`; }).join('');
+  $('rankNote').textContent = T(`GEOS-FP model, not corrected, at the time shown on the map (${$('when').firstChild ? $('when').firstChild.textContent.trim() : ''}); among the ${CITIES.length} cities of the search list, not every city in the world. Not measurements.`,
+    `ค่าจากแบบจำลอง GEOS-FP ที่ยังไม่ปรับแก้ ณ เวลาที่แสดงบนแผนที่ (${$('when').firstChild ? $('when').firstChild.textContent.trim() : ''}) จัดอันดับเฉพาะ ${CITIES.length} เมืองในรายการค้นหา ไม่ใช่ทุกเมืองในโลก และไม่ใช่ค่าตรวจวัด`);
+  for (const b of $('rankList').querySelectorAll('button')) b.onclick = () => { const c = CITIES[+b.dataset.k]; toggleRank(false); openPlace({ lat: c[3], lng: c[4], name: c[0], nameTh: c[1] }, 6); };
+}
+function toggleRank(open) {
+  const p = $('rank'); p.hidden = open == null ? !p.hidden : !open; $('btnRank').setAttribute('aria-expanded', String(!p.hidden)); if (p.hidden) return;
+  togglePop(false); p.style.top = $('btnRank').getBoundingClientRect().bottom + 8 + 'px';
+  p.style.maxHeight = Math.max(160, (innerWidth < 900 ? innerHeight : $('dock').getBoundingClientRect().top) - $('btnRank').getBoundingClientRect().bottom - 18) + 'px'; rankList();
+}
+$('btnRank').onclick = e => { e.stopPropagation(); toggleRank(); };
+document.addEventListener('pointerdown', e => { if (!$('rank').hidden && !$('rank').contains(e.target) && !$('btnRank').contains(e.target)) toggleRank(false); });
+// the arrow on the dock folds it to one short line (kept for the next visit); the world view is fitted again
+function setDock(min, quiet) {
+  $('dock').classList.toggle('min', min); $('dockHide').setAttribute('aria-expanded', String(!min)); store.set('gb.dock', min ? 'min' : '');
+  const t = min ? T('Show the time controls', 'แสดงแถบควบคุมเวลา') : T('Hide the time controls', 'ซ่อนแถบควบคุมเวลา'); $('dockHide').title = t; $('dockHide').setAttribute('aria-label', t);
+  if (!quiet && atWorld()) worldView(false);
+}
+$('dockHide').onclick = () => setDock(!$('dock').classList.contains('min'));
 for (const b of $('unitSeg').children) b.onclick = () => setUnit(b.dataset.u);
 function setUnit(u) { if (u === S.unit) return; S.unit = u; store.set('gb.unit', u); cityStrip(); scaleTicks(); placePill(); drawStations(); if (!$('drawer').hidden) renderDrawer(); }
 // numbers under the colour scale, at the edges of the six categories: the US AQI breakpoints (0-500) or their PM2.5
@@ -980,6 +1032,8 @@ function texts() {
   $('sugg').setAttribute('aria-label', T('Places', 'สถานที่'));
   $('zIn').setAttribute('aria-label', T('Zoom in', 'ซูมเข้า')); $('zIn').title = T('Zoom in', 'ซูมเข้า'); $('zOut').setAttribute('aria-label', T('Zoom out', 'ซูมออก')); $('zOut').title = T('Zoom out', 'ซูมออก');
   $('worldT').textContent = T('World view', 'ดูทั้งโลก'); $('btnWorld').setAttribute('aria-label', T('Back to the whole world', 'กลับไปดูทั้งโลก'));
+  $('rankT').textContent = T('Ranking', 'อันดับ'); $('btnRank').setAttribute('aria-label', T('Cities with the worst air', 'เมืองที่อากาศแย่ที่สุด')); $('btnRank').title = T('Cities with the worst air', 'เมืองที่อากาศแย่ที่สุด');
+  setDock($('dock').classList.contains('min'), true);
   $('layersT').textContent = T('Layers', 'ชั้นข้อมูล'); $('btnLayers').setAttribute('aria-label', T('Layers and places', 'ชั้นข้อมูลและสถานที่'));
   $('popT').textContent = T('Go to a region', 'ไปยังภูมิภาค');
   $('gridT').textContent = T('Grid', 'ขนาดกริด'); $('resRow').setAttribute('aria-label', T('Grid size', 'ขนาดช่องกริด'));
