@@ -1338,28 +1338,53 @@ async function newBuild() {
   if (BUILD === 'dev' || location.protocol === 'file:') return null;
   try { const r = await fetch('build.txt?ts=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return null; const b = (await r.text()).trim(); return /^[0-9a-f]{6,40}$/.test(b) && b !== BUILD ? b : null; } catch (e) { return null; }
 }
-async function refresh() {
-  const b = $('btnRefresh'); if (b.classList.contains('busy')) return; b.classList.add('busy'); if (S.playing) play(false);
+// auto = true: the automatic check (below), silent unless something new came, and the hour chosen stays
+async function refresh(auto = false) {
+  const b = $('btnRefresh'); if (b.classList.contains('busy') || (auto && (S.playing || !S.L || !S.L.model))) return; b.classList.add('busy'); if (S.playing) play(false);
+  const tOld = S.L && S.L.model ? S.L.model.times[S.step] : null, atNow = !S.L || !S.L.model || S.step === nearestStep(S.L.model.times);
   try {
     const nb = await newBuild();
     if (nb) { toast(T('New version of the page — reloading…', 'มีหน้าเว็บเวอร์ชันใหม่ — กำลังโหลดใหม่…'), 6000); const u = new URL(location.href); u.searchParams.set('v', nb); location.replace(u.toString()); return; }
     const r = await fetch('latest.json?ts=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); const L = await r.json();
-    if (!L.model) { toast(T('No forecast yet.', 'ยังไม่มีข้อมูลพยากรณ์')); return; }
+    if (!L.model) { if (!auto) toast(T('No forecast yet.', 'ยังไม่มีข้อมูลพยากรณ์')); return; }
     const old = S.L && S.L.model, newRun = !old || old.run !== L.model.run || old.built !== L.model.built, newSt = !S.L || !S.L.stations || !L.stations || S.L.stations.built !== L.stations.built;
     S.L = L;
     if (newRun) { for (const k of ['maps', 'tiles', 'ntiles', 'xtiles', 'dimg']) S[k].clear(); S.ds = null; checkDs(); $('slider').max = L.model.times.length - 1; dayTabs(); }
     if (newSt) S.stRegions.clear();
     if (!L.wx || !S.wxRun || S.wxRun !== L.wx.run) { S.wmaps.clear(); S.wimg.clear(); } S.wxRun = L.wx && L.wx.run;
-    texts(); await setStep(nearestStep(L.model.times)); if (newRun) grid.draw(); if (newSt) drawStations(); dockH();
+    const newWx = !!(L.wx && S.wxShown !== L.wx.run); S.wxShown = L.wx && L.wx.run;
+    if (auto && !newRun && !newSt && !newWx) return;
+    // the hand refresh goes to now; the automatic one keeps the hour chosen (now moves on only where now was shown)
+    const k = !auto || atNow || tOld == null ? nearestStep(L.model.times) : (i => (i >= 0 ? i : nearestStep(L.model.times)))(L.model.times.indexOf(tOld));
+    texts(); await setStep(k); if (newRun) grid.draw(); if (newSt) drawStations(); dockH();
     if (newRun && S.sel && !$('drawer').hidden) openPlace(S.sel);
+    if (auto) { toast(newRun ? T(`New data loaded: ${runTxt(L.model)}.`, `โหลดข้อมูลใหม่แล้ว: ${runTxt(L.model)}`) : newSt ? T('New station data loaded.', 'โหลดข้อมูลสถานีชุดใหม่แล้ว') : T('New ECMWF weather run loaded.', 'โหลดข้อมูลอากาศ ECMWF รอบใหม่แล้ว'), 5000); return; }
     const nx = new Date(Math.floor(Date.now() / 3600e3) * 3600e3 + 3600e3 + 35 * 60e3).toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit', timeZone: TZ() });
     toast(newRun ? T(`Updated to the run ${runTxt(L.model)}.`, `อัปเดตเป็นรอบ ${runTxt(L.model)} แล้ว`)
       : newSt ? T(`New station data loaded. The model is still the latest run (${runTxt(L.model)}).`, `โหลดข้อมูลสถานีชุดใหม่แล้ว แบบจำลองยังเป็นรอบล่าสุด (${runTxt(L.model)})`)
       : T(`Already the latest (${runTxt(L.model)}). Stations update hourly, next about ${nx}; a new model run comes once a day.`, `เป็นข้อมูลล่าสุดแล้ว (${runTxt(L.model)}) ข้อมูลสถานีมาทุกชั่วโมง รอบถัดไปประมาณ ${nx} ส่วนแบบจำลองมีรอบใหม่วันละครั้ง`), 6000);
-  } catch (e) { toast(T('Update failed. Check the connection and try again.', 'อัปเดตไม่สำเร็จ ตรวจการเชื่อมต่อแล้วลองอีกครั้ง'), 6000); }
+  } catch (e) { if (!auto) toast(T('Update failed. Check the connection and try again.', 'อัปเดตไม่สำเร็จ ตรวจการเชื่อมต่อแล้วลองอีกครั้ง'), 6000); }
   finally { b.classList.remove('busy'); }
 }
-$('btnRefresh').onclick = refresh;
+$('btnRefresh').onclick = () => refresh(false);
+// automatic update (as on SEA-HAF, owner 14 Dec 2026): every 3 min while the page is in view, and when it comes back into view
+// or the device goes online, the page reads build.txt and latest.json (a few kB). A new page version reloads the page; a new
+// GEOS-FP run, new station data or a new ECMWF run are loaded in place (the hour chosen, the place panel and the map view stay);
+// at a new hour "now" moves on where now was shown. Nothing is fetched while the animation plays. A first load that failed is
+// tried again
+const AUTO = { hour: Math.floor(Date.now() / 3600e3), last: 0 };
+async function autoCheck() {
+  if (document.visibilityState !== 'visible' || Date.now() - AUTO.last < 60e3) return; AUTO.last = Date.now();
+  if (!S.L || !S.L.model) { if (S.loadFailed && navigator.onLine !== false) location.reload(); return; }
+  await refresh(true);
+  const h = Math.floor(Date.now() / 3600e3);
+  if (h !== AUTO.hour && !S.playing && S.L && S.L.model) { const tm = S.L.model.times, was = tm.reduce((b, t, k) => (Math.abs(t - AUTO.hour * 3600e3) < Math.abs(tm[b] - AUTO.hour * 3600e3) ? k : b), 0);
+    setStep(S.step === was ? nearestStep(tm) : S.step); }   // also renews the "+2 h" labels
+  AUTO.hour = h;
+}
+setInterval(autoCheck, 3 * 60e3);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') autoCheck(); });
+window.addEventListener('online', () => autoCheck());
 // ---- start: latest.json (a few kB) and the map of the hour shown (+ the next one); nothing else until asked
 (async () => {
   $('op').value = S.op; $('opV').textContent = S.op + '%'; $('stSw').setAttribute('aria-checked', String(S.stOn));
@@ -1367,8 +1392,8 @@ $('btnRefresh').onclick = refresh;
   $('btnWorld').hidden = atWorld(); $('speed').textContent = '1×';
   if (!store.get('gb.hint')) $('hint').hidden = false;
   texts(); cityStrip(); dockH();
-  try { const r = await fetch('latest.json?ts=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); S.L = await r.json(); S.wxRun = S.L.wx && S.L.wx.run; }
-  catch (e) { $('when').textContent = T('The forecast could not be loaded.', 'โหลดข้อมูลพยากรณ์ไม่สำเร็จ'); return; }
+  try { const r = await fetch('latest.json?ts=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); S.L = await r.json(); S.wxRun = S.wxShown = S.L.wx && S.L.wx.run; }
+  catch (e) { S.loadFailed = true; $('when').textContent = T('The forecast could not be loaded.', 'โหลดข้อมูลพยากรณ์ไม่สำเร็จ'); return; }
   if (!S.L.model) { $('when').textContent = T('No forecast yet.', 'ยังไม่มีข้อมูลพยากรณ์'); texts(); return; }
   $('slider').max = S.L.model.times.length - 1; texts(); dayTabs(); await setStep(nearestStep(S.L.model.times)); drawStations(); setRes(S.res); checkDs(); dockH(); lockWorld();
 })();

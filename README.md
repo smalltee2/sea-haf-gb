@@ -55,11 +55,15 @@ The page loads only what the viewer is looking at:
 | `geo/w110.json` (coasts and borders, Natural Earth) | first load, kept 30 days | 72 KB (~30 KB compressed) |
 | `geo/w50.json` (the same, finer) | at zoom 5 and closer, kept 30 days | 547 KB (~200 KB compressed) |
 | fonts Inter and Noto Sans Thai (Google Fonts; text shows first in the system font) | first load, kept by the browser | ~50–100 KB |
-| `latest.json` (run, times, station index) | first load | ~1 KB |
+| `latest.json` (run, times, station index) | first load, then every 3 min while the page is in view (with `build.txt`, a few bytes) | ~4 KB |
 | one map step `g/<run>/sNN.bin` | the step shown (and the next one, prefetched) | tens of KB |
 | one 10° tile `g/<run>/t/<ty>_<tx>.bin` (all 123 steps) | when a point is clicked | a few to tens of KB |
 | native tiles `g/<run>/n/<ty>_<tx>.bin` (28 km) | at zoom 5 and closer, the tiles in view, at most 16 | tens of KB |
 | one 30° station region `st/<ry>_<rx>.json` | at zoom 5 and closer | a few KB |
+
+The page updates itself, as SEA-HAF does: every 3 minutes while it is in view (and when it comes back into view or goes
+online) it reads `build.txt` and `latest.json`. A new page version reloads the page; a new GEOS-FP run, new station data or a
+new ECMWF run are loaded in place, keeping the hour chosen, the place panel and the map view; at a new hour "now" moves on.
 
 Each cell is one byte, `round(8·√PM)` (255 = missing), deflated. The error is at most half a step: ±0.06 µg/m³ at 1 µg/m³,
 ±0.6 at 100.
