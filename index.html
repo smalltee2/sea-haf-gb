@@ -11,12 +11,12 @@
 <script>try{var t=localStorage.getItem('gb.theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
 <style>
 :root{--bg:#eef1f4;--surface:rgba(255,255,255,.86);--solid:#ffffff;--solid2:#f2f5f8;--ink:#0f1b2a;--muted:#4a5868;--line:#d3dae3;--accent:#0c3b66;--accent-ink:#ffffff;--chip:#e6ebf1;
-  --shadow:0 4px 18px rgba(15,27,42,.14);--r:14px;--top:calc(10px + env(safe-area-inset-top));--dockH:118px;color-scheme:light}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b1017;--surface:rgba(16,23,32,.84);--solid:#121a24;--solid2:#182230;--ink:#e6edf5;--muted:#9aa8b8;--line:#2a3747;--accent:#60a5fa;--accent-ink:#06121f;--chip:#1c2735;--shadow:0 4px 18px rgba(0,0,0,.5);color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#0b1017;--surface:rgba(16,23,32,.84);--solid:#121a24;--solid2:#182230;--ink:#e6edf5;--muted:#9aa8b8;--line:#2a3747;--accent:#60a5fa;--accent-ink:#06121f;--chip:#1c2735;--shadow:0 4px 18px rgba(0,0,0,.5);color-scheme:dark}
+  --shadow:0 1px 2px rgba(15,27,42,.08),0 4px 12px rgba(15,27,42,.09),0 14px 34px rgba(15,27,42,.08);--hl:rgba(255,255,255,.65);--r:14px;--top:calc(10px + env(safe-area-inset-top));--dockH:118px;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b1017;--surface:rgba(16,23,32,.84);--solid:#121a24;--solid2:#182230;--ink:#e6edf5;--muted:#9aa8b8;--line:#2a3747;--accent:#60a5fa;--accent-ink:#06121f;--chip:#1c2735;--shadow:0 1px 2px rgba(0,0,0,.45),0 6px 18px rgba(0,0,0,.4),0 16px 36px rgba(0,0,0,.3);--hl:rgba(255,255,255,.07);color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0b1017;--surface:rgba(16,23,32,.84);--solid:#121a24;--solid2:#182230;--ink:#e6edf5;--muted:#9aa8b8;--line:#2a3747;--accent:#60a5fa;--accent-ink:#06121f;--chip:#1c2735;--shadow:0 1px 2px rgba(0,0,0,.45),0 6px 18px rgba(0,0,0,.4),0 16px 36px rgba(0,0,0,.3);--hl:rgba(255,255,255,.07);color-scheme:dark}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:14.5px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Thai","Noto Sans",sans-serif}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:14.5px/1.45 Inter,"Noto Sans Thai",system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;font-variant-numeric:tabular-nums}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -25,12 +25,12 @@ a{color:var(--accent)}
 .muted{color:var(--muted)}.small{font-size:12.5px}
 #map{position:fixed;inset:0;width:100vw;height:100dvh;background:var(--bg)}
 .leaflet-container{background:var(--bg);font:inherit}
-.leaflet-control-attribution{font-size:10.5px;background:var(--surface)!important;color:var(--muted)}
+.leaflet-control-attribution{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100vw;font-size:10.5px;background:var(--surface)!important;color:var(--muted)}
 .leaflet-control-attribution a{color:var(--accent)}
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--solid);color:var(--ink)}
 .st{width:14px;height:14px;border-radius:50%;border:2px solid #0f1b2a;box-shadow:0 0 0 1px #fff}
 /* frosted surfaces */
-.hud{background:var(--surface);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);border:1px solid var(--line);box-shadow:var(--shadow)}
+.hud{background:var(--surface);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);border:1px solid var(--line);box-shadow:var(--shadow),inset 0 1px 0 var(--hl)}
 .solid{background:var(--solid);border:1px solid var(--line);box-shadow:var(--shadow)}
 .ib{min-width:38px;height:38px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);font-weight:650;display:inline-flex;align-items:center;justify-content:center;gap:6px;box-shadow:var(--shadow);white-space:nowrap}
 .ib svg{width:18px;height:18px;flex:0 0 auto}
@@ -54,14 +54,18 @@ a{color:var(--accent)}
 .place-pill{height:38px;border-radius:999px;padding:0 12px 0 10px;max-width:210px}
 .place-pill span{overflow:hidden;text-overflow:ellipsis}
 .dot{width:12px;height:12px;border-radius:50%;flex:0 0 auto;border:1px solid rgba(0,0,0,.35);display:inline-block}
-.util{display:flex;gap:6px}
-/* city strip: the AQI of the map shown at a few large cities */
-.cities{position:fixed;z-index:1190;top:calc(var(--top) + 46px);left:10px;right:10px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;pointer-events:none;padding:2px 0 6px}
+.util{display:flex;border-radius:12px;overflow:hidden}
+.util .ib{border:0;border-radius:0;background:transparent;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+.util .ib+.ib{border-left:1px solid var(--line)}
+.util .ib:hover{background:var(--chip)}
+/* city strip: the map shown at a few large cities, highest first, in AQI or µg/m³ */
+.cities{position:fixed;z-index:1190;top:calc(var(--top) + 46px);left:10px;right:10px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;pointer-events:none;padding:2px 34px 6px 0;
+  -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent)}
 .cities::-webkit-scrollbar{display:none}
 .cities>*{pointer-events:auto;flex:0 0 auto}
-.cities .lab{height:30px;display:flex;align-items:center;padding:0 9px;border-radius:999px;font-size:11px;font-weight:750;letter-spacing:.05em;color:var(--muted);cursor:help}
-.city{height:30px;display:flex;align-items:center;gap:6px;padding:0 10px 0 8px;border-radius:999px;font-size:12.5px;font-weight:600;white-space:nowrap}
-.city b{font-weight:800}
+.cities .lab{height:30px;display:flex;align-items:center;gap:4px;padding:0 10px;border-radius:999px;font-size:11.5px;font-weight:750;color:var(--accent)}
+.city{height:30px;display:flex;align-items:center;gap:7px;padding:0 4px 0 11px;border-radius:999px;font-size:12.5px;font-weight:600;white-space:nowrap}
+.city b{font-weight:800;min-width:34px;text-align:center;padding:2px 7px;border-radius:999px;font-size:12px}
 /* right rail */
 .rail{position:fixed;z-index:1150;right:10px;top:calc(var(--top) + 90px);display:flex;flex-direction:column;align-items:flex-end;gap:8px}
 .zoom{display:flex;flex-direction:column;border-radius:10px;overflow:hidden}
@@ -88,7 +92,8 @@ input[type=range]{accent-color:var(--accent)}
 /* hint and probe */
 .hint{position:fixed;z-index:1100;left:50%;transform:translateX(-50%);top:calc(var(--top) + 92px);border-radius:999px;padding:6px 6px 6px 14px;display:flex;align-items:center;gap:8px;font-size:13px;max-width:calc(100vw - 120px)}
 .hint button{width:28px;height:28px;border-radius:50%;border:0;background:var(--chip)}
-.probe{position:fixed;z-index:1120;pointer-events:none;border-radius:999px;padding:4px 10px;font-size:12.5px;display:flex;gap:7px;align-items:center;white-space:nowrap}
+.probe{position:fixed;z-index:1120;pointer-events:none;border-radius:11px;padding:6px 10px;font-size:12.5px;line-height:1.35;white-space:nowrap}
+.probe .dot{margin-right:6px;vertical-align:-1px}.probe div+div{font-size:11.5px;color:var(--muted)}
 /* place drawer */
 .drawer{position:fixed;z-index:1180;left:10px;top:calc(var(--top) + 90px);width:380px;max-height:calc(100dvh - var(--top) - 100px - var(--dockH) - 32px);overflow:auto;border-radius:var(--r);padding:0;overscroll-behavior:contain}
 .dh{position:sticky;top:0;z-index:1;display:flex;align-items:flex-start;gap:6px;padding:12px 10px 8px 14px;background:var(--solid);border-bottom:1px solid var(--line)}
@@ -106,6 +111,13 @@ input[type=range]{accent-color:var(--accent)}
 .band{display:inline-block;padding:3px 10px;border-radius:999px;font-weight:750;font-size:13.5px}
 .btn{min-height:36px;padding:0 12px;border-radius:9px;border:1px solid var(--line);background:var(--solid2);font-weight:650;font-size:13px}
 .btn.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.chip{display:inline-block;padding:2px 9px;border-radius:999px;font-weight:700;font-size:12.5px;background:var(--chip);margin-left:4px}
+.hi-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.hi{display:block;text-align:left;border-radius:10px;padding:8px 10px;background:var(--solid2);border:1px solid var(--line);min-width:0}
+.hi:hover{border-color:var(--accent)}
+.hi small{display:block;color:var(--muted);font-size:11.5px}
+.hi span{display:block;font-size:13px;margin:3px 0 2px;white-space:nowrap}.hi span b{font-size:17px}
+.delta{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12.5px;font-weight:650;background:var(--chip);border:1px solid var(--line)}
 .callout{border-left:3px solid var(--accent);background:var(--solid2);padding:8px 10px;border-radius:0 8px 8px 0;font-size:12.5px;color:var(--muted)}
 .sec h4{margin:0 0 6px;font-size:13px}
 .days{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
@@ -123,6 +135,7 @@ table.aqi i{display:inline-block;width:12px;height:12px;border-radius:3px;vertic
 .dock{position:fixed;z-index:1160;left:50%;transform:translateX(-50%);bottom:calc(22px + env(safe-area-inset-bottom));width:min(760px,calc(100vw - 20px));border-radius:var(--r);padding:8px 10px}
 .drow{display:flex;align-items:center;gap:6px}
 .dock .ib{box-shadow:none;background:var(--solid2);height:34px;min-width:34px}
+.dock .ib.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);min-width:42px}
 .when{flex:1;min-width:0;text-align:center;line-height:1.2}
 .when b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
 .when small{color:var(--muted);font-size:11.5px;white-space:nowrap}
@@ -132,8 +145,9 @@ table.aqi i{display:inline-block;width:12px;height:12px;border-radius:3px;vertic
 .tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;flex:1;min-width:0}
 .tab{flex:0 0 auto;height:28px;padding:0 10px;border-radius:999px;border:1px solid var(--line);background:var(--solid2);font-size:12.5px;font-weight:600}
 .tab[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
-.scale{display:flex;width:132px;height:10px;border-radius:5px;overflow:hidden;border:0;padding:0;flex:0 0 auto;background:none}
-.scale i{flex:1}
+.scale{display:block;width:250px;border:0;padding:0 34px 0 0;flex:0 0 auto;background:none;text-align:left;color:var(--muted)}
+.sbar{display:flex;height:9px;border-radius:5px;overflow:hidden}.sbar i{flex:1}
+.sticks{display:flex;font-size:10px;line-height:1.2;margin-top:2px}.sticks span{flex:1;white-space:nowrap;width:0}
 /* about modal */
 .modal{position:fixed;inset:0;z-index:1400;display:grid;place-items:center;padding:16px;background:rgba(5,12,20,.45)}
 .mbox{width:min(640px,100%);max-height:calc(100dvh - 32px);overflow:auto;border-radius:var(--r);padding:18px 20px;position:relative}
@@ -148,17 +162,19 @@ table.aqi i{display:inline-block;width:12px;height:12px;border-radius:3px;vertic
   .dh{flex-wrap:wrap;padding-top:8px}.dh .handle{flex:0 0 100%}
   .probe{display:none}
   .place-pill{max-width:120px}
+  .util .d-only,.util #btnAbout,.spacer{display:none}
+  .util button+button{border-left:0}
+  .m-only{display:revert}
+  .search{flex:1 1 0;min-width:0;max-width:none}
 }
 @media (max-width:560px){
-  .brand b,.runb,#btnAbout,.d-only{display:none}
+  .brand b,.runb{display:none}
   .brand{padding:0 5px}
-  .m-only{display:revert}
-  .search{min-width:120px}
   .place-pill{padding:0 9px;max-width:44px}.place-pill span{display:none}
   .topbar{gap:6px}
   .drow{flex-wrap:wrap}.when{order:-1;flex:0 0 100%;margin-bottom:4px}.drow #btnNow{margin-left:auto}
   .when b{font-size:13px}
-  .scale{width:70px}
+  .drow2{flex-wrap:wrap;row-gap:6px}.tabs{flex:0 0 100%}.scale{width:100%}
   .hint{max-width:calc(100vw - 30px);top:calc(var(--top) + 190px)}
 }
 </style>
@@ -179,7 +195,7 @@ table.aqi i{display:inline-block;width:12px;height:12px;border-radius:3px;vertic
   <div class="spacer"></div>
   <button class="ib place-pill" id="placePill" type="button" hidden><i class="dot" id="placeDot"></i><span id="placeName"></span></button>
   <button class="ib" id="btnLoc" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
-  <div class="util">
+  <div class="util hud">
     <button class="ib d-only tnum" id="btnTz" type="button"></button>
     <button class="ib d-only" id="btnTheme" type="button"></button>
     <button class="ib" id="btnLang" type="button"></button>
@@ -211,10 +227,11 @@ table.aqi i{display:inline-block;width:12px;height:12px;border-radius:3px;vertic
     <h3 id="dispT"></h3>
     <div class="row"><button class="btn tnum" id="btnTz2" type="button"></button><button class="btn" id="btnTheme2" type="button"></button></div>
   </div>
+  <p class="small muted" id="popFoot" style="margin:12px 0 0;padding-top:8px;border-top:1px solid var(--line)"></p>
 </div>
 
 <div class="hint hud" id="hint" hidden><span id="hintT"></span><button type="button" id="hintX">×</button></div>
-<div class="probe solid tnum" id="probe" hidden></div>
+<div class="probe solid" id="probe" hidden></div>
 
 <section class="drawer solid" id="drawer" hidden aria-labelledby="dTitle">
   <div class="dh">
@@ -228,7 +245,7 @@ table.aqi i{display:inline-block;width:12px;height:12px;border-radius:3px;vertic
 
 <div class="dock hud" id="dock">
   <div class="drow">
-    <button class="ib" id="play" type="button">▶</button>
+    <button class="ib pri" id="btnPlay" type="button">▶</button>
     <button class="ib tnum" id="prev" type="button">−3h</button>
     <button class="ib tnum" id="next" type="button">+3h</button>
     <button class="ib tnum" id="speed" type="button">1×</button>
@@ -236,7 +253,7 @@ table.aqi i{display:inline-block;width:12px;height:12px;border-radius:3px;vertic
     <button class="ib" id="btnNow" type="button"></button>
   </div>
   <input class="slider" id="slider" type="range" min="0" max="0" value="0">
-  <div class="drow2"><div class="tabs" id="tabs"></div><button class="scale" id="scale" type="button"></button></div>
+  <div class="drow2"><div class="tabs" id="tabs"></div><button class="scale" id="scale" type="button"><span class="sbar" id="scaleBar"></span><span class="sticks" id="scaleTicks"></span></button></div>
 </div>
 
 <div class="modal" id="about" hidden><div class="mbox solid" role="dialog" aria-modal="true" aria-labelledby="aboutT"><button class="ib x" id="aboutX" type="button">×</button><div id="aboutBody"></div></div></div>
@@ -317,7 +334,7 @@ const T = (en, th) => (LANG === 'th' ? th : en);
 const LOC = () => (LANG === 'th' ? 'th-TH' : 'en-GB');
 const S = { L: null, step: 0, maps: new Map(), tiles: new Map(), stRegions: new Map(), res: store.get('gb.grid') || 'auto', ntiles: new Map(), xtiles: new Map(), dimg: new Map(), ds: null,
   cur: null, sel: null, here: null, playing: null, speed: 1, tz: store.get('gb.tz') === 'utc' ? 'utc' : 'local', stOn: store.get('gb.st') !== '0',
-  op: Math.min(95, Math.max(30, +(store.get('gb.op') || 68))), ser: null, serState: 'none' };
+  op: Math.min(95, Math.max(30, +(store.get('gb.op') || 68))), ser: null, serState: 'none', unit: store.get('gb.unit') === 'ug' ? 'ug' : 'aqi' };
 const TZ = () => (S.tz === 'utc' ? 'UTC' : undefined);
 const browserUTC = new Date().getTimezoneOffset() === 0 && new Date(2026, 6, 1).getTimezoneOffset() === 0;
 const fmt = v => (v == null ? '–' : v < 10 ? v.toFixed(1) : String(Math.round(v)));
@@ -337,6 +354,9 @@ const aqiOf = v => { if (v == null) return null; const c = Math.floor(v * 10) / 
 // forecast then comes from its 28-km cell
 const RES = () => (S.res === 'auto' ? (map.getZoom() >= 5 ? '28' : '55') : S.res);
 const SRES = () => (S.res === 'auto' ? '28' : S.res);
+// the whole world: zoom 3 on a wide screen, 2 otherwise (whole zoom levels only: the base map has no tiles in between)
+const worldZoom = () => (innerWidth >= 1360 ? 3 : 2);
+const fmtShort = t => new Date(t).toLocaleString(LOC(), { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: TZ() });
 const resName = r => (r === '9' ? T('9 km, test', '9 กม. ทดลอง') : (r || '55') + T(' km', ' กม.'));
 // US EPA advice for the PM2.5 categories (short form)
 const ADVICE = {
@@ -477,7 +497,7 @@ async function coarseSeries(lat, lng) {
 const saved = (() => { try { return JSON.parse(store.get('gb.here') || 'null'); } catch (e) { return null; } })();
 S.here = saved && Number.isFinite(saved.lat) ? saved : null;
 const map = L.map('map', { worldCopyJump: true, minZoom: 2, maxZoom: 10, zoomControl: false, attributionControl: true });
-map.setView(S.here ? [S.here.lat, S.here.lng] : [20, 15], S.here ? 5 : 2);
+map.setView(S.here ? [S.here.lat, S.here.lng] : [20, 15], S.here ? 5 : worldZoom());
 const isDark = () => document.documentElement.dataset.theme === 'dark' || (document.documentElement.dataset.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
 buildLUT();
 // the layer's opacity: the slider, plus a little on the dark map (see alphaOf)
@@ -621,7 +641,7 @@ async function setStep(k) {
   const t = tm[S.step], now = nearestStep(tm);
   $('when').innerHTML = `${esc(fmtT(t))}<span class="lead">${esc(leadText(t))}</span>`;
   $('when2').textContent = browserUTC ? '' : fmtAlt(t); $('when2').hidden = browserUTC;
-  $('btnNow').disabled = S.step === now;
+  $('btnNow').hidden = S.step === now;
   $('slider').setAttribute('aria-valuetext', fmtT(t));
   for (const b of $('tabs').children) b.setAttribute('aria-pressed', String(+b.dataset.day === dayKey(t)));
   try { const m = await loadStep(S.step); if (S.step !== k && k >= 0 && k < tm.length) return; grid.img = m.img; S.cur = m.codes; grid.draw(); }
@@ -631,7 +651,7 @@ async function setStep(k) {
   if (!$('drawer').hidden) renderDrawer();
 }
 function play(on) {
-  clearInterval(S.playing); S.playing = null; $('play').textContent = on ? '❚❚' : '▶'; $('play').setAttribute('aria-label', on ? T('Pause', 'หยุด') : T('Play', 'เล่น'));
+  clearInterval(S.playing); S.playing = null; $('btnPlay').textContent = on ? '❚❚' : '▶'; $('btnPlay').setAttribute('aria-label', on ? T('Pause', 'หยุด') : T('Play', 'เล่น'));
   if (on) S.playing = setInterval(() => setStep(S.step + 1 >= S.L.model.times.length ? 0 : S.step + 1), S.speed === 2 ? 400 : 800);
 }
 function dayTabs() {
@@ -644,7 +664,7 @@ function dayTabs() {
 function goDay(d) { const tm = S.L.model.times; let best = -1; tm.forEach((t, k) => { if (dayKey(t) === d && (best < 0 || Math.abs(P(t)[3] - 12) < Math.abs(P(tm[best])[3] - 12))) best = k; }); if (best >= 0) setStep(best); }
 $('slider').oninput = e => { play(false); setStep(+e.target.value); };
 $('prev').onclick = () => { play(false); setStep(S.step - 1); }; $('next').onclick = () => { play(false); setStep(S.step + 1); };
-$('play').onclick = () => play(!S.playing);
+$('btnPlay').onclick = () => play(!S.playing);
 $('speed').onclick = () => { S.speed = S.speed === 1 ? 2 : 1; $('speed').textContent = S.speed + '×'; if (S.playing) play(true); };
 $('btnNow').onclick = () => { play(false); setStep(nearestStep(S.L.model.times)); };
 // ---- the place drawer: number, category, advice, day cards, chart, nearest station
@@ -652,10 +672,17 @@ function heroHTML(v, t) {
   if (v == null) return `<p class="muted" style="margin:0">${T('No model value here.', 'ไม่มีค่าแบบจำลองที่จุดนี้')}</p>`;
   const b = bandOf(v), now = nearestStep(S.L.model.times);
   return `<div class="hrow"><div class="ring" style="border-color:${b[2]}"><div><b class="tnum">${fmt(v)}</b><small>µg/m³</small></div></div>
-    <div><span class="band" style="background:${b[2]};color:${inkOn(b)}">${T(b[3], b[4])}</span>
+    <div><span class="band" style="background:${b[2]};color:${inkOn(b)}">${T(b[3], b[4])}</span><span class="chip" title="${T('US AQI of this value (US EPA 2024); the AQI is defined for 24-h means', 'US AQI ของค่านี้ (US EPA 2024) AQI กำหนดสำหรับค่าเฉลี่ย 24 ชม.')}">US AQI ${aqiOf(v)}</span>
     <p class="small muted tnum" style="margin:6px 0 4px">PM2.5 · ${T('3-h mean around', 'ค่าเฉลี่ย 3 ชม. รอบ')} ${esc(fmtT(t))}</p>
     ${S.step !== now ? `<button class="btn" type="button" id="dNow">${T('Back to now', 'กลับไปตอนนี้')}</button>` : ''}</div></div>
     <p style="margin:0">${T(...ADVICE[b[0]])}</p>`;
+}
+// the highest and the cleanest 3 hours from now to the end of the forecast (from the series already loaded)
+function insightsHTML(ser, tm) {
+  let hi = -1, lo = -1; for (let k = nearestStep(tm); k < ser.length; k++) { if (ser[k] == null) continue; if (hi < 0 || ser[k] > ser[hi]) hi = k; if (lo < 0 || ser[k] < ser[lo]) lo = k; }
+  if (hi < 0 || hi === lo) return '';
+  const card = (k, lab) => `<button class="hi" type="button" data-k="${k}" title="${T('Show this time on the map', 'แสดงเวลานี้บนแผนที่')}"><small>${lab}</small><span><i class="dot" style="background:${bandOf(ser[k])[2]};margin-right:5px"></i><b>${fmt(ser[k])}</b> µg/m³</span><small>AQI ${aqiOf(ser[k])} · ${esc(fmtShort(tm[k]))}</small></button>`;
+  return `<div class="hi-grid" id="dHi">${card(hi, T('Highest ahead', 'สูงสุดในช่วงพยากรณ์'))}${card(lo, T('Cleanest 3 hours', 'ช่วง 3 ชม. ที่อากาศดีที่สุด'))}</div>`;
 }
 function daysHTML(ser, tm) {
   const by = new Map(), today = dayKey(Date.now()); ser.forEach((v, k) => { if (v == null) return; const d = dayKey(tm[k]); if (d < today) return; if (!by.has(d)) by.set(d, { d, t: tm[k], vs: [] }); by.get(d).vs.push(v); });
@@ -663,10 +690,12 @@ function daysHTML(ser, tm) {
   return [...by.values()].filter(x => x.vs.length >= 4).slice(0, 5).map(x => { const m = x.vs.reduce((a, b) => a + b, 0) / x.vs.length, mx = Math.max(...x.vs), b = bandOf(m);
     return `<button class="day" type="button" data-day="${x.d}" aria-pressed="${x.d === cur}"><b>${x.d === today ? T('Today', 'วันนี้') : esc(dayName(x.t))}</b><span class="dv tnum" style="background:${b[2]};color:${inkOn(b)}">${fmt(m)}</span><small class="tnum">${T('max', 'สูงสุด')} ${fmt(mx)}</small></button>`; }).join('');
 }
-function chart(svg, ser, tm) {
+function chart(svg, ser, tm, lng) {
   const W = svg.clientWidth || 350, H = 150, Pd = { l: 30, r: 6, t: 8, b: 20 }, top = Math.max(60, ...ser.filter(v => v != null)) * 1.1;
   const x = k => Pd.l + (W - Pd.l - Pd.r) * k / (ser.length - 1), y = v => H - Pd.b - (H - Pd.t - Pd.b) * v / top, w = Math.max(2, (W - Pd.l - Pd.r) / ser.length - 1);
-  let s = '';
+  let s = ''; const stepW = (W - Pd.l - Pd.r) / (ser.length - 1);
+  // night at this place (local solar time), shaded behind the bars
+  tm.forEach((t, k) => { if (!isDay(t, lng)) { const x0 = Math.max(Pd.l, x(k) - stepW / 2), x1 = Math.min(W - Pd.r, x(k) + stepW / 2); s += `<rect x="${x0}" y="${Pd.t}" width="${x1 - x0}" height="${H - Pd.t - Pd.b}" fill="var(--ink)" opacity=".07"/>`; } });
   for (const b of BANDS) if (b[1] < top) s += `<line x1="${Pd.l}" x2="${W - Pd.r}" y1="${y(b[1])}" y2="${y(b[1])}" stroke="${b[2]}" stroke-dasharray="3 3" stroke-width="1"/><text x="2" y="${y(b[1]) + 4}">${b[1]}</text>`;
   ser.forEach((v, k) => { if (v == null) return; s += `<rect data-k="${k}" x="${x(k) - w / 2}" y="${y(v)}" width="${w}" height="${H - Pd.b - y(v)}" fill="${bandOf(v)[2]}" stroke="rgba(0,0,0,.35)" stroke-width=".5" opacity="${k === S.step ? 1 : 0.85}"/>`; });
   s += `<line x1="${x(S.step)}" x2="${x(S.step)}" y1="${Pd.t}" y2="${H - Pd.b}" stroke="var(--accent)" stroke-width="2"/>`;
@@ -674,15 +703,19 @@ function chart(svg, ser, tm) {
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = s;
   svg.setAttribute('aria-label', T('PM2.5 forecast, 3-hour means, 5 days. Click a bar to show that time on the map.', 'พยากรณ์ PM2.5 ค่าเฉลี่ยทุก 3 ชม. 5 วัน คลิกแท่งเพื่อแสดงเวลานั้นบนแผนที่'));
   const kAt = e => { const r = svg.getBoundingClientRect(), px = (e.clientX - r.left) * W / r.width; return Math.max(0, Math.min(ser.length - 1, Math.round((px - Pd.l) / (W - Pd.l - Pd.r) * (ser.length - 1)))); };
-  svg.onpointermove = e => { const k = kAt(e); $('dRead').textContent = `${fmtT(tm[k])}: ${ser[k] == null ? '–' : fmt(ser[k]) + ' µg/m³'}`; };
-  svg.onpointerleave = () => { $('dRead').textContent = T('Point at a bar for its value; click to show that time on the map.', 'ชี้ที่แท่งเพื่อดูค่า คลิกเพื่อแสดงเวลานั้นบนแผนที่'); };
+  svg.onpointermove = e => { const k = kAt(e); $('dRead').textContent = `${fmtT(tm[k])}: ${ser[k] == null ? '–' : fmt(ser[k]) + ' µg/m³ · AQI ' + aqiOf(ser[k])}`; };
+  svg.onpointerleave = () => { $('dRead').textContent = T('Point at a bar for its value; click to show that time on the map. Shaded: night at this place.', 'ชี้ที่แท่งเพื่อดูค่า คลิกเพื่อแสดงเวลานั้นบนแผนที่ แถบสีเทา: กลางคืนของจุดนี้'); };
   svg.onclick = e => { play(false); setStep(kAt(e)); };
   svg.onpointerleave();
 }
 function stHTML(ns) {
   if (!ns) return `<p class="small muted" style="margin:0">${T('No OpenAQ station has reported within 25 km in the last 3 hours.', 'ไม่มีสถานี OpenAQ ในรัศมี 25 กม. ที่รายงานใน 3 ชม. ที่ผ่านมา')}</p>`;
   const [, , v, tm, id] = ns.row, b = bandOf(v);
-  return `<div class="hrow" style="gap:8px"><span class="band tnum" style="background:${b[2]};color:${inkOn(b)}">${fmt(v)} µg/m³</span><span class="small">${T(b[3], b[4])}</span></div>
+  // the raw model at the step nearest to the measurement (within 1.5 h), beside the station: a difference shown, nothing corrected
+  let dl = ''; const T0 = S.L.model.times, ks = T0.reduce((q, t, k) => (Math.abs(t - tm * 60e3) < Math.abs(T0[q] - tm * 60e3) ? k : q), 0), mv = S.ser && Math.abs(T0[ks] - tm * 60e3) <= 5400e3 ? S.ser[ks] : null;
+  if (mv != null) { const d = mv - v, ds = (d >= 0 ? '+' : '−') + fmt(Math.abs(d));
+    dl = `<p style="margin:8px 0 0"><span class="delta" title="${T('Raw model minus station, at the time of the measurement. Shown for comparison; the model is not adjusted.', 'ค่าแบบจำลองดิบ ลบ ค่าสถานี ณ เวลาที่วัด แสดงเพื่อเปรียบเทียบ ไม่ได้ปรับค่าแบบจำลอง')}">${T(`Model ${fmt(mv)} · ${ds} µg/m³ vs station`, `แบบจำลอง ${fmt(mv)} · ${ds} µg/m³ เทียบสถานี`)}</span></p>`; }
+  return `<div class="hrow" style="gap:8px"><span class="band tnum" style="background:${b[2]};color:${inkOn(b)}">${fmt(v)} µg/m³</span><span class="small">${T(b[3], b[4])} · AQI ${aqiOf(v)}</span></div>${dl}
     <p class="small muted tnum" style="margin:6px 0 0">${T(`${ns.d.toFixed(0)} km away, measured ${fmtH(tm * 60e3)}`, `ห่าง ${ns.d.toFixed(0)} กม. วัดเมื่อ ${fmtH(tm * 60e3)}`)} · <a href="https://explore.openaq.org/locations/${id}" target="_blank" rel="noopener">OpenAQ ${id}</a><br>
     ${T('As reported by the provider (low-cost sensors and monitors mixed; some report 24-h means).', 'ค่าตามที่ผู้ให้ข้อมูลรายงาน (มีทั้งเซนเซอร์ราคาประหยัดและสถานีมาตรฐาน บางแห่งเป็นค่าเฉลี่ย 24 ชม.)')}</p>`;
 }
@@ -701,13 +734,14 @@ function renderDrawer() {
   if (S.serState === 'loading') { body.innerHTML = `<p class="muted" style="margin:0">${T('Loading the forecast…', 'กำลังโหลดพยากรณ์…')}</p>`; return; }
   if (S.serState === 'error') { body.innerHTML = `<p class="muted" style="margin:0">${T('The forecast for this place could not be loaded.', 'โหลดพยากรณ์ของจุดนี้ไม่สำเร็จ')}</p><div class="callout">${rawNote()}</div>`; return; }
   const ser = S.ser;
-  body.innerHTML = heroHTML(ser[S.step], tm[S.step]) + `<div class="callout">${rawNote()}</div>
+  body.innerHTML = heroHTML(ser[S.step], tm[S.step]) + insightsHTML(ser, tm) + `<div class="callout">${rawNote()}</div>
     <div class="sec"><h4>${T('Next days (daily mean)', 'วันข้างหน้า (ค่าเฉลี่ยทั้งวัน)')}</h4><div class="days" id="dDays">${daysHTML(ser, tm)}</div>
       <p class="small muted" style="margin:6px 0 0">${T('The colours are set for 24-h means, so the daily mean is the number to compare with them.', 'เกณฑ์สีกำหนดสำหรับค่าเฉลี่ย 24 ชม. จึงควรเทียบกับค่าเฉลี่ยทั้งวัน')}</p></div>
     <div class="sec"><h4>${T('Every 3 hours', 'ทุก 3 ชม.')}</h4><svg class="chart" id="dChart" role="img"></svg><div class="readout tnum" id="dRead"></div></div>
     <div class="sec"><h4>${T('Measured nearby (OpenAQ)', 'ค่าวัดใกล้เคียง (OpenAQ)')}</h4><div id="dSt"><p class="small muted" style="margin:0">…</p></div></div>
     <details><summary>${T('US EPA PM2.5 categories (2024)', 'ระดับ PM2.5 ของ US EPA (2024)')}</summary>${aqiTable()}</details>`;
-  chart($('dChart'), ser, tm);
+  chart($('dChart'), ser, tm, p.lng);
+  if ($('dHi')) for (const b of $('dHi').children) b.onclick = () => { play(false); setStep(+b.dataset.k); };
   for (const b of $('dDays').children) b.onclick = () => { play(false); goDay(+b.dataset.day); };
   if ($('dNow')) $('dNow').onclick = () => { play(false); setStep(nearestStep(tm)); };
   const key = p.lat + ',' + p.lng; S.stKey = key;
@@ -775,8 +809,8 @@ $('q').onkeydown = e => {
 $('q').onblur = () => setTimeout(() => { $('sugg').hidden = true; $('searchBox').setAttribute('aria-expanded', 'false'); }, 120);
 // ---- right rail: zoom, world view, layers
 $('zIn').onclick = () => map.zoomIn(); $('zOut').onclick = () => map.zoomOut();
-$('btnWorld').onclick = () => map.flyTo([20, 15], 2, { duration: 0.9 });
-map.on('zoomend', () => { $('btnWorld').hidden = map.getZoom() <= 2; });
+$('btnWorld').onclick = () => map.flyTo([20, 15], worldZoom(), { duration: 0.9 });
+map.on('zoomend', () => { $('btnWorld').hidden = map.getZoom() <= worldZoom(); });
 function togglePop(open) {
   const p = $('pop'); p.hidden = open == null ? !p.hidden : !open; $('btnLayers').setAttribute('aria-expanded', String(!p.hidden));
   // below the Layers button, above the time dock
@@ -786,17 +820,25 @@ function togglePop(open) {
 }
 $('btnLayers').onclick = e => { e.stopPropagation(); togglePop(); };
 document.addEventListener('pointerdown', e => { if (!$('pop').hidden && !$('pop').contains(e.target) && !$('btnLayers').contains(e.target)) togglePop(false); });
-// city strip under the top bar: the US AQI of the map shown at each city (no fetch); a click opens the city
+// city strip under the top bar: the map shown at each city (no fetch), highest first, as US AQI or µg/m³; a click opens the city
 function cityStrip() {
-  const tip = T('US AQI (US EPA 2024) of the raw model value at the time shown. The AQI is defined for 24-h means; a 3-hour value only indicates it.', 'US AQI (US EPA 2024) ของค่าแบบจำลองดิบ ณ เวลาที่แสดง AQI กำหนดสำหรับค่าเฉลี่ย 24 ชม. ค่า 3 ชม. จึงเป็นเพียงค่าบ่งชี้');
-  $('cities').innerHTML = `<span class="lab hud" title="${esc(tip)}">AQI</span>` + HOTSPOTS.map((c, k) => { const v = curAt(c[3], c[4]), a = aqiOf(v);
-    return `<button class="city hud tnum" type="button" data-k="${k}" title="${esc(cityName(c))}: AQI ${a == null ? '–' : a} · PM2.5 ${fmt(v)} µg/m³"><i class="dot" style="background:${v == null ? 'transparent' : bandOf(v)[2]}"></i>${esc(cityName(c))} <b>${a == null ? '–' : a}</b></button>`; }).join('');
-  $('cities').setAttribute('aria-label', T('US AQI at large cities', 'US AQI ของเมืองใหญ่'));
-  for (const b of $('cities').querySelectorAll('button')) b.onclick = () => { const c = HOTSPOTS[+b.dataset.k]; togglePop(false); openPlace({ lat: c[3], lng: c[4], name: c[0], nameTh: c[1] }, 6); };
+  const aq = S.unit === 'aqi', sw = T(`Showing ${aq ? 'US AQI' : 'PM2.5 in µg/m³'}: switch to ${aq ? 'µg/m³' : 'US AQI'}. Raw model value at the time shown; the AQI (US EPA 2024) is defined for 24-h means, so a 3-hour value only indicates it.`,
+    `กำลังแสดง${aq ? ' US AQI' : ' PM2.5 หน่วย µg/m³'}: กดเพื่อสลับเป็น${aq ? ' µg/m³' : ' US AQI'} เป็นค่าแบบจำลองดิบ ณ เวลาที่แสดง AQI (US EPA 2024) กำหนดสำหรับค่าเฉลี่ย 24 ชม. ค่า 3 ชม. จึงเป็นเพียงค่าบ่งชี้`);
+  const rows = HOTSPOTS.map((c, k) => ({ c, k, v: curAt(c[3], c[4]) })).sort((a, b) => (b.v == null ? -1 : b.v) - (a.v == null ? -1 : a.v));
+  $('cities').innerHTML = `<button class="lab hud" id="unitBtn" type="button" title="${esc(sw)}" aria-label="${esc(sw)}">${aq ? 'AQI' : 'µg/m³'} ⇅</button>` + rows.map(({ c, k, v }) => { const b = v == null ? null : bandOf(v), a = aqiOf(v);
+    return `<button class="city hud" type="button" data-k="${k}" title="${esc(cityName(c))}: AQI ${a == null ? '–' : a} · PM2.5 ${fmt(v)} µg/m³${b ? ' · ' + T(b[3], b[4]) : ''}">${esc(cityName(c))}<b style="${b ? `background:${b[2]};color:${inkOn(b)}` : ''}">${v == null ? '–' : aq ? a : fmt(v)}</b></button>`; }).join('');
+  $('cities').setAttribute('aria-label', T('Large cities, highest first', 'เมืองใหญ่ เรียงจากค่าสูงสุด'));
+  $('unitBtn').onclick = () => { S.unit = aq ? 'ug' : 'aqi'; store.set('gb.unit', S.unit); cityStrip(); scaleTicks(); };
+  for (const b of $('cities').querySelectorAll('.city')) b.onclick = () => { const c = HOTSPOTS[+b.dataset.k]; togglePop(false); openPlace({ lat: c[3], lng: c[4], name: c[0], nameTh: c[1] }, 6); };
 }
+// numbers under the colour scale, in the unit of the city strip (the lower edge of each category)
+function scaleTicks() { const aq = S.unit === 'aqi'; $('scaleTicks').innerHTML = (aq ? ['0', '50', '100', '150', '200', '300+ AQI'] : ['0', '9', '35', '55', '125', '225+ µg/m³']).map(x => `<span>${x}</span>`).join(''); }
+// foot of the layers panel: the run and the grid on the map now
+function popFoot() { const m = S.L && S.L.model, r = RES(), g = r === '55' ? '55 ' + T('km', 'กม.') + ' (0.5° × 0.625°)' : r === '28' ? '28 ' + T('km', 'กม.') + ' (0.25° × 0.3125°)' : T('9 km (test)', '9 กม. (ทดลอง)');
+  $('popFoot').textContent = (m ? T(`GEOS-FP run ${m.run.slice(6)}/${m.run.slice(4, 6)}/${m.run.slice(0, 4)} 00 UTC`, `GEOS-FP รอบ ${m.run.slice(6)}/${m.run.slice(4, 6)}/${m.run.slice(0, 4)} 00 UTC`) + ' · ' : '') + T('grid on the map: ', 'กริดบนแผนที่: ') + g; }
 function regList() {
   $('regList').innerHTML = REGIONS.map((r, k) => `<button type="button" data-k="${k}"><span>${esc(T(r[0], r[1]))}</span></button>`).join('');
-  for (const b of $('regList').children) b.onclick = () => { const r = REGIONS[+b.dataset.k]; togglePop(false); map.flyTo([r[2], r[3]], r[4] - (innerWidth < 560 && r[4] > 2 ? 1 : 0), { duration: 0.9 }); };
+  for (const b of $('regList').children) b.onclick = () => { const r = REGIONS[+b.dataset.k]; togglePop(false); map.flyTo([r[2], r[3]], r[4] === 2 ? worldZoom() : r[4] - (innerWidth < 560 ? 1 : 0), { duration: 0.9 }); };
 }
 // grid: 55 km (the whole map), 28 km (GEOS-FP's own cells) or 9 km (downscaling, test); the detail shows at zoom 5 and closer
 function setRes(r) {
@@ -805,7 +847,7 @@ function setRes(r) {
   resNote(); if (r === '9' && (map.getZoom() >= 5 || !$('pop').hidden)) dsMeta().then(resNote); grid.draw();
   if (S.sel && !$('drawer').hidden) openPlace(S.sel);
 }
-const resBadge = () => { const r = RES(); $('resBadge').textContent = r === '9' ? T('9 km*', '9 กม.*') : r + T(' km', ' กม.'); };
+const resBadge = () => { const r = RES(); $('resBadge').textContent = r === '9' ? T('9 km*', '9 กม.*') : r + T(' km', ' กม.'); popFoot(); };
 map.on('zoomend', resBadge);
 for (const b of $('resRow').children) b.onclick = () => setRes(b.dataset.res);
 map.on('moveend', resNote);
@@ -829,9 +871,10 @@ $('stSw').onclick = () => { S.stOn = !S.stOn; store.set('gb.st', S.stOn ? '1' : 
 // ---- hover probe (mouse only; the 55-km map shown, no fetch)
 const fine = matchMedia('(hover: hover) and (pointer: fine)');
 map.on('mousemove', e => {
-  if (!fine.matches || !S.cur) return; const v = curAt(e.latlng.lat, e.latlng.lng), pr = $('probe');
-  pr.innerHTML = `<i class="dot" style="background:${v == null ? 'transparent' : bandOf(v)[2]}"></i><b>${fmt(v)}</b> µg/m³ <span class="muted">${coordName(e.latlng.lat, e.latlng.lng)} · 55 ${T('km', 'กม.')}</span>`;
-  pr.style.left = (e.originalEvent.clientX + 14) + 'px'; pr.style.top = (e.originalEvent.clientY + 14) + 'px'; pr.hidden = false;
+  if (!fine.matches || !S.cur) return; const v = curAt(e.latlng.lat, e.latlng.lng), pr = $('probe'), b = v == null ? null : bandOf(v);
+  pr.innerHTML = `<div><i class="dot" style="background:${b ? b[2] : 'transparent'}"></i>${b ? `<b>${fmt(v)}</b> µg/m³ · AQI ${aqiOf(v)} · ${T(b[3], b[4])}` : T('No value', 'ไม่มีค่า')}</div><div>${coordName(e.latlng.lat, e.latlng.lng)} · 55 ${T('km', 'กม.')}</div>`;
+  pr.hidden = false; const w = pr.offsetWidth, h = pr.offsetHeight, cx = e.originalEvent.clientX, cy = e.originalEvent.clientY;   // kept inside the window
+  pr.style.left = Math.max(8, cx + 14 + w > innerWidth - 8 ? cx - w - 14 : cx + 14) + 'px'; pr.style.top = Math.max(8, cy + 14 + h > innerHeight - 8 ? cy - h - 14 : cy + 14) + 'px';
 });
 map.on('mouseout dragstart zoomstart', () => { $('probe').hidden = true; });
 // ---- hint (first visit)
@@ -897,14 +940,14 @@ function texts() {
   const st = S.L && S.L.stations; $('stLbl').textContent = (st ? T(`${st.n} stations`, `${st.n} สถานี`) + ' · ' : '') + T('at zoom 5 and closer; one per cluster until zoom 9', 'แสดงเมื่อซูมระดับ 5 ขึ้นไป จุดที่อยู่ชิดกันรวมเป็นจุดเดียวจนถึงระดับ 9');
   $('stSw').setAttribute('aria-label', T('Show OpenAQ stations', 'แสดงสถานี OpenAQ'));
   $('dispT').textContent = T('Display', 'การแสดงผล');
-  $('prev').textContent = T('−3h', '−3 ชม.'); $('next').textContent = T('+3h', '+3 ชม.');
+  $('prev').textContent = T('‹ 3h', '‹ 3 ชม.'); $('next').textContent = T('3h ›', '3 ชม. ›');
   $('prev').setAttribute('aria-label', T('3 hours earlier', 'ย้อน 3 ชม.')); $('next').setAttribute('aria-label', T('3 hours later', 'ถัดไป 3 ชม.'));
-  $('play').setAttribute('aria-label', S.playing ? T('Pause', 'หยุด') : T('Play', 'เล่น'));
+  $('btnPlay').setAttribute('aria-label', S.playing ? T('Pause', 'หยุด') : T('Play', 'เล่น'));
   $('speed').setAttribute('aria-label', T('Playback speed', 'ความเร็วการเล่น')); $('speed').title = T('Playback speed', 'ความเร็วการเล่น');
   $('btnNow').textContent = T('Now', 'ตอนนี้'); $('btnNow').setAttribute('aria-label', T('Back to the current time', 'กลับไปเวลาปัจจุบัน'));
   $('slider').setAttribute('aria-label', T('Forecast time', 'เวลาพยากรณ์')); $('tabs').setAttribute('aria-label', T('Days', 'วัน'));
   $('scale').setAttribute('aria-label', T('US EPA PM2.5 colour scale (opens About)', 'แถบสี PM2.5 ของ US EPA (เปิดหน้าเกี่ยวกับ)')); $('scale').title = $('scale').getAttribute('aria-label');
-  $('scale').innerHTML = BANDS.map(b => `<i style="background:${b[2]}"></i>`).join('');
+  $('scaleBar').innerHTML = BANDS.map(b => `<i style="background:${b[2]}"></i>`).join(''); scaleTicks();
   $('dock').setAttribute('aria-label', T('Forecast time', 'เวลาพยากรณ์')); $('pop').setAttribute('aria-label', T('Layers', 'ชั้นข้อมูล'));
   $('hintX').setAttribute('aria-label', T('Close the hint', 'ปิดคำแนะนำ'));
   if (!$('hint').hidden && !store.get('gb.hint')) $('hintT').textContent = T('Tap anywhere on the map for its 5-day forecast.', 'แตะที่ใดก็ได้บนแผนที่เพื่อดูพยากรณ์ 5 วัน');
@@ -918,13 +961,13 @@ $('btnLang').onclick = () => { LANG = LANG === 'th' ? 'en' : 'th'; store.set('gb
 (async () => {
   $('op').value = S.op; $('opV').textContent = S.op + '%'; $('stSw').setAttribute('aria-checked', String(S.stOn));
   for (const b of $('resRow').children) b.setAttribute('aria-pressed', String(b.dataset.res === S.res));
-  $('btnWorld').hidden = map.getZoom() <= 2; $('speed').textContent = '1×';
+  $('btnWorld').hidden = map.getZoom() <= worldZoom(); $('speed').textContent = '1×';
   if (!store.get('gb.hint')) $('hint').hidden = false;
   texts(); cityStrip(); dockH();
   try { const r = await fetch('latest.json?ts=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); S.L = await r.json(); }
   catch (e) { $('when').textContent = T('The forecast could not be loaded.', 'โหลดข้อมูลพยากรณ์ไม่สำเร็จ'); return; }
   if (!S.L.model) { $('when').textContent = T('No forecast yet.', 'ยังไม่มีข้อมูลพยากรณ์'); texts(); return; }
-  $('slider').max = S.L.model.times.length - 1; texts(); dayTabs(); await setStep(nearestStep(S.L.model.times)); drawStations(); setRes(S.res);
+  $('slider').max = S.L.model.times.length - 1; texts(); dayTabs(); await setStep(nearestStep(S.L.model.times)); drawStations(); setRes(S.res); dockH();
 })();
 </script>
 </body>

@@ -30,7 +30,7 @@ The page loads only what the viewer is looking at:
 
 | What | When | Size |
 |---|---|---|
-| `index.html` | first load | ~95 KB (~31 KB compressed) |
+| `index.html` | first load | ~102 KB (~32 KB compressed) |
 | `geo/w110.json` (coasts and borders, Natural Earth) | first load, kept 30 days | 72 KB (~30 KB compressed) |
 | `geo/w50.json` (the same, finer) | at zoom 5 and closer, kept 30 days | 547 KB (~200 KB compressed) |
 | `latest.json` (run, times, station index) | first load | ~1 KB |
