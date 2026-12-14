@@ -8,6 +8,8 @@ the .index files, as SEA-HAF's scripts/ecmwf_pr.py) from the public mirrors, and
   <DATA>/w/<YYYYMMDDHH>/t<kk>.bin  2-m temperature at the step time: code = round((T °C + 60) × 2), 0.5 °C, -60 to +66.5 °C
   <DATA>/w/<YYYYMMDDHH>/r<kk>.bin  mean rain rate over the 3 h ending at the step: code = round(40 × √(mm/h)), to about 40 mm/h
                                      (none for step 0)
+  <DATA>/w/<YYYYMMDDHH>/u<kk>.bin, v<kk>.bin  10-m wind components at the step time: code = round(2 × m/s) + 127, 0.5 m/s,
+                                     -63.5 to +63.5 m/s (owner, 14 Dec 2026: wind too)
   255 = missing. Rows south to north (-90 to 90), columns west to east from -180, zlib-deflated; 1440 × 721.
 
 and the "wx" part of <DATA>/latest.json (times of the steps, the grid, the folder). Keeps only the newest run. A run already
@@ -21,7 +23,8 @@ STEPS = list(range(0, 145, 3))
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 DATA = os.environ.get('GB_DATA') or os.path.join(ROOT, 'data')
 NX, NY = 1440, 721
-MAX_AGE_H = 48   # an older run is taken off the page rather than shown as the forecast
+MAX_AGE_H = 48
+WANT = ('2t', 'tp', '10u', '10v')   # an older run is taken off the page rather than shown as the forecast
 
 
 def warn(msg):
@@ -55,9 +58,9 @@ def ranges(day, hh, step):
     out = {}
     for line in get(run_path(day, hh, step) + '.index').decode().splitlines():
         o = json.loads(line)
-        if o.get('param') in ('2t', 'tp') and o.get('levtype') == 'sfc':
+        if o.get('param') in WANT and o.get('levtype') == 'sfc':
             out[o['param']] = (o['_offset'], o['_length'])
-    if set(out) != {'2t', 'tp'}:
+    if set(out) != set(WANT):
         raise RuntimeError(f'step {step}: {sorted(out)} in the index')
     return out
 
@@ -123,6 +126,9 @@ def build(day, hh, out):
         tc = np.where(np.isfinite(t), np.clip(np.round((t + 60) * 2), 0, 254), 255).astype('u1')
         tp = field(get(run_path(day, hh, s) + '.grib2', rg['tp']))   # metres accumulated since the run start
         files = {f't{k:02d}.bin': tc}
+        for par, nm in (('10u', 'u'), ('10v', 'v')):
+            w = field(get(run_path(day, hh, s) + '.grib2', rg[par]))
+            files[f'{nm}{k:02d}.bin'] = np.where(np.isfinite(w), np.clip(np.round(w * 2) + 127, 0, 254), 255).astype('u1')
         if prev is not None:
             rate = np.clip((tp - prev) * 1000 / (s - STEPS[k - 1]), 0, None)
             rc = np.where(np.isfinite(rate), np.clip(np.round(40 * np.sqrt(rate)), 0, 254), 255).astype('u1')
@@ -151,7 +157,7 @@ def main():
     wdir = os.path.join(DATA, 'w')
     for day, hh in newest_runs(now):
         run = f'{day}{hh:02d}'
-        if have == run and os.path.isdir(os.path.join(wdir, run)):
+        if have == run and os.path.isdir(os.path.join(wdir, run)) and (L.get('wx') or {}).get('wind'):
             print(f'ECMWF weather: run {run} is the newest complete one already built')
             break
         try:
@@ -179,8 +185,8 @@ def main():
             L = {}
         L['wx'] = {'name': 'ECMWF IFS', 'run': run, 'built': int(time.time() * 1000), 'times': times, 'dir': f'w/{run}/',
                    'grid': {'lat0': -90, 'dlat': 0.25, 'ny': NY, 'lon0': -180, 'dlon': 0.25, 'nx': NX},
-                   'enc': {'t': 'code/2-60 °C', 'r': '(code/40)^2 mm/h over the 3 h ending at the step'},
-                   'source': 'ECMWF IFS HRES open data (CC BY 4.0): 2-m temperature and total precipitation at 0.25°, every 3 h to 144 h'}
+                   'enc': {'t': 'code/2-60 °C', 'r': '(code/40)^2 mm/h over the 3 h ending at the step', 'u': '(code-127)/2 m/s', 'v': '(code-127)/2 m/s'}, 'wind': True,
+                   'source': 'ECMWF IFS HRES open data (CC BY 4.0): 2-m temperature, total precipitation and 10-m wind at 0.25°, every 3 h to 144 h'}
         with open(lp + '.tmp', 'w') as f:
             json.dump(L, f, separators=(',', ':'))
         os.replace(lp + '.tmp', lp)

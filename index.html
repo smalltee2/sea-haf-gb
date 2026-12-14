@@ -133,7 +133,7 @@ input[type=range]{accent-color:var(--accent)}
 .day[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 .day b{display:block;font-size:12px}.day .dv{display:block;font-size:17px;font-weight:800;margin:3px auto;border-radius:7px;padding:1px 0;max-width:52px}.day small{display:block;color:var(--muted);font-size:11px}
 .chart{width:100%;height:150px;display:block;cursor:pointer;touch-action:pan-y}
-.wxnow{display:flex;gap:14px;align-items:baseline;margin:0 0 6px}.wxnow b{font-size:20px}.day .wx{font-size:11px;color:var(--ink);margin-top:2px}
+.wxnow{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;margin:0 0 6px}.wxnow b{font-size:20px}.day .wx{font-size:11px;color:var(--ink);margin-top:2px}
 .chart text{fill:var(--muted);font-size:10.5px}
 .readout{font-size:12px;color:var(--muted);min-height:18px}
 details summary{cursor:pointer;font-weight:650;font-size:13px}
@@ -253,7 +253,7 @@ table.aqi i{display:inline-block;width:12px;height:12px;border-radius:3px;vertic
 
 <div class="pop solid" id="pop" hidden role="dialog" aria-labelledby="popT">
   <h3 id="layT"></h3>
-  <div class="seg" id="layRow" role="group"><button type="button" data-lay="pm" aria-pressed="false"></button><button type="button" data-lay="rain" aria-pressed="false"></button><button type="button" data-lay="temp" aria-pressed="false"></button></div>
+  <div class="seg" id="layRow" role="group"><button type="button" data-lay="pm" aria-pressed="false"></button><button type="button" data-lay="rain" aria-pressed="false"></button><button type="button" data-lay="temp" aria-pressed="false"></button><button type="button" data-lay="wind" aria-pressed="false"></button></div>
   <p class="small muted" id="layNote" style="margin:6px 0 0"></p>
   <h3 id="popT"></h3>
   <div class="grid2" id="regList" style="margin-top:0"></div>
@@ -379,7 +379,7 @@ const T = (en, th) => (LANG === 'th' ? th : en);
 const LOC = () => (LANG === 'th' ? 'th-TH' : 'en-GB');
 const S = { L: null, step: 0, maps: new Map(), tiles: new Map(), stRegions: new Map(), res: store.get('gb.grid') || 'auto', ntiles: new Map(), xtiles: new Map(), dimg: new Map(), ds: null,
   cur: null, sel: null, here: null, playing: null, speed: 1, tz: store.get('gb.tz') === 'utc' ? 'utc' : 'local', stOn: store.get('gb.st') !== '0',
-  op: Math.min(95, Math.max(30, +(store.get('gb.op') || 68))), lay: ['rain', 'temp'].includes(store.get('gb.lay')) ? store.get('gb.lay') : 'pm', wmaps: new Map(), wimg: new Map(), wcur: null, ser: null, serState: 'none', unit: store.get('gb.unit') === 'ug' ? 'ug' : 'aqi' };
+  op: Math.min(95, Math.max(30, +(store.get('gb.op') || 68))), lay: ['rain', 'temp', 'wind'].includes(store.get('gb.lay')) ? store.get('gb.lay') : 'pm', wmaps: new Map(), wimg: new Map(), wcur: null, ser: null, serState: 'none', unit: store.get('gb.unit') === 'ug' ? 'ug' : 'aqi' };
 const TZ = () => (S.tz === 'utc' ? 'UTC' : undefined);
 const browserUTC = new Date().getTimezoneOffset() === 0 && new Date(2026, 6, 1).getTimezoneOffset() === 0;
 const fmt = v => (v == null ? '–' : v < 10 ? v.toFixed(1) : String(Math.round(v)));
@@ -494,10 +494,13 @@ const curAt = (lat, lng) => { if (!S.cur) return null; const [j, i] = cellOf(lat
 const WX0 = () => (S.L && S.L.wx) || null;
 const tDec = c => (c === 255 ? null : c / 2 - 60), rDec = c => (c === 255 ? null : (c / 40) ** 2);
 const T_ST = [[-40, '#3b0f70'], [-25, '#3049b8'], [-10, '#2f8fd8'], [0, '#9fdcef'], [10, '#7fca8a'], [20, '#efe15a'], [27, '#f6a23f'], [33, '#e4512f'], [40, '#a3123a'], [50, '#4a0b28']];
+const W_ST = [[0, '#dfeaf5'], [2, '#a9d6ea'], [5, '#6cc39a'], [8, '#ecd44a'], [11, '#f0963a'], [15, '#dd4a2f'], [20, '#a11c5c'], [30, '#5b0f5e']];
+const uDec = c => (c === 255 ? null : (c - 127) / 2);
 const R_ST = [[0.1, '#9ccff2'], [0.5, '#4f9fe3'], [1, '#2459d6'], [2, '#1f9d55'], [5, '#f2c418'], [10, '#f2711c'], [20, '#d61f1f'], [40, '#9c1aa8']];
 const hexRGB = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 function rampAt(st, v) { if (v <= st[0][0]) return hexRGB(st[0][1]); for (let i = 1; i < st.length; i++) if (v <= st[i][0]) { const f = (v - st[i - 1][0]) / (st[i][0] - st[i - 1][0]), a = hexRGB(st[i - 1][1]), b = hexRGB(st[i][1]); return a.map((x, k) => Math.round(x + (b[k] - x) * f)); } return hexRGB(st[st.length - 1][1]); }
-const TLUT = new Uint8ClampedArray(256 * 4), RLUT = new Uint8ClampedArray(256 * 4);
+const TLUT = new Uint8ClampedArray(256 * 4), RLUT = new Uint8ClampedArray(256 * 4), WLUT = new Uint8ClampedArray(256 * 4);   // WLUT: by speed × 4 (m/s)
+for (let c = 0; c < 256; c++) WLUT.set([...rampAt(W_ST, c / 4), 185], c * 4);
 for (let c = 0; c < 255; c++) { TLUT.set([...rampAt(T_ST, tDec(c)), 200], c * 4); const r = rDec(c); if (r >= 0.1) { const k = R_ST.findLastIndex(x => r >= x[0]); RLUT.set([...hexRGB(R_ST[k][1]), r < 0.5 ? 170 : 225], c * 4); } }
 function wCodes(kind, k) {
   const w = WX0(), key = kind + k; if (!S.wmaps.has(key)) S.wmaps.set(key, inflate(w.dir + kind + String(k).padStart(2, '0') + '.bin').catch(e => { S.wmaps.delete(key); throw e; })); return S.wmaps.get(key);
@@ -508,16 +511,26 @@ async function wxMap(t) {
   const tm = w.times, h = (t - tm[0]) / 3 / 3600e3; let codes;
   if (S.lay === 'temp') { const k = Math.floor(h), f = h - k; if (k < 0 || k >= tm.length || (k === tm.length - 1 && f > 0)) return null;
     const a = await wCodes('t', k); if (f === 0) codes = a; else { const b = await wCodes('t', k + 1); codes = new Uint8Array(a.length); for (let i = 0; i < a.length; i++) codes[i] = a[i] === 255 || b[i] === 255 ? 255 : Math.round(a[i] * (1 - f) + b[i] * f); } }
+  else if (S.lay === 'wind') { if (!w.wind) return null; const k = Math.floor(h), f = h - k; if (k < 0 || k >= tm.length || (k === tm.length - 1 && f > 0)) return null;
+    // the components are interpolated in time (a vector), the colour is the speed
+    const bl = async c => { const a = await wCodes(c, k); if (f === 0) return a; const b = await wCodes(c, k + 1), o = new Uint8Array(a.length); for (let i = 0; i < a.length; i++) o[i] = a[i] === 255 || b[i] === 255 ? 255 : Math.round(a[i] * (1 - f) + b[i] * f); return o; };
+    const [u, v] = await Promise.all([bl('u'), bl('v')]); codes = { u, v }; }
   else { const k = Math.ceil(h - 1e-9); if (k < 1 || k >= tm.length) return null; codes = await wCodes('r', k); }
   const G = w.grid, cv = document.createElement('canvas'); cv.width = G.nx; cv.height = G.ny; const ctx = cv.getContext('2d'), im = ctx.createImageData(G.nx, G.ny), LU = S.lay === 'temp' ? TLUT : RLUT;
-  for (let i = 0; i < codes.length; i++) im.data.set(LU.subarray(codes[i] * 4, codes[i] * 4 + 4), i * 4);
+  if (S.lay === 'wind') { const { u, v } = codes; for (let i = 0; i < u.length; i++) { if (u[i] === 255 || v[i] === 255) continue; const q = Math.min(255, Math.round(Math.hypot(u[i] - 127, v[i] - 127) * 2)); im.data.set(WLUT.subarray(q * 4, q * 4 + 4), i * 4); } }
+  else for (let i = 0; i < codes.length; i++) im.data.set(LU.subarray(codes[i] * 4, codes[i] * 4 + 4), i * 4);
   ctx.putImageData(im, 0, 0); const o = { codes, img: cv }; if (S.wimg.size > 30) S.wimg.clear(); S.wimg.set(key, o); return o;
 }
 // the weather value at a point from the map shown (no fetch)
 const wxAtMap = (lat, lng) => { const w = WX0(); if (!w || !S.wcur) return null; const G = w.grid, L0 = ((((lng + 180) % 360) + 360) % 360) - 180;
-  const j = Math.min(G.ny - 1, Math.max(0, Math.round((lat - G.lat0) / G.dlat))), i = ((Math.round((L0 - G.lon0) / G.dlon) % G.nx) + G.nx) % G.nx, c = S.wcur[j * G.nx + i];
-  return S.lay === 'temp' ? tDec(c) : rDec(c); };
-const wxFmt = v => (v == null ? T('No value', 'ไม่มีค่า') : S.lay === 'temp' ? v.toFixed(1) + ' °C' : v < 0.1 ? T('No rain', 'ไม่มีฝน') : (v < 10 ? v.toFixed(1) : Math.round(v)) + T(' mm/h', ' มม./ชม.'));
+  const j = Math.min(G.ny - 1, Math.max(0, Math.round((lat - G.lat0) / G.dlat))), i = ((Math.round((L0 - G.lon0) / G.dlon) % G.nx) + G.nx) % G.nx;
+  if (S.lay === 'wind') { const u = uDec(S.wcur.u[j * G.nx + i]), v = uDec(S.wcur.v[j * G.nx + i]); return u == null || v == null ? null : [u, v]; }
+  const c = S.wcur[j * G.nx + i]; return S.lay === 'temp' ? tDec(c) : rDec(c); };
+// direction the wind comes from, as a compass point
+const DIRS = [['N', 'เหนือ'], ['NE', 'ตะวันออกเฉียงเหนือ'], ['E', 'ตะวันออก'], ['SE', 'ตะวันออกเฉียงใต้'], ['S', 'ใต้'], ['SW', 'ตะวันตกเฉียงใต้'], ['W', 'ตะวันตก'], ['NW', 'ตะวันตกเฉียงเหนือ']];
+const fromDir = deg => T(...DIRS[Math.round(((deg % 360) + 360) % 360 / 45) % 8]);
+const windTxt = (sp, deg) => `${sp.toFixed(1)} ${T('m/s', 'ม./วิ.')} ${T('from', 'จากทิศ')} ${fromDir(deg)}`;
+const wxFmt = v => (v == null ? T('No value', 'ไม่มีค่า') : S.lay === 'wind' ? windTxt(Math.hypot(v[0], v[1]), Math.atan2(-v[0], -v[1]) * 180 / Math.PI) : S.lay === 'temp' ? v.toFixed(1) + ' °C' : v < 0.1 ? T('No rain', 'ไม่มีฝน') : (v < 10 ? v.toFixed(1) : Math.round(v)) + T(' mm/h', ' มม./ชม.'));
 // US EPA NowCast for PM2.5 (the hourly AQI of AirNow): the last 12 hours weighted w^i (i hours ago), w = min/max of those
 // hours but at least 0.5; at least 2 of the 3 newest hours must be there. vals[0] is the newest hour. The US AQI is defined for
 // 24-h means, so on this page an hour's AQI is the NowCast of the model hours up to it (owner, 14 Dec 2026), never the AQI of
@@ -657,6 +670,7 @@ const GridLayer = L.Layer.extend({
         if (x1 < 0 || x0 > sz.x) continue; ctx.drawImage(img, 0, j, G.nx, 1, x0, yN, x1 - x0, yS - yN); }
     }
     if (S.lay === 'pm') this.drawDetail(m, ctx);
+    else if (S.lay === 'wind' && S.wcur) drawArrows(m, ctx, sz);
   },
   async drawDetail(m, ctx) {
     const tiles = tilesInView(m), step = S.step, res = RES(), gen = (this._gen = (this._gen || 0) + 1); if (!tiles || S.lay !== 'pm') return;
@@ -677,6 +691,17 @@ const GridLayer = L.Layer.extend({
   },
 });
 const grid = new GridLayer().addTo(map);
+// wind arrows: one every 44 px of the window, pointing where the air goes, longer with the speed
+function drawArrows(m, ctx, sz) {
+  const d = 44, ink = isDark() ? 'rgba(255,255,255,.85)' : 'rgba(16,24,40,.8)'; ctx.strokeStyle = ink; ctx.fillStyle = ink; ctx.lineWidth = 1.4;
+  for (let y = d / 2; y < sz.y; y += d) for (let x = d / 2; x < sz.x; x += d) {
+    const ll = m.containerPointToLatLng([x, y]); if (Math.abs(ll.lat) > 85) continue; const w = wxAtMap(ll.lat, ll.lng); if (!w) continue;
+    const sp = Math.hypot(w[0], w[1]); if (sp < 0.5) continue; const L = Math.min(18, 6 + sp * 1.1), ux = w[0] / sp, uy = -w[1] / sp;
+    const x0 = x - ux * L / 2, y0 = y - uy * L / 2, x1 = x + ux * L / 2, y1 = y + uy * L / 2;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1 - ux * 5 - uy * 3, y1 - uy * 5 + ux * 3); ctx.lineTo(x1 - ux * 5 + uy * 3, y1 - uy * 5 - ux * 3); ctx.closePath(); ctx.fill();
+  }
+}
 // ---- coasts and borders drawn over the PM2.5 layer, so the continents stay readable under a plume (Natural Earth:
 // geo/w110.json for the world, geo/w50.json at zoom 5 and closer; each loaded once)
 map.createPane('lines').style.zIndex = 420; map.getPane('lines').style.pointerEvents = 'none';
@@ -858,9 +883,9 @@ function chart(svg, ser, tm, lng) {   // ser: the series as shown (NowCast for t
 const WX = new Map();
 function wxAt(lat, lng) {
   const key = lat.toFixed(2) + ',' + lng.toFixed(2);
-  if (!WX.has(key)) WX.set(key, fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lng.toFixed(3)}&hourly=temperature_2m,precipitation&models=ecmwf_ifs&timeformat=unixtime&timezone=GMT&past_days=1&forecast_days=6`)
+  if (!WX.has(key)) WX.set(key, fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lng.toFixed(3)}&hourly=temperature_2m,precipitation,wind_speed_10m,wind_direction_10m&models=ecmwf_ifs&wind_speed_unit=ms&timeformat=unixtime&timezone=GMT&past_days=1&forecast_days=6`)
     .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-    .then(j => { const h = j.hourly, m = new Map(); h.time.forEach((t, k) => m.set(t * 1000, [h.temperature_2m[k], h.precipitation[k]])); return { m, elev: j.elevation }; })
+    .then(j => { const h = j.hourly, m = new Map(); h.time.forEach((t, k) => m.set(t * 1000, [h.temperature_2m[k], h.precipitation[k], h.wind_speed_10m ? h.wind_speed_10m[k] : null, h.wind_direction_10m ? h.wind_direction_10m[k] : null])); return { m, elev: j.elevation }; })
     .catch(e => { WX.delete(key); throw e; }));
   return WX.get(key);
 }
@@ -886,7 +911,7 @@ function wxChart(svg, wx, tm) {
 function fillWx(W, tm) {
   const el = $('dWx'); if (!el) return;
   const wx = tm.map(t => W.m.get(t) || null), q = wx[S.step];
-  el.innerHTML = `<div class="wxnow tnum"><span><b>${fmtTC(q && q[0])}</b></span><span>${T('rain', 'ฝน')} <b>${fmtMM(q && q[1])}</b>${T(' in the hour', ' ในชั่วโมงนั้น')}</span></div>
+  el.innerHTML = `<div class="wxnow tnum"><span><b>${fmtTC(q && q[0])}</b></span><span>${T('rain', 'ฝน')} <b>${fmtMM(q && q[1])}</b>${T(' in the hour', ' ในชั่วโมงนั้น')}</span>${q && q[2] != null ? `<span>${T('wind', 'ลม')} <b>${esc(windTxt(q[2], q[3]))}</b></span>` : ''}</div>
     <svg class="chart" id="dWxC" role="img" style="height:130px"></svg>
     <p class="small muted" style="margin:4px 0 0">${T(`ECMWF IFS HRES (9 km, hourly) through Open-Meteo, the weather model SEA-HAF uses; the temperature is adjusted to the height of the point${W.elev != null ? ` (${Math.round(W.elev)} m)` : ''}. Raw model.`, `ECMWF IFS HRES (9 กม. รายชั่วโมง) ผ่าน Open-Meteo แบบจำลองอากาศเดียวกับที่ SEA-HAF ใช้ อุณหภูมิปรับตามความสูงของจุด${W.elev != null ? ` (${Math.round(W.elev)} ม.)` : ''} เป็นค่าแบบจำลองดิบ`)}</p>`;
   wxChart($('dWxC'), wx, tm);
@@ -1065,11 +1090,11 @@ async function setUnit(u) { if (u === S.unit) return; S.unit = u; store.set('gb.
 function scaleTicks() {
   $('unitSeg').hidden = S.lay !== 'pm';
   if (S.lay !== 'pm') {
-    const tt = S.lay === 'temp', cols = tt ? [-20, -5, 5, 15, 25, 35].map(v => rampAt(T_ST, v)) : R_ST.slice(0, 6).map(x => hexRGB(x[1]));
+    const tt = S.lay === 'temp', ww = S.lay === 'wind', cols = tt ? [-20, -5, 5, 15, 25, 35].map(v => rampAt(T_ST, v)) : ww ? [1, 3.5, 6.5, 9.5, 13, 18].map(v => rampAt(W_ST, v)) : R_ST.slice(0, 6).map(x => hexRGB(x[1]));
     $('scaleBar').innerHTML = cols.map(c => `<i style="background:rgb(${c.join(',')})"></i>`).join('');
-    const tk = tt ? ['', '-10', '0', '10', '20', '30', '°C'] : ['0.1', '0.5', '1', '2', '5', '10', T('mm/h', 'มม./ชม.')];
+    const tk = tt ? ['', '-10', '0', '10', '20', '30', '°C'] : ww ? ['0', '2', '5', '8', '11', '15', T('m/s', 'ม./วิ.')] : ['0.1', '0.5', '1', '2', '5', '10', T('mm/h', 'มม./ชม.')];
     $('scaleTicks').innerHTML = tk.map((x, k) => `<span style="left:${(k * 100 / 6).toFixed(2)}%">${x}</span>`).join('');
-    $('scale').title = !S.wcur ? T('No ECMWF data for this time', 'ไม่มีข้อมูล ECMWF ของเวลานี้') : tt ? T('2-m temperature, ECMWF IFS (°C)', 'อุณหภูมิที่ 2 ม. ECMWF IFS (°C)') : T('Rain, mean of the 3 h, ECMWF IFS (mm/h)', 'ฝน ค่าเฉลี่ย 3 ชม. ECMWF IFS (มม./ชม.)');
+    $('scale').title = !S.wcur ? T('No ECMWF data for this time', 'ไม่มีข้อมูล ECMWF ของเวลานี้') : tt ? T('2-m temperature, ECMWF IFS (°C)', 'อุณหภูมิที่ 2 ม. ECMWF IFS (°C)') : ww ? T('10-m wind speed, ECMWF IFS (m/s); arrows show where the air goes', 'ความเร็วลมที่ 10 ม. ECMWF IFS (ม./วิ.) ลูกศรชี้ทิศที่ลมพัดไป') : T('Rain, mean of the 3 h, ECMWF IFS (mm/h)', 'ฝน ค่าเฉลี่ย 3 ชม. ECMWF IFS (มม./ชม.)');
     return; }
   $('scaleBar').innerHTML = BANDS.map(b => `<i style="background:${b[2]}"></i>`).join('');
   $('scaleTicks').innerHTML = (AQ() ? ['0', '50', '100', '150', '200', '300', '500'] : ['0', '9.0', '35.4', '55.4', '125.4', '225.4', '']).map((x, k) => `<span style="left:${(k * 100 / 6).toFixed(2)}%">${x}</span>`).join('');
@@ -1086,8 +1111,8 @@ function regList() {
 // layer: PM2.5 (GEOS-FP), rain or temperature (ECMWF IFS)
 function layNote() {
   const w = WX0(); $('layNote').textContent = S.lay === 'pm' ? '' : !w ? T('No ECMWF run yet.', 'ยังไม่มีข้อมูลรอบ ECMWF') :
-    T(`ECMWF IFS HRES open data, run ${w.run.slice(6, 8)}/${w.run.slice(4, 6)} ${w.run.slice(8)} UTC, 0.25° (about 28 km), every 3 h to 6 days: ${S.lay === 'temp' ? 'temperature at 2 m, interpolated to the hour shown' : 'rain, the mean rate of the 3 hours holding the hour shown'}. Raw model. The place panel has the hourly 9-km values.`,
-      `ECMWF IFS HRES open data รอบ ${w.run.slice(6, 8)}/${w.run.slice(4, 6)} ${w.run.slice(8)} UTC กริด 0.25° (ราว 28 กม.) ทุก 3 ชม. ถึง 6 วัน: ${S.lay === 'temp' ? 'อุณหภูมิที่ 2 ม. ประมาณค่าเป็นรายชั่วโมงที่แสดง' : 'ฝน อัตราเฉลี่ยของช่วง 3 ชม. ที่มีชั่วโมงที่แสดง'} เป็นค่าแบบจำลองดิบ ค่ารายชั่วโมง 9 กม. ดูได้ในแผงข้อมูลของแต่ละจุด`);
+    T(`ECMWF IFS HRES open data, run ${w.run.slice(6, 8)}/${w.run.slice(4, 6)} ${w.run.slice(8)} UTC, 0.25° (about 28 km), every 3 h to 6 days: ${S.lay === 'wind' ? (w.wind ? 'wind at 10 m, interpolated to the hour shown; arrows point where the air goes' : 'no wind in this run yet') : S.lay === 'temp' ? 'temperature at 2 m, interpolated to the hour shown' : 'rain, the mean rate of the 3 hours holding the hour shown'}. Raw model. The place panel has the hourly 9-km values.`,
+      `ECMWF IFS HRES open data รอบ ${w.run.slice(6, 8)}/${w.run.slice(4, 6)} ${w.run.slice(8)} UTC กริด 0.25° (ราว 28 กม.) ทุก 3 ชม. ถึง 6 วัน: ${S.lay === 'wind' ? (w.wind ? 'ลมที่ 10 ม. ประมาณค่าเป็นรายชั่วโมงที่แสดง ลูกศรชี้ทิศที่ลมพัดไป' : 'รอบนี้ยังไม่มีข้อมูลลม') : S.lay === 'temp' ? 'อุณหภูมิที่ 2 ม. ประมาณค่าเป็นรายชั่วโมงที่แสดง' : 'ฝน อัตราเฉลี่ยของช่วง 3 ชม. ที่มีชั่วโมงที่แสดง'} เป็นค่าแบบจำลองดิบ ค่ารายชั่วโมง 9 กม. ดูได้ในแผงข้อมูลของแต่ละจุด`);
 }
 function setLay(l) {
   S.lay = l; store.set('gb.lay', l); for (const b of $('layRow').children) b.setAttribute('aria-pressed', String(b.dataset.lay === l));
@@ -1101,7 +1126,7 @@ function setRes(r) {
   resNote(); if (r === '9' && (map.getZoom() >= 5 || !$('pop').hidden)) dsMeta().then(resNote); grid.draw();
   if (S.sel && !$('drawer').hidden) openPlace(S.sel);
 }
-const resBadge = () => { const r = RES(); $('resBadge').textContent = S.lay === 'rain' ? T('Rain', 'ฝน') : S.lay === 'temp' ? T('Temp.', 'อุณหภูมิ') : r === '9' ? T('9 km*', '9 กม.*') : r + T(' km', ' กม.'); popFoot(); };
+const resBadge = () => { const r = RES(); $('resBadge').textContent = S.lay === 'rain' ? T('Rain', 'ฝน') : S.lay === 'temp' ? T('Temp.', 'อุณหภูมิ') : S.lay === 'wind' ? T('Wind', 'ลม') : r === '9' ? T('9 km*', '9 กม.*') : r + T(' km', ' กม.'); popFoot(); };
 map.on('zoomend', resBadge);
 for (const b of $('resRow').children) b.onclick = () => setRes(b.dataset.res);
 map.on('moveend', resNote);
@@ -1153,8 +1178,8 @@ function aboutHTML() {
   <p class="small muted">${T('In the AQI unit the city strip, the ranking and My place show the NowCast AQI (0–500) of the raw model hours up to the time shown, as AirNow does for its hourly AQI. WHO 2021 guideline for the 24-h mean: 15 µg/m³ (drawn in the chart of a place in the µg/m³ unit).', 'ในหน่วย AQI แถบเมือง อันดับเมือง และที่ของฉัน แสดง NowCast AQI (0–500) จากค่าแบบจำลองดิบของชั่วโมงก่อนหน้าจนถึงเวลาที่แสดง แบบเดียวกับ AQI รายชั่วโมงของ AirNow ค่าแนะนำ WHO 2021 สำหรับค่าเฉลี่ย 24 ชม.: 15 µg/m³ (มีเส้นในกราฟของแต่ละจุดเมื่อเลือกหน่วย µg/m³)')}</p>
   <p>${T('For mainland Southeast Asia, the corrected hourly forecast is on', 'สำหรับเอเชียตะวันออกเฉียงใต้ภาคพื้นทวีป พยากรณ์รายชั่วโมงที่ปรับแก้แล้วอยู่ที่')} <a href="https://sea-haf.pages.dev">SEA-HAF</a>.</p>
   <h3>${T('Sources', 'ที่มาของข้อมูล')}</h3>
-  <p class="small muted">${T('PM2.5: NASA GMAO GEOS-FP. Weather of a place (temperature, rain): ECMWF IFS HRES through the Open-Meteo forecast API (open-meteo.com, CC BY 4.0); rain and temperature layers: ECMWF IFS HRES open data (CC BY 4.0). Stations: OpenAQ (values as reported by the providers, under their licences). 9-km inputs: GHS-POP R2023A (European Commission JRC, CC BY 4.0); ETOPO 2022 (NOAA NCEI); VIIRS Black Marble night lights (NASA, via GIBS); VIIRS aerosol optical depth JRR-AOD (NOAA, NOAA Open Data Dissemination on AWS). Base map © Esri, HERE, Garmin, © OpenStreetMap contributors. Coastlines and borders: Natural Earth (public domain), via world-atlas. Map library: Leaflet.',
-    'PM2.5: NASA GMAO GEOS-FP อากาศของแต่ละจุด (อุณหภูมิ ฝน): ECMWF IFS HRES ผ่าน Open-Meteo forecast API (open-meteo.com, CC BY 4.0) ชั้นแผนที่ฝนและอุณหภูมิ: ECMWF IFS HRES open data (CC BY 4.0) สถานี: OpenAQ (ค่าตามที่ผู้ให้ข้อมูลรายงาน ภายใต้สัญญาอนุญาตของผู้ให้ข้อมูล) ข้อมูลสำหรับ 9 กม.: GHS-POP R2023A (European Commission JRC, CC BY 4.0); ETOPO 2022 (NOAA NCEI); แสงกลางคืน VIIRS Black Marble (NASA ผ่าน GIBS); ความลึกเชิงแสงของฝุ่นละออง VIIRS JRR-AOD (NOAA, NOAA Open Data Dissemination บน AWS) แผนที่ฐาน © Esri, HERE, Garmin, © OpenStreetMap contributors เส้นชายฝั่งและพรมแดน: Natural Earth (สาธารณสมบัติ) ผ่าน world-atlas ไลบรารีแผนที่: Leaflet')}</p>`;
+  <p class="small muted">${T('PM2.5: NASA GMAO GEOS-FP. Weather of a place (temperature, rain, wind): ECMWF IFS HRES through the Open-Meteo forecast API (open-meteo.com, CC BY 4.0); rain, temperature and wind layers: ECMWF IFS HRES open data (CC BY 4.0). Stations: OpenAQ (values as reported by the providers, under their licences). 9-km inputs: GHS-POP R2023A (European Commission JRC, CC BY 4.0); ETOPO 2022 (NOAA NCEI); VIIRS Black Marble night lights (NASA, via GIBS); VIIRS aerosol optical depth JRR-AOD (NOAA, NOAA Open Data Dissemination on AWS). Base map © Esri, HERE, Garmin, © OpenStreetMap contributors. Coastlines and borders: Natural Earth (public domain), via world-atlas. Map library: Leaflet.',
+    'PM2.5: NASA GMAO GEOS-FP อากาศของแต่ละจุด (อุณหภูมิ ฝน ลม): ECMWF IFS HRES ผ่าน Open-Meteo forecast API (open-meteo.com, CC BY 4.0) ชั้นแผนที่ฝน อุณหภูมิ และลม: ECMWF IFS HRES open data (CC BY 4.0) สถานี: OpenAQ (ค่าตามที่ผู้ให้ข้อมูลรายงาน ภายใต้สัญญาอนุญาตของผู้ให้ข้อมูล) ข้อมูลสำหรับ 9 กม.: GHS-POP R2023A (European Commission JRC, CC BY 4.0); ETOPO 2022 (NOAA NCEI); แสงกลางคืน VIIRS Black Marble (NASA ผ่าน GIBS); ความลึกเชิงแสงของฝุ่นละออง VIIRS JRR-AOD (NOAA, NOAA Open Data Dissemination บน AWS) แผนที่ฐาน © Esri, HERE, Garmin, © OpenStreetMap contributors เส้นชายฝั่งและพรมแดน: Natural Earth (สาธารณสมบัติ) ผ่าน world-atlas ไลบรารีแผนที่: Leaflet')}</p>`;
 }
 let aboutFrom = null;
 function openAbout() { aboutFrom = document.activeElement; $('aboutBody').innerHTML = aboutHTML(); $('about').hidden = false; $('aboutX').focus(); }
@@ -1191,7 +1216,7 @@ function texts() {
   $('btnRefresh').title = T('Reload the latest data', 'โหลดข้อมูลล่าสุดอีกครั้ง'); $('btnRefresh').setAttribute('aria-label', T('Refresh', 'รีเฟรช'));
   $('layersT').textContent = T('Layers', 'ชั้นข้อมูล'); $('btnLayers').setAttribute('aria-label', T('Layers and places', 'ชั้นข้อมูลและสถานที่'));
   $('layT').textContent = T('Map layer', 'ชั้นแผนที่'); $('layRow').setAttribute('aria-label', T('Map layer', 'ชั้นแผนที่'));
-  { const [a, b, c] = $('layRow').children; a.textContent = 'PM2.5'; b.textContent = T('Rain', 'ฝน'); c.textContent = T('Temperature', 'อุณหภูมิ');
+  { const [a, b, c, d] = $('layRow').children; a.textContent = 'PM2.5'; b.textContent = T('Rain', 'ฝน'); c.textContent = T('Temp.', 'อุณหภูมิ'); d.textContent = T('Wind', 'ลม');
     for (const x of $('layRow').children) x.setAttribute('aria-pressed', String(x.dataset.lay === S.lay)); } layNote();
   $('popT').textContent = T('Go to a region', 'ไปยังภูมิภาค');
   $('gridT').textContent = T('Grid', 'ขนาดกริด'); $('resRow').setAttribute('aria-label', T('Grid size', 'ขนาดช่องกริด'));

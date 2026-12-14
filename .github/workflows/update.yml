@@ -52,9 +52,9 @@ jobs:
         id: geos
         timeout-minutes: 50
         run: node scripts/geos_global.mjs ${{ inputs.force && '--force' || '' }}
-      # rain and 2-m temperature layers (owner, 14 Dec 2026): ECMWF IFS HRES open data, 0.25°, every 3 h to 144 h, the newest
+      # rain, 2-m temperature and 10-m wind layers (owner, 14 Dec 2026): ECMWF IFS HRES open data, 0.25°, every 3 h to 144 h, the newest
       # complete 00/12 UTC run (scripts/ecmwf_global.py, pygrib; never fails the job), into data/w/ and latest.json "wx"
-      - name: ECMWF rain and temperature
+      - name: ECMWF rain, temperature and wind
         timeout-minutes: 20
         continue-on-error: true
         run: python3 scripts/ecmwf_global.py

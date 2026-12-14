@@ -28,9 +28,9 @@ Southeast Asia with corrected forecasts.
   by the page for the place opened only (no key, nothing in the pipeline, not on the map); the day cards add the day's highest /
   lowest temperature and rain. Raw model; Open-Meteo adjusts the temperature to the height of the point.
 
-- **Rain and temperature layers (owner, 14 Dec 2026):** Layers → Map layer. ECMWF IFS HRES open data (CC BY 4.0), the newest
+- **Rain, temperature and wind layers (owner, 14 Dec 2026):** Layers → Map layer. ECMWF IFS HRES open data (CC BY 4.0), the newest
   complete 00/12 UTC run, 0.25° (about 28 km), every 3 h to 144 h (`scripts/ecmwf_global.py`, `w/<run>/`: one byte per cell,
-  temperature in 0.5 °C, rain as 40·√(mm/h)). The temperature is interpolated in time to the hour shown; the rain is the mean
+  temperature in 0.5 °C, rain as 40·√(mm/h), 10-m wind components u, v in 0.5 m/s; the map colours the speed and draws arrows). The temperature is interpolated in time to the hour shown; the rain is the mean
   rate of the 3 h holding it. Raw model; the place panel keeps the hourly 9-km values from Open-Meteo.
 
 ## Limits
