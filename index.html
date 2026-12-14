@@ -252,6 +252,9 @@ table.aqi i{display:inline-block;width:12px;height:12px;border-radius:3px;vertic
 </div>
 
 <div class="pop solid" id="pop" hidden role="dialog" aria-labelledby="popT">
+  <h3 id="layT"></h3>
+  <div class="seg" id="layRow" role="group"><button type="button" data-lay="pm" aria-pressed="false"></button><button type="button" data-lay="rain" aria-pressed="false"></button><button type="button" data-lay="temp" aria-pressed="false"></button></div>
+  <p class="small muted" id="layNote" style="margin:6px 0 0"></p>
   <h3 id="popT"></h3>
   <div class="grid2" id="regList" style="margin-top:0"></div>
   <h3 id="gridT"></h3>
@@ -376,7 +379,7 @@ const T = (en, th) => (LANG === 'th' ? th : en);
 const LOC = () => (LANG === 'th' ? 'th-TH' : 'en-GB');
 const S = { L: null, step: 0, maps: new Map(), tiles: new Map(), stRegions: new Map(), res: store.get('gb.grid') || 'auto', ntiles: new Map(), xtiles: new Map(), dimg: new Map(), ds: null,
   cur: null, sel: null, here: null, playing: null, speed: 1, tz: store.get('gb.tz') === 'utc' ? 'utc' : 'local', stOn: store.get('gb.st') !== '0',
-  op: Math.min(95, Math.max(30, +(store.get('gb.op') || 68))), ser: null, serState: 'none', unit: store.get('gb.unit') === 'ug' ? 'ug' : 'aqi' };
+  op: Math.min(95, Math.max(30, +(store.get('gb.op') || 68))), lay: ['rain', 'temp'].includes(store.get('gb.lay')) ? store.get('gb.lay') : 'pm', wmaps: new Map(), wimg: new Map(), wcur: null, ser: null, serState: 'none', unit: store.get('gb.unit') === 'ug' ? 'ug' : 'aqi' };
 const TZ = () => (S.tz === 'utc' ? 'UTC' : undefined);
 const browserUTC = new Date().getTimezoneOffset() === 0 && new Date(2026, 6, 1).getTimezoneOffset() === 0;
 const fmt = v => (v == null ? '–' : v < 10 ? v.toFixed(1) : String(Math.round(v)));
@@ -485,6 +488,36 @@ async function loadStep(k) {
 }
 // value of the 55-km map at the step shown (no fetch)
 const curAt = (lat, lng) => { if (!S.cur) return null; const [j, i] = cellOf(lat, lng); return decode(S.cur[j * GRID.nx + i]); };
+// ---- weather layers (owner, 14 Dec 2026): rain and 2-m temperature of ECMWF IFS HRES open data, 0.25°, every 3 h
+// (scripts/ecmwf_global.py; one byte per cell). The time shown is the GEOS-FP hour: the temperature is interpolated in time
+// between the 3-hourly steps, the rain is the mean rate of the 3 h interval holding that hour. Nothing is corrected
+const WX0 = () => (S.L && S.L.wx) || null;
+const tDec = c => (c === 255 ? null : c / 2 - 60), rDec = c => (c === 255 ? null : (c / 40) ** 2);
+const T_ST = [[-40, '#3b0f70'], [-25, '#3049b8'], [-10, '#2f8fd8'], [0, '#9fdcef'], [10, '#7fca8a'], [20, '#efe15a'], [27, '#f6a23f'], [33, '#e4512f'], [40, '#a3123a'], [50, '#4a0b28']];
+const R_ST = [[0.1, '#9ccff2'], [0.5, '#4f9fe3'], [1, '#2459d6'], [2, '#1f9d55'], [5, '#f2c418'], [10, '#f2711c'], [20, '#d61f1f'], [40, '#9c1aa8']];
+const hexRGB = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+function rampAt(st, v) { if (v <= st[0][0]) return hexRGB(st[0][1]); for (let i = 1; i < st.length; i++) if (v <= st[i][0]) { const f = (v - st[i - 1][0]) / (st[i][0] - st[i - 1][0]), a = hexRGB(st[i - 1][1]), b = hexRGB(st[i][1]); return a.map((x, k) => Math.round(x + (b[k] - x) * f)); } return hexRGB(st[st.length - 1][1]); }
+const TLUT = new Uint8ClampedArray(256 * 4), RLUT = new Uint8ClampedArray(256 * 4);
+for (let c = 0; c < 255; c++) { TLUT.set([...rampAt(T_ST, tDec(c)), 200], c * 4); const r = rDec(c); if (r >= 0.1) { const k = R_ST.findLastIndex(x => r >= x[0]); RLUT.set([...hexRGB(R_ST[k][1]), r < 0.5 ? 170 : 225], c * 4); } }
+function wCodes(kind, k) {
+  const w = WX0(), key = kind + k; if (!S.wmaps.has(key)) S.wmaps.set(key, inflate(w.dir + kind + String(k).padStart(2, '0') + '.bin').catch(e => { S.wmaps.delete(key); throw e; })); return S.wmaps.get(key);
+}
+// the weather map of the layer chosen at time t: { codes, img } or null where the run does not cover t
+async function wxMap(t) {
+  const w = WX0(); if (!w || S.lay === 'pm') return null; const key = S.lay + t; if (S.wimg.has(key)) return S.wimg.get(key);
+  const tm = w.times, h = (t - tm[0]) / 3 / 3600e3; let codes;
+  if (S.lay === 'temp') { const k = Math.floor(h), f = h - k; if (k < 0 || k >= tm.length || (k === tm.length - 1 && f > 0)) return null;
+    const a = await wCodes('t', k); if (f === 0) codes = a; else { const b = await wCodes('t', k + 1); codes = new Uint8Array(a.length); for (let i = 0; i < a.length; i++) codes[i] = a[i] === 255 || b[i] === 255 ? 255 : Math.round(a[i] * (1 - f) + b[i] * f); } }
+  else { const k = Math.ceil(h - 1e-9); if (k < 1 || k >= tm.length) return null; codes = await wCodes('r', k); }
+  const G = w.grid, cv = document.createElement('canvas'); cv.width = G.nx; cv.height = G.ny; const ctx = cv.getContext('2d'), im = ctx.createImageData(G.nx, G.ny), LU = S.lay === 'temp' ? TLUT : RLUT;
+  for (let i = 0; i < codes.length; i++) im.data.set(LU.subarray(codes[i] * 4, codes[i] * 4 + 4), i * 4);
+  ctx.putImageData(im, 0, 0); const o = { codes, img: cv }; if (S.wimg.size > 30) S.wimg.clear(); S.wimg.set(key, o); return o;
+}
+// the weather value at a point from the map shown (no fetch)
+const wxAtMap = (lat, lng) => { const w = WX0(); if (!w || !S.wcur) return null; const G = w.grid, L0 = ((((lng + 180) % 360) + 360) % 360) - 180;
+  const j = Math.min(G.ny - 1, Math.max(0, Math.round((lat - G.lat0) / G.dlat))), i = ((Math.round((L0 - G.lon0) / G.dlon) % G.nx) + G.nx) % G.nx, c = S.wcur[j * G.nx + i];
+  return S.lay === 'temp' ? tDec(c) : rDec(c); };
+const wxFmt = v => (v == null ? T('No value', 'ไม่มีค่า') : S.lay === 'temp' ? v.toFixed(1) + ' °C' : v < 0.1 ? T('No rain', 'ไม่มีฝน') : (v < 10 ? v.toFixed(1) : Math.round(v)) + T(' mm/h', ' มม./ชม.'));
 // US EPA NowCast for PM2.5 (the hourly AQI of AirNow): the last 12 hours weighted w^i (i hours ago), w = min/max of those
 // hours but at least 0.5; at least 2 of the 3 newest hours must be there. vals[0] is the newest hour. The US AQI is defined for
 // 24-h means, so on this page an hour's AQI is the NowCast of the model hours up to it (owner, 14 Dec 2026), never the AQI of
@@ -600,7 +633,7 @@ const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/';
 const esriUrl = kind => `${ESRI}World_${isDark() ? 'Dark' : 'Light'}_Gray_${kind}/MapServer/tile/{z}/{y}/{x}`;
 map.createPane('labels').style.zIndex = 450; map.getPane('labels').style.pointerEvents = 'none';
 const base = L.tileLayer(esriUrl('Base'), { maxZoom: 16,
-  attribution: 'Base map &copy; <a href="https://www.esri.com">Esri</a>, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · PM2.5: <a href="https://gmao.gsfc.nasa.gov/GMAO_products/NRT_products.php">NASA GMAO GEOS-FP</a> · <a href="https://openaq.org">OpenAQ</a>' }).addTo(map);
+  attribution: 'Base map &copy; <a href="https://www.esri.com">Esri</a>, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · PM2.5: <a href="https://gmao.gsfc.nasa.gov/GMAO_products/NRT_products.php">NASA GMAO GEOS-FP</a> · <a href="https://openaq.org">OpenAQ</a> · Weather: <a href="https://www.ecmwf.int/en/forecasts/datasets/open-data">ECMWF</a>' }).addTo(map);
 const ref = L.tileLayer(esriUrl('Reference'), { maxZoom: 16, pane: 'labels' }).addTo(map);
 // the model layer: the one-pixel-per-cell image drawn row by row onto a canvas over the map, so each row lands on its own
 // Mercator latitude (an image overlay would stretch it linearly)
@@ -614,19 +647,19 @@ const GridLayer = L.Layer.extend({
     // cells drawn as blocks, no smoothing: a smoothed 1-row source bleeds into its transparent edge and leaves light seams
     ctx.imageSmoothingEnabled = false;
     const b = m.getBounds(), k0 = Math.floor((b.getWest() + 180) / 360) - 1, k1 = Math.floor((b.getEast() + 180) / 360) + 1;
-    const lonW = GRID.lon0 - GRID.dlon / 2, half = GRID.dlat / 2;
-    for (let j = 0; j < GRID.ny; j++) {
-      const lat = GRID.lat0 + j * GRID.dlat, n = Math.min(85.05, lat + half), s = Math.max(-85.05, lat - half); if (n <= s) continue;
+    const G = this.g || GRID, lonW = G.lon0 - G.dlon / 2, half = G.dlat / 2;
+    for (let j = 0; j < G.ny; j++) {
+      const lat = G.lat0 + j * G.dlat, n = Math.min(85.05, lat + half), s = Math.max(-85.05, lat - half); if (n <= s) continue;
       // whole pixels shared by neighbouring rows: no gap and no overlap, also where a row is under a pixel high (the world
       // view on a phone); such a row is drawn only when it reaches a new pixel
       const yN = Math.round(m.latLngToContainerPoint([n, 0]).y), yS = Math.round(m.latLngToContainerPoint([s, 0]).y); if (yS <= yN || yS < 0 || yN > sz.y) continue;
       for (let k = k0; k <= k1; k++) { const x0 = m.latLngToContainerPoint([lat, lonW + 360 * k]).x, x1 = m.latLngToContainerPoint([lat, lonW + 360 * (k + 1)]).x;
-        if (x1 < 0 || x0 > sz.x) continue; ctx.drawImage(img, 0, j, GRID.nx, 1, x0, yN, x1 - x0, yS - yN); }
+        if (x1 < 0 || x0 > sz.x) continue; ctx.drawImage(img, 0, j, G.nx, 1, x0, yN, x1 - x0, yS - yN); }
     }
-    this.drawDetail(m, ctx);
+    if (S.lay === 'pm') this.drawDetail(m, ctx);
   },
   async drawDetail(m, ctx) {
-    const tiles = tilesInView(m), step = S.step, res = RES(), gen = (this._gen = (this._gen || 0) + 1); if (!tiles) return;
+    const tiles = tilesInView(m), step = S.step, res = RES(), gen = (this._gen = (this._gen || 0) + 1); if (!tiles || S.lay !== 'pm') return;
     await Promise.all(tiles.map(async ([ty, tx, k]) => {
       let im; try { im = await detailImage(ty, tx, step, res); } catch (e) { return; }
       if (gen !== this._gen) return;            // the map moved or the step changed meanwhile
@@ -741,7 +774,9 @@ async function setStep(k) {
   $('btnNow').hidden = S.step === now;
   $('slider').setAttribute('aria-valuetext', fmtT(t));
   for (const b of $('tabs').children) b.setAttribute('aria-pressed', String(+b.dataset.day === dayKey(t)));
-  try { const m = await loadStep(S.step); if (S.step !== k && k >= 0 && k < tm.length) return; grid.img = m.img; S.cur = m.codes; grid.draw(); }
+  try { const m = await loadStep(S.step); if (S.step !== k && k >= 0 && k < tm.length) return; S.cur = m.codes;
+    if (S.lay === 'pm') { grid.g = GRID; grid.img = m.img; S.wcur = null; } else { const w = await wxMap(t).catch(() => null); if (S.step !== k && k >= 0 && k < tm.length) return; grid.g = WX0() ? WX0().grid : GRID; grid.img = w ? w.img : null; S.wcur = w ? w.codes : null; }
+    scaleTicks(); grid.draw(); }
   catch (e) { $('when').textContent = T('The map could not be loaded.', 'โหลดแผนที่ไม่สำเร็จ'); }
   loadStep(S.step + 1).catch(() => {});   // the next one ahead, for the next-step button and play
   { const want = S.step; await loadWin(want); if (S.step !== want) return; }
@@ -1027,7 +1062,17 @@ for (const b of $('unitSeg').children) b.onclick = () => setUnit(b.dataset.u);
 async function setUnit(u) { if (u === S.unit) return; S.unit = u; store.set('gb.unit', u); await loadWin(S.step); cityStrip(); scaleTicks(); placePill(); drawStations(); if (!$('drawer').hidden) renderDrawer(); }
 // numbers under the colour scale, at the edges of the six categories: the US AQI breakpoints (0-500) or their PM2.5
 // concentrations (US EPA 2024: 9.0, 35.4, 55.4, 125.4, 225.4 µg/m³; the top category is open-ended there), whichever unit is chosen beside it
-function scaleTicks() { $('scaleTicks').innerHTML = (AQ() ? ['0', '50', '100', '150', '200', '300', '500'] : ['0', '9.0', '35.4', '55.4', '125.4', '225.4', '']).map((x, k) => `<span style="left:${(k * 100 / 6).toFixed(2)}%">${x}</span>`).join('');
+function scaleTicks() {
+  $('unitSeg').hidden = S.lay !== 'pm';
+  if (S.lay !== 'pm') {
+    const tt = S.lay === 'temp', cols = tt ? [-20, -5, 5, 15, 25, 35].map(v => rampAt(T_ST, v)) : R_ST.slice(0, 6).map(x => hexRGB(x[1]));
+    $('scaleBar').innerHTML = cols.map(c => `<i style="background:rgb(${c.join(',')})"></i>`).join('');
+    const tk = tt ? ['', '-10', '0', '10', '20', '30', '°C'] : ['0.1', '0.5', '1', '2', '5', '10', T('mm/h', 'มม./ชม.')];
+    $('scaleTicks').innerHTML = tk.map((x, k) => `<span style="left:${(k * 100 / 6).toFixed(2)}%">${x}</span>`).join('');
+    $('scale').title = !S.wcur ? T('No ECMWF data for this time', 'ไม่มีข้อมูล ECMWF ของเวลานี้') : tt ? T('2-m temperature, ECMWF IFS (°C)', 'อุณหภูมิที่ 2 ม. ECMWF IFS (°C)') : T('Rain, mean of the 3 h, ECMWF IFS (mm/h)', 'ฝน ค่าเฉลี่ย 3 ชม. ECMWF IFS (มม./ชม.)');
+    return; }
+  $('scaleBar').innerHTML = BANDS.map(b => `<i style="background:${b[2]}"></i>`).join('');
+  $('scaleTicks').innerHTML = (AQ() ? ['0', '50', '100', '150', '200', '300', '500'] : ['0', '9.0', '35.4', '55.4', '125.4', '225.4', '']).map((x, k) => `<span style="left:${(k * 100 / 6).toFixed(2)}%">${x}</span>`).join('');
   const tip = T('Show the whole page as US AQI or as PM2.5 in µg/m³ (raw model values). The AQI (US EPA 2024) is defined for 24-h means: a day shows the AQI of its mean, an hour the NowCast AQI (last 12 hours weighted, as AirNow). The map colours each hourly value by the same categories.',
     'แสดงทั้งหน้าเป็น US AQI หรือเป็น PM2.5 หน่วย µg/m³ (ค่าแบบจำลองดิบ) AQI (US EPA 2024) กำหนดสำหรับค่าเฉลี่ย 24 ชม. รายวันจึงแสดง AQI ของค่าเฉลี่ยทั้งวัน รายชั่วโมงแสดง NowCast AQI (ถ่วงน้ำหนัก 12 ชม. ล่าสุด แบบ AirNow) แผนที่ลงสีค่ารายชั่วโมงตามระดับเดียวกัน');
   $('unitSeg').title = tip; $('unitSeg').setAttribute('aria-label', T('Unit', 'หน่วย')); for (const b of $('unitSeg').children) b.setAttribute('aria-pressed', String(b.dataset.u === S.unit)); }
@@ -1038,6 +1083,17 @@ function regList() {
   $('regList').innerHTML = REGIONS.map((r, k) => `<button type="button" data-k="${k}"><span>${esc(T(r[0], r[1]))}</span></button>`).join('');
   for (const b of $('regList').children) b.onclick = () => { const r = REGIONS[+b.dataset.k]; togglePop(false); if (r[4] === 2) worldView(true); else map.flyTo([r[2], r[3]], r[4] - (innerWidth < 560 ? 1 : 0), { duration: 0.9 }); };
 }
+// layer: PM2.5 (GEOS-FP), rain or temperature (ECMWF IFS)
+function layNote() {
+  const w = WX0(); $('layNote').textContent = S.lay === 'pm' ? '' : !w ? T('No ECMWF run yet.', 'ยังไม่มีข้อมูลรอบ ECMWF') :
+    T(`ECMWF IFS HRES open data, run ${w.run.slice(6, 8)}/${w.run.slice(4, 6)} ${w.run.slice(8)} UTC, 0.25° (about 28 km), every 3 h to 6 days: ${S.lay === 'temp' ? 'temperature at 2 m, interpolated to the hour shown' : 'rain, the mean rate of the 3 hours holding the hour shown'}. Raw model. The place panel has the hourly 9-km values.`,
+      `ECMWF IFS HRES open data รอบ ${w.run.slice(6, 8)}/${w.run.slice(4, 6)} ${w.run.slice(8)} UTC กริด 0.25° (ราว 28 กม.) ทุก 3 ชม. ถึง 6 วัน: ${S.lay === 'temp' ? 'อุณหภูมิที่ 2 ม. ประมาณค่าเป็นรายชั่วโมงที่แสดง' : 'ฝน อัตราเฉลี่ยของช่วง 3 ชม. ที่มีชั่วโมงที่แสดง'} เป็นค่าแบบจำลองดิบ ค่ารายชั่วโมง 9 กม. ดูได้ในแผงข้อมูลของแต่ละจุด`);
+}
+function setLay(l) {
+  S.lay = l; store.set('gb.lay', l); for (const b of $('layRow').children) b.setAttribute('aria-pressed', String(b.dataset.lay === l));
+  layNote(); resBadge(); $('probe').hidden = true; setStep(S.step);
+}
+for (const b of $('layRow').children) b.onclick = () => setLay(b.dataset.lay);
 // grid: 55 km (the whole map), 28 km (GEOS-FP's own cells) or 9 km (downscaling, test); the detail shows at zoom 5 and closer
 function setRes(r) {
   S.res = r; store.set('gb.grid', r); for (const b of $('resRow').children) b.setAttribute('aria-pressed', String(b.dataset.res === r));
@@ -1045,7 +1101,7 @@ function setRes(r) {
   resNote(); if (r === '9' && (map.getZoom() >= 5 || !$('pop').hidden)) dsMeta().then(resNote); grid.draw();
   if (S.sel && !$('drawer').hidden) openPlace(S.sel);
 }
-const resBadge = () => { const r = RES(); $('resBadge').textContent = r === '9' ? T('9 km*', '9 กม.*') : r + T(' km', ' กม.'); popFoot(); };
+const resBadge = () => { const r = RES(); $('resBadge').textContent = S.lay === 'rain' ? T('Rain', 'ฝน') : S.lay === 'temp' ? T('Temp.', 'อุณหภูมิ') : r === '9' ? T('9 km*', '9 กม.*') : r + T(' km', ' กม.'); popFoot(); };
 map.on('zoomend', resBadge);
 for (const b of $('resRow').children) b.onclick = () => setRes(b.dataset.res);
 map.on('moveend', resNote);
@@ -1069,8 +1125,10 @@ $('stSw').onclick = () => { S.stOn = !S.stOn; store.set('gb.st', S.stOn ? '1' : 
 // ---- hover probe (mouse only; the 55-km map shown, no fetch)
 const fine = matchMedia('(hover: hover) and (pointer: fine)');
 map.on('mousemove', e => {
-  if (!fine.matches || !S.cur) return; const v = atShown(e.latlng.lat, e.latlng.lng), pr = $('probe'), b = v == null ? null : bandOf(v);
-  pr.innerHTML = `<div><i class="dot" style="background:${b ? b[2] : 'transparent'}"></i>${b ? `${AQ() ? 'AQI ' : ''}<b>${UN(v)}</b>${AQ() ? '' : ' µg/m³'} · ${T(b[3], b[4])}` : T('No value', 'ไม่มีค่า')}</div><div>${coordName(e.latlng.lat, e.latlng.lng)} · 55 ${T('km', 'กม.')}</div>`;
+  if (!fine.matches || !S.cur) return; const pr = $('probe');
+  if (S.lay !== 'pm') { const v = wxAtMap(e.latlng.lat, e.latlng.lng); pr.innerHTML = `<div><b>${wxFmt(v)}</b></div><div>${coordName(e.latlng.lat, e.latlng.lng)} · ECMWF 0.25°</div>`; }
+  else { const v = atShown(e.latlng.lat, e.latlng.lng), b = v == null ? null : bandOf(v);
+  pr.innerHTML = `<div><i class="dot" style="background:${b ? b[2] : 'transparent'}"></i>${b ? `${AQ() ? 'AQI ' : ''}<b>${UN(v)}</b>${AQ() ? '' : ' µg/m³'} · ${T(b[3], b[4])}` : T('No value', 'ไม่มีค่า')}</div><div>${coordName(e.latlng.lat, e.latlng.lng)} · 55 ${T('km', 'กม.')}</div>`; }
   pr.hidden = false; const w = pr.offsetWidth, h = pr.offsetHeight, cx = e.originalEvent.clientX, cy = e.originalEvent.clientY;   // kept inside the window
   pr.style.left = Math.max(8, cx + 14 + w > innerWidth - 8 ? cx - w - 14 : cx + 14) + 'px'; pr.style.top = Math.max(8, cy + 14 + h > innerHeight - 8 ? cy - h - 14 : cy + 14) + 'px';
 });
@@ -1095,8 +1153,8 @@ function aboutHTML() {
   <p class="small muted">${T('In the AQI unit the city strip, the ranking and My place show the NowCast AQI (0–500) of the raw model hours up to the time shown, as AirNow does for its hourly AQI. WHO 2021 guideline for the 24-h mean: 15 µg/m³ (drawn in the chart of a place in the µg/m³ unit).', 'ในหน่วย AQI แถบเมือง อันดับเมือง และที่ของฉัน แสดง NowCast AQI (0–500) จากค่าแบบจำลองดิบของชั่วโมงก่อนหน้าจนถึงเวลาที่แสดง แบบเดียวกับ AQI รายชั่วโมงของ AirNow ค่าแนะนำ WHO 2021 สำหรับค่าเฉลี่ย 24 ชม.: 15 µg/m³ (มีเส้นในกราฟของแต่ละจุดเมื่อเลือกหน่วย µg/m³)')}</p>
   <p>${T('For mainland Southeast Asia, the corrected hourly forecast is on', 'สำหรับเอเชียตะวันออกเฉียงใต้ภาคพื้นทวีป พยากรณ์รายชั่วโมงที่ปรับแก้แล้วอยู่ที่')} <a href="https://sea-haf.pages.dev">SEA-HAF</a>.</p>
   <h3>${T('Sources', 'ที่มาของข้อมูล')}</h3>
-  <p class="small muted">${T('PM2.5: NASA GMAO GEOS-FP. Weather of a place (temperature, rain): ECMWF IFS HRES through the Open-Meteo forecast API (open-meteo.com, CC BY 4.0). Stations: OpenAQ (values as reported by the providers, under their licences). 9-km inputs: GHS-POP R2023A (European Commission JRC, CC BY 4.0); ETOPO 2022 (NOAA NCEI); VIIRS Black Marble night lights (NASA, via GIBS); VIIRS aerosol optical depth JRR-AOD (NOAA, NOAA Open Data Dissemination on AWS). Base map © Esri, HERE, Garmin, © OpenStreetMap contributors. Coastlines and borders: Natural Earth (public domain), via world-atlas. Map library: Leaflet.',
-    'PM2.5: NASA GMAO GEOS-FP อากาศของแต่ละจุด (อุณหภูมิ ฝน): ECMWF IFS HRES ผ่าน Open-Meteo forecast API (open-meteo.com, CC BY 4.0) สถานี: OpenAQ (ค่าตามที่ผู้ให้ข้อมูลรายงาน ภายใต้สัญญาอนุญาตของผู้ให้ข้อมูล) ข้อมูลสำหรับ 9 กม.: GHS-POP R2023A (European Commission JRC, CC BY 4.0); ETOPO 2022 (NOAA NCEI); แสงกลางคืน VIIRS Black Marble (NASA ผ่าน GIBS); ความลึกเชิงแสงของฝุ่นละออง VIIRS JRR-AOD (NOAA, NOAA Open Data Dissemination บน AWS) แผนที่ฐาน © Esri, HERE, Garmin, © OpenStreetMap contributors เส้นชายฝั่งและพรมแดน: Natural Earth (สาธารณสมบัติ) ผ่าน world-atlas ไลบรารีแผนที่: Leaflet')}</p>`;
+  <p class="small muted">${T('PM2.5: NASA GMAO GEOS-FP. Weather of a place (temperature, rain): ECMWF IFS HRES through the Open-Meteo forecast API (open-meteo.com, CC BY 4.0); rain and temperature layers: ECMWF IFS HRES open data (CC BY 4.0). Stations: OpenAQ (values as reported by the providers, under their licences). 9-km inputs: GHS-POP R2023A (European Commission JRC, CC BY 4.0); ETOPO 2022 (NOAA NCEI); VIIRS Black Marble night lights (NASA, via GIBS); VIIRS aerosol optical depth JRR-AOD (NOAA, NOAA Open Data Dissemination on AWS). Base map © Esri, HERE, Garmin, © OpenStreetMap contributors. Coastlines and borders: Natural Earth (public domain), via world-atlas. Map library: Leaflet.',
+    'PM2.5: NASA GMAO GEOS-FP อากาศของแต่ละจุด (อุณหภูมิ ฝน): ECMWF IFS HRES ผ่าน Open-Meteo forecast API (open-meteo.com, CC BY 4.0) ชั้นแผนที่ฝนและอุณหภูมิ: ECMWF IFS HRES open data (CC BY 4.0) สถานี: OpenAQ (ค่าตามที่ผู้ให้ข้อมูลรายงาน ภายใต้สัญญาอนุญาตของผู้ให้ข้อมูล) ข้อมูลสำหรับ 9 กม.: GHS-POP R2023A (European Commission JRC, CC BY 4.0); ETOPO 2022 (NOAA NCEI); แสงกลางคืน VIIRS Black Marble (NASA ผ่าน GIBS); ความลึกเชิงแสงของฝุ่นละออง VIIRS JRR-AOD (NOAA, NOAA Open Data Dissemination บน AWS) แผนที่ฐาน © Esri, HERE, Garmin, © OpenStreetMap contributors เส้นชายฝั่งและพรมแดน: Natural Earth (สาธารณสมบัติ) ผ่าน world-atlas ไลบรารีแผนที่: Leaflet')}</p>`;
 }
 let aboutFrom = null;
 function openAbout() { aboutFrom = document.activeElement; $('aboutBody').innerHTML = aboutHTML(); $('about').hidden = false; $('aboutX').focus(); }
@@ -1132,6 +1190,9 @@ function texts() {
   setDock($('dock').classList.contains('min'), true);
   $('btnRefresh').title = T('Reload the latest data', 'โหลดข้อมูลล่าสุดอีกครั้ง'); $('btnRefresh').setAttribute('aria-label', T('Refresh', 'รีเฟรช'));
   $('layersT').textContent = T('Layers', 'ชั้นข้อมูล'); $('btnLayers').setAttribute('aria-label', T('Layers and places', 'ชั้นข้อมูลและสถานที่'));
+  $('layT').textContent = T('Map layer', 'ชั้นแผนที่'); $('layRow').setAttribute('aria-label', T('Map layer', 'ชั้นแผนที่'));
+  { const [a, b, c] = $('layRow').children; a.textContent = 'PM2.5'; b.textContent = T('Rain', 'ฝน'); c.textContent = T('Temperature', 'อุณหภูมิ');
+    for (const x of $('layRow').children) x.setAttribute('aria-pressed', String(x.dataset.lay === S.lay)); } layNote();
   $('popT').textContent = T('Go to a region', 'ไปยังภูมิภาค');
   $('gridT').textContent = T('Grid', 'ขนาดกริด'); $('resRow').setAttribute('aria-label', T('Grid size', 'ขนาดช่องกริด'));
   for (const b of $('resRow').children) b.textContent = b.dataset.res === 'auto' ? T('Auto', 'อัตโนมัติ') : b.dataset.res === '9' ? T('9 km test', '9 กม. ทดลอง') : b.dataset.res + T(' km', ' กม.');
@@ -1180,6 +1241,7 @@ async function refresh() {
     S.L = L;
     if (newRun) { for (const k of ['maps', 'tiles', 'ntiles', 'xtiles', 'dimg']) S[k].clear(); S.ds = null; $('slider').max = L.model.times.length - 1; dayTabs(); }
     if (newSt) S.stRegions.clear();
+    if (!L.wx || !S.wxRun || S.wxRun !== L.wx.run) { S.wmaps.clear(); S.wimg.clear(); } S.wxRun = L.wx && L.wx.run;
     texts(); await setStep(nearestStep(L.model.times)); if (newRun) grid.draw(); if (newSt) drawStations(); dockH();
     if (newRun && S.sel && !$('drawer').hidden) openPlace(S.sel);
     const nx = new Date(Math.floor(Date.now() / 3600e3) * 3600e3 + 3600e3 + 35 * 60e3).toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit', timeZone: TZ() });
@@ -1197,7 +1259,7 @@ $('btnRefresh').onclick = refresh;
   $('btnWorld').hidden = atWorld(); $('speed').textContent = '1×';
   if (!store.get('gb.hint')) $('hint').hidden = false;
   texts(); cityStrip(); dockH();
-  try { const r = await fetch('latest.json?ts=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); S.L = await r.json(); }
+  try { const r = await fetch('latest.json?ts=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); S.L = await r.json(); S.wxRun = S.L.wx && S.L.wx.run; }
   catch (e) { $('when').textContent = T('The forecast could not be loaded.', 'โหลดข้อมูลพยากรณ์ไม่สำเร็จ'); return; }
   if (!S.L.model) { $('when').textContent = T('No forecast yet.', 'ยังไม่มีข้อมูลพยากรณ์'); texts(); return; }
   $('slider').max = S.L.model.times.length - 1; texts(); dayTabs(); await setStep(nearestStep(S.L.model.times)); drawStations(); setRes(S.res); dockH(); lockWorld();

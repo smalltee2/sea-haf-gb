@@ -1,6 +1,7 @@
 # SEA-HAF Global (sea-haf-gb) — project rules
 
-Global PM2.5 map: vanilla JS + Leaflet page (`index.html`), Node 22 pipeline (`scripts/*.mjs`, no dependencies) run hourly by
+Global PM2.5 map: vanilla JS + Leaflet page (`index.html`), Node 22 pipeline (`scripts/*.mjs`, no dependencies; one Python step,
+`scripts/ecmwf_global.py`, for the ECMWF GRIB of the rain and temperature layers) run hourly by
 `.github/workflows/update.yml` and deployed to Cloudflare Pages. See `README.md`.
 
 ## Rules
@@ -13,13 +14,14 @@ Global PM2.5 map: vanilla JS + Leaflet page (`index.html`), Node 22 pipeline (`s
    `BANDS`, `bandOf`, and the detail/downscaling block: `NGRID` … `ftileRange`). `scripts/grid.test.mjs` compares them; change both together.
 4. **Load only what is needed.** The page must not fetch more than the shown step (+ one prefetch), the clicked tile and the
    station regions in view at zoom ≥ 5 (grid "Auto" (the default), 28 or 9 km: the n/ tiles in view at zoom ≥ 5, at most 16; 9 km also ds/x/),
-   the two web fonts (Google Fonts, owner 14 Dec 2026), the page icon (`assets/favicon.svg`), `build.txt` (a few bytes, only when Refresh is pressed), and the coast lines (`geo/w110.json` once; `geo/w50.json` once at zoom ≥ 5; see `geo/README.md`). Check the first-load size after any page change.
+   in the AQI unit the maps of the 12 hours before the step shown (the NowCast, owner 14 Dec 2026), with the rain or temperature layer chosen the one or two ECMWF maps of the step (`w/`), for an opened place its weather from Open-Meteo (one request), the two web fonts (Google Fonts, owner 14 Dec 2026), the page icon (`assets/favicon.svg`), `build.txt` (a few bytes, only when Refresh is pressed), and the coast lines (`geo/w110.json` once; `geo/w50.json` once at zoom ≥ 5; see `geo/README.md`). Check the first-load size after any page change.
 5. **Bilingual page:** every user-facing string has Thai and English (`T(en, th)`).
 6. **Raw model, said plainly.** Values are shown uncorrected and the page says so. A correction, a blend or a second model
    is a method change: test it on logged data first and propose it to the owner. The 9-km downscaling (owner, 14 Dec 2026: build it,
    owner-only for now, watch the results; use satellite data as well as stations) uses its β only while its leave-one-region-out
    test passes (`scripts/fit_downscale.mjs`); don't set β by hand or loosen the test. New covariates (e.g. daily AOD) go through the
-   same test.
+   same test. The weather (ECMWF IFS: the rain and temperature layers from open data, the place panel from Open-Meteo, owner
+   14 Dec 2026) is shown raw too.
 7. Scores (`pairs.mjs`, `score.mjs`): logs on the branch `history` (35 days). A change to the model, a correction or a threshold
    is judged on them (bias, RMSE, high days caught and false alarms) before it is made; report the test.
 8. `data/` is not committed (Actions cache). Don't change the cache path lists: the cache version depends on them, so the next

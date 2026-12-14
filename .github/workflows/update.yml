@@ -52,6 +52,12 @@ jobs:
         id: geos
         timeout-minutes: 50
         run: node scripts/geos_global.mjs ${{ inputs.force && '--force' || '' }}
+      # rain and 2-m temperature layers (owner, 14 Dec 2026): ECMWF IFS HRES open data, 0.25°, every 3 h to 144 h, the newest
+      # complete 00/12 UTC run (scripts/ecmwf_global.py, pygrib; never fails the job), into data/w/ and latest.json "wx"
+      - name: ECMWF rain and temperature
+        timeout-minutes: 20
+        continue-on-error: true
+        run: python3 scripts/ecmwf_global.py
       - name: OpenAQ stations
         timeout-minutes: 5
         env:
@@ -128,9 +134,9 @@ jobs:
           # page version for the Refresh button: a hash of index.html, so it changes only when the page code does
           BUILD=$(sha256sum index.html | cut -c1-12); sed -i "s|<meta name=\"build\" content=\"dev\">|<meta name=\"build\" content=\"${BUILD}\">|" _site/index.html
           echo "$BUILD" > _site/build.txt; grep -q "content=\"${BUILD}\"" _site/index.html || echo "::warning title=Build::the page version was not stamped"
-          [ -f data/score.json ] && cp data/score.json _site/; [ -d data/ds ] && cp -r data/ds _site/; true
+          [ -f data/score.json ] && cp data/score.json _site/; [ -d data/ds ] && cp -r data/ds _site/; [ -d data/w ] && cp -r data/w _site/; true
           # the run folders g/<run>/ never change once written: let browsers keep them; latest.json and stations stay fresh
-          printf '%s\n' '/g/*' '  Cache-Control: public, max-age=86400, immutable' '/latest.json' '  Cache-Control: no-cache' '/build.txt' '  Cache-Control: no-cache' '/ds/x/*' '  Cache-Control: public, max-age=86400' '/assets/*' '  Cache-Control: public, max-age=604800' '/geo/*' '  Cache-Control: public, max-age=2592000' '/st/*' '  Cache-Control: public, max-age=300' > _site/_headers
+          printf '%s\n' '/g/*' '  Cache-Control: public, max-age=86400, immutable' '/latest.json' '  Cache-Control: no-cache' '/build.txt' '  Cache-Control: no-cache' '/ds/x/*' '  Cache-Control: public, max-age=86400' '/w/*' '  Cache-Control: public, max-age=86400, immutable' '/assets/*' '  Cache-Control: public, max-age=604800' '/geo/*' '  Cache-Control: public, max-age=2592000' '/st/*' '  Cache-Control: public, max-age=300' > _site/_headers
           du -sh _site; find _site -type f | wc -l
       # wrangler runs in a folder outside the repository; a Cloudflare failure never fails the run
       - name: Deploy to Cloudflare Pages
