@@ -30,7 +30,7 @@ Southeast Asia with corrected forecasts.
 
 - **Rain, temperature and wind layers (owner, 14 Dec 2026):** Layers → Map layer. ECMWF IFS HRES open data (CC BY 4.0), the newest
   complete 00/12 UTC run, 0.25° (about 28 km), every 3 h to 144 h (`scripts/ecmwf_global.py`, `w/<run>/`: one byte per cell,
-  temperature in 0.5 °C, rain as 40·√(mm/h), 10-m wind components u, v in 0.5 m/s; the map colours the speed and draws arrows). The temperature is interpolated in time to the hour shown; the rain is the mean
+  temperature in 0.5 °C, rain as 40·√(mm/h), 10-m wind components u, v in 0.5 m/s; the map colours the speed and moving lines follow the wind; arrows instead with reduced motion). The temperature is interpolated in time to the hour shown; the rain is the mean
   rate of the 3 h holding it. Raw model; the place panel keeps the hourly 9-km values from Open-Meteo.
 
 - **Weather observations, logging only (owner, 14 Dec 2026: correct everything with measurements):** each hour
@@ -88,9 +88,10 @@ the model against what the page shows beside it, not against reference monitors 
 
 ## Finer grids: 28 km and 9 km (test)
 
-The grid is chosen by itself (owner, 14 Dec 2026: the grid buttons are hidden): 55 km for the world; at zoom 5 and closer
-the 9-km downscaling while its daily fit passes its leave-one-region-out test (`ds/fit.json` "used"), otherwise GEOS-FP's own
-28-km cells.
+The grid buttons (Auto, 55, 28, 9 km) stay; "Auto" is the default (owner, 14 Dec 2026): 55 km for the world; at zoom 5 and
+closer the 9-km downscaling while its daily fit passes its leave-one-region-out test (`ds/fit.json` "used"), otherwise GEOS-FP's
+own 28-km cells. Every layer is painted smooth, as on SEA-HAF: the values are interpolated bilinearly between cell centres at
+every second pixel and then coloured, so band edges are curves rather than cell blocks (the values in the panel stay the cell's).
 
 Below the 55-km world map the page can show, at zoom 5 and closer, GEOS-FP's own 0.25° × 0.3125° cells (28 km; files
 `g/<run>/n/<ty>_<tx>.bin`, one per 10° tile, with a margin of one cell) or a **9-km downscaling (test)**: each model cell is
@@ -116,4 +117,5 @@ next input to test; it is kept only if the same test gains.
 - GEOS-FP: NASA Global Modeling and Assimilation Office (GMAO), https://gmao.gsfc.nasa.gov/GMAO_products/
 - OpenAQ: https://openaq.org (data under the licences of the original providers)
 - GHS-POP R2023A: European Commission, Joint Research Centre (CC BY 4.0); ETOPO 2022: NOAA NCEI; VIIRS Black Marble: NASA (GIBS)
-- Base map: Esri World Light/Dark Gray Canvas (© Esri, HERE, Garmin, © OpenStreetMap contributors); Leaflet
+- Base map: Esri World Light/Dark Gray Canvas (© Esri, HERE, Garmin, © OpenStreetMap contributors); "Satellite": Esri World Imagery
+  (© Esri, Maxar, Earthstar Geographics) with Esri World Boundaries and Places; Leaflet

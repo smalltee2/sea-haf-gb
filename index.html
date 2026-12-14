@@ -255,10 +255,12 @@ table.aqi i{display:inline-block;width:12px;height:12px;border-radius:3px;vertic
   <h3 id="layT"></h3>
   <div class="seg" id="layRow" role="group"><button type="button" data-lay="pm" aria-pressed="false"></button><button type="button" data-lay="rain" aria-pressed="false"></button><button type="button" data-lay="temp" aria-pressed="false"></button><button type="button" data-lay="wind" aria-pressed="false"></button></div>
   <p class="small muted" id="layNote" style="margin:6px 0 0"></p>
+  <h3 id="bmT"></h3>
+  <div class="seg" id="bmRow" role="group"><button type="button" data-bm="map" aria-pressed="false"></button><button type="button" data-bm="sat" aria-pressed="false"></button></div>
   <h3 id="popT"></h3>
   <div class="grid2" id="regList" style="margin-top:0"></div>
-  <h3 id="gridT" hidden></h3>
-  <div class="seg" id="resRow" role="group" hidden>
+  <h3 id="gridT"></h3>
+  <div class="seg" id="resRow" role="group">
     <button type="button" data-res="auto" aria-pressed="false"></button><button type="button" data-res="55" aria-pressed="false"></button><button type="button" data-res="28" aria-pressed="false"></button><button type="button" data-res="9" aria-pressed="false"></button>
   </div>
   <p class="small muted" id="resNote" style="margin:6px 0 0"></p>
@@ -377,9 +379,9 @@ const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { 
 let LANG = store.get('gb.lang') || ((navigator.language || '').toLowerCase().startsWith('th') ? 'th' : 'en');
 const T = (en, th) => (LANG === 'th' ? th : en);
 const LOC = () => (LANG === 'th' ? 'th-TH' : 'en-GB');
-const S = { L: null, step: 0, maps: new Map(), tiles: new Map(), stRegions: new Map(), res: 'auto', dsOK: false, ntiles: new Map(), xtiles: new Map(), dimg: new Map(), ds: null,
+const S = { L: null, step: 0, maps: new Map(), tiles: new Map(), stRegions: new Map(), res: ['auto', '55', '28', '9'].includes(store.get('gb.grid')) ? store.get('gb.grid') : 'auto', dsOK: false, ntiles: new Map(), xtiles: new Map(), dimg: new Map(), ds: null,
   cur: null, sel: null, here: null, playing: null, speed: 1, tz: store.get('gb.tz') === 'utc' ? 'utc' : 'local', stOn: store.get('gb.st') !== '0',
-  op: Math.min(95, Math.max(30, +(store.get('gb.op') || 68))), lay: ['rain', 'temp', 'wind'].includes(store.get('gb.lay')) ? store.get('gb.lay') : 'pm', wmaps: new Map(), wimg: new Map(), wcur: null, ser: null, serState: 'none', unit: store.get('gb.unit') === 'ug' ? 'ug' : 'aqi' };
+  op: Math.min(95, Math.max(30, +(store.get('gb.op') || 68))), lay: ['rain', 'temp', 'wind'].includes(store.get('gb.lay')) ? store.get('gb.lay') : 'pm', bm: store.get('gb.bm') === 'sat' ? 'sat' : 'map', wmaps: new Map(), wimg: new Map(), wcur: null, ser: null, serState: 'none', unit: store.get('gb.unit') === 'ug' ? 'ug' : 'aqi' };
 const TZ = () => (S.tz === 'utc' ? 'UTC' : undefined);
 const browserUTC = new Date().getTimezoneOffset() === 0 && new Date(2026, 6, 1).getTimezoneOffset() === 0;
 const fmt = v => (v == null ? '–' : v < 10 ? v.toFixed(1) : String(Math.round(v)));
@@ -403,7 +405,7 @@ const UN = v => (v == null ? '–' : AQ() ? String(aqiOf(v)) : fmt(v));         
 const UV = v => (v == null ? '–' : AQ() ? 'AQI ' + aqiOf(v) : fmt(v) + ' µg/m³');   // the number with its unit
 // grid on the map: 'auto' is the 55-km map of the world and GEOS-FP's own 28-km cells at zoom 5 and closer; a place's
 // forecast then comes from its 28-km cell
-// the grid is always automatic (owner, 14 Dec 2026: the grid buttons hidden): 55 km for the world; at zoom 5 and closer the 9-km
+// grid "Auto" (the default; the buttons stay, owner 14 Dec 2026): 55 km for the world; at zoom 5 and closer the 9-km
 // downscaling while its fit passes its test (ds/fit.json "used"), else GEOS-FP's own 28-km cells
 const RES = () => (S.res === 'auto' ? (map.getZoom() >= 5 ? (S.dsOK ? '9' : '28') : '55') : S.res);
 const SRES = () => (S.res === 'auto' ? (S.dsOK ? '9' : '28') : S.res);
@@ -430,7 +432,7 @@ function worldView(animate) {
   if (animate) map.flyTo(worldCentre(), z, { duration: 0.9 }); else map.setView(worldCentre(), z, { animate: false }); map.options.zoomSnap = 1;
 }
 const fmtShort = t => new Date(t).toLocaleString(LOC(), { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: TZ() });
-const resName = r => (r === '9' ? T('9 km (downscaling)', '9 กม. (ย่อส่วน)') : (r || '55') + T(' km', ' กม.'));
+const resName = r => (r === '9' ? (S.dsOK ? T('9 km (downscaling)', '9 กม. (ย่อส่วน)') : T('9 km, test', '9 กม. ทดลอง')) : (r || '55') + T(' km', ' กม.'));
 // US EPA advice for the PM2.5 categories (short form)
 const ADVICE = {
   good: ['Air quality is good. A good day to be active outside.', 'คุณภาพอากาศดี ทำกิจกรรมกลางแจ้งได้ตามปกติ'],
@@ -587,22 +589,42 @@ function fineVal(get, X, fit, ty, tx, J, I, t) {
   if (!X) return b; const F = ftileRange(ty, tx), r = J - F.J0, q = I - F.I0, n = F.nr * F.nc, p = r * F.nc + q;
   return b * dsFactor(XSCALE.map((_, k) => (k * n < X.length ? X[k * n + p] : 0)), betaOf(fit, isDay(t, lo)));
 }
-// image of one tile at step k: rows south to north (28 km: the tile's own native rows × 32 columns; 9 km: fine rows × 96)
-async function detailImage(ty, tx, k, res) {
+// values of one tile at step k (NaN where missing): rows south to north (28 km: the tile's own native rows × 32 columns; 9 km:
+// fine rows × 96)
+async function detailVals(ty, tx, k, res) {
   const key = `${res}|${ty}_${tx}|${k}`; if (S.dimg.has(key)) return S.dimg.get(key);
-  const u = await ntile(ty, tx), get = tileGet(u, ty, tx, k), R = ntileRange(ty, tx), cv = document.createElement('canvas');
+  const u = await ntile(ty, tx), get = tileGet(u, ty, tx, k), R = ntileRange(ty, tx); let a;
   if (res === '28') {
-    const h = R.own1 - R.own0 + 1; cv.width = 32; cv.height = h; const ctx = cv.getContext('2d'), im = ctx.createImageData(32, h);
-    for (let r = 0; r < h; r++) for (let c = 0; c < 32; c++) { const v = get(R.own0 + r, 32 * tx + c), q = v == null ? MISSING : encode(v); im.data.set(LUT.subarray(q * 4, q * 4 + 4), (r * 32 + c) * 4); }
-    ctx.putImageData(im, 0, 0);
+    const h = R.own1 - R.own0 + 1; a = new Float32Array(32 * h);
+    for (let r = 0; r < h; r++) for (let c = 0; c < 32; c++) { const v = get(R.own0 + r, 32 * tx + c); a[r * 32 + c] = v == null ? NaN : v; }
   } else {
-    const [X, m] = await Promise.all([xtile(ty, tx), dsMeta()]), F = ftileRange(ty, tx), t = S.L.model.times[k];
-    cv.width = F.nc; cv.height = F.nr; const ctx = cv.getContext('2d'), im = ctx.createImageData(F.nc, F.nr);
-    for (let r = 0; r < F.nr; r++) for (let q = 0; q < F.nc; q++) { const v = fineVal(get, X, m.fit, ty, tx, F.J0 + r, F.I0 + q, t), c = v == null ? MISSING : encode(v); im.data.set(LUT.subarray(c * 4, c * 4 + 4), (r * F.nc + q) * 4); }
-    ctx.putImageData(im, 0, 0);
+    const [X, m] = await Promise.all([xtile(ty, tx), dsMeta()]), F = ftileRange(ty, tx), t = S.L.model.times[k]; a = new Float32Array(F.nr * F.nc);
+    for (let r = 0; r < F.nr; r++) for (let q = 0; q < F.nc; q++) { const v = fineVal(get, X, m.fit, ty, tx, F.J0 + r, F.I0 + q, t); a[r * F.nc + q] = v == null ? NaN : v; }
   }
   if (S.dimg.size > 400) S.dimg.clear();
-  S.dimg.set(key, cv); return cv;
+  S.dimg.set(key, a); return a;
+}
+// a grid of values for the smooth painter: cell centres at lat0 + j·dlat, lon0 + i·dlon (columns wrap round the globe);
+// get(j, i) -> value or NaN
+const DGRID = {
+  '28': { lat0: NGRID.lat0, dlat: NGRID.dlat, ny: NGRID.ny, lon0: NGRID.lon0, dlon: NGRID.dlon, nx: NGRID.nx, th: 40, tw: 32 },
+  '9': { lat0: -90 - FGRID.dlat, dlat: FGRID.dlat, ny: FGRID.ny, lon0: -180 - FGRID.dlon, dlon: FGRID.dlon, nx: FGRID.nx, th: 120, tw: 96 },
+};
+function detailAcc(res, vals) {   // vals: Map 'ty_tx' -> values of that tile
+  const G = DGRID[res];
+  return Object.assign({}, G, { get(j, i) { const ty = Math.min(17, Math.floor(j / G.th)), tx = Math.floor(i / G.tw), a = vals.get(ty + '_' + tx); if (!a) return NaN;
+    const r = j - G.th * ty, c = i - G.tw * tx; return c < G.tw && r >= 0 && r * G.tw + c < a.length ? a[r * G.tw + c] : NaN; } });
+}
+// bilinear value at a point; corners without a value are left out (so a field ends in a soft edge, not a hole)
+function sampleAcc(A, lat, lng) {
+  const L0 = ((((lng + 180) % 360) + 360) % 360) - 180, fy = (lat - A.lat0) / A.dlat, fx = (L0 - A.lon0) / A.dlon;
+  const j = Math.max(0, Math.min(A.ny - 2, Math.floor(fy))), wy = Math.min(1, Math.max(0, fy - j)), i = Math.floor(fx), wx = fx - i;
+  const i0 = ((i % A.nx) + A.nx) % A.nx, i1 = (i0 + 1) % A.nx;
+  const a = A.get(j, i0), b = A.get(j, i1), c = A.get(j + 1, i0), d = A.get(j + 1, i1);
+  if (a === a && b === b && c === c && d === d) return (a * (1 - wx) + b * wx) * (1 - wy) + (c * (1 - wx) + d * wx) * wy;
+  let s = 0, w = 0; const add = (v, k) => { if (v === v) { s += v * k; w += k; } };
+  add(a, (1 - wx) * (1 - wy)); add(b, wx * (1 - wy)); add(c, (1 - wx) * wy); add(d, wx * wy);
+  return w > 0.25 ? s / w : NaN;
 }
 // tiles in view: [ty, tx, k (world copy)], or null when too many (then the 55-km map stays)
 function tilesInView(m) {
@@ -646,55 +668,100 @@ buildLUT();
 const opNow = () => Math.min(1, S.op / 100 + (isDark() ? 0.22 : 0));
 // base map: Esri's grey canvas (no key), with its place names in a pane above the PM2.5 layer
 const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/';
-const esriUrl = kind => `${ESRI}World_${isDark() ? 'Dark' : 'Light'}_Gray_${kind}/MapServer/tile/{z}/{y}/{x}`;
+// base map "Satellite" (owner, 14 Dec 2026, as on SEA-HAF): Esri World Imagery (no key) with Esri's borders and place names on top
+const SAT = () => S.bm === 'sat', SAT_CREDIT = 'Imagery &copy; Esri, Maxar, Earthstar Geographics';
+const esriUrl = kind => (SAT() ? (kind === 'Base' ? 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}' : 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}')
+  : `${ESRI}World_${isDark() ? 'Dark' : 'Light'}_Gray_${kind}/MapServer/tile/{z}/{y}/{x}`);
 map.createPane('labels').style.zIndex = 450; map.getPane('labels').style.pointerEvents = 'none';
 const base = L.tileLayer(esriUrl('Base'), { maxZoom: 16,
   attribution: 'Base map &copy; <a href="https://www.esri.com">Esri</a>, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · PM2.5: <a href="https://gmao.gsfc.nasa.gov/GMAO_products/NRT_products.php">NASA GMAO GEOS-FP</a> · <a href="https://openaq.org">OpenAQ</a> · Weather: <a href="https://www.ecmwf.int/en/forecasts/datasets/open-data">ECMWF</a>' }).addTo(map);
 const ref = L.tileLayer(esriUrl('Reference'), { maxZoom: 16, pane: 'labels' }).addTo(map);
-// the model layer: the one-pixel-per-cell image drawn row by row onto a canvas over the map, so each row lands on its own
-// Mercator latitude (an image overlay would stretch it linearly)
+if (SAT()) map.attributionControl.addAttribution(SAT_CREDIT);
+// the map layer (owner, 14 Dec 2026: smooth like SEA-HAF): values blended between the four nearest cell centres (bilinear) at every
+// second pixel of the window, then coloured, so band edges are smooth curves at any zoom instead of cell-sized blocks; repainted
+// after the map is moved or zoomed. The colours stay the bands and scales of the legend
+const SMOOTH_PX = 2;
+// colour of a value of the layer shown: [lookup table, value -> its index]
+function colourOf(lay) {
+  if (lay === 'pm') return [LUT, v => encode(v)];
+  if (lay === 'temp') return [TLUT, v => Math.max(0, Math.min(254, Math.round((v + 60) * 2)))];
+  if (lay === 'rain') return [RLUT, v => Math.min(254, Math.round(40 * Math.sqrt(Math.max(0, v))))];
+  return [WLUT, v => Math.min(255, Math.round(v * 4))];   // wind: the speed
+}
+// the values shown, as grids for the painter: the 55-km PM2.5 map, or the ECMWF map of the weather layer (wind: u, and v in get2)
+function baseAcc() {
+  if (S.lay === 'pm') { if (!S.cur) return null; const c = S.cur; return { ...GRID, get: (j, i) => { const v = decode(c[j * GRID.nx + i]); return v == null ? NaN : v; } }; }
+  const w = WX0(); if (!w || !S.wcur) return null; const G = w.grid;
+  if (S.lay === 'wind') { const { u, v } = S.wcur; if (!u) return null; const dec = a => (j, i) => { const x = a[j * G.nx + i]; return x === 255 ? NaN : (x - 127) / 2; }; return { ...G, wind: true, get: dec(u), get2: dec(v) }; }
+  const c = S.wcur, dec = S.lay === 'temp' ? tDec : rDec; return { ...G, get: (j, i) => { const v = dec(c[j * G.nx + i]); return v == null ? NaN : v; } };
+}
+function paintSmooth(m, ctx, sz, acc, detail) {
+  const s = SMOOTH_PX, W = Math.ceil(sz.x / s), H = Math.ceil(sz.y / s), im = ctx.createImageData(W, H), d = im.data, [LU, ix] = colourOf(S.lay);
+  const lats = new Float64Array(H), lngs = new Float64Array(W);
+  for (let y = 0; y < H; y++) lats[y] = m.containerPointToLatLng([0, (y + 0.5) * s]).lat;
+  for (let x = 0; x < W; x++) lngs[x] = m.containerPointToLatLng([(x + 0.5) * s, 0]).lng;
+  const vv = acc.wind ? { ...acc, get: acc.get2 } : null;
+  for (let y = 0; y < H; y++) { const la = lats[y]; if (la > 85.06 || la < -85.06) continue;
+    for (let x = 0; x < W; x++) { const lo = lngs[x]; let v = detail ? sampleAcc(detail, la, lo) : NaN; if (v !== v) v = sampleAcc(acc, la, lo);
+      if (vv && v === v) { const b = sampleAcc(vv, la, lo); v = b === b ? Math.hypot(v, b) : NaN; }
+      if (v !== v) continue; const o = ix(v) * 4, p = (y * W + x) * 4;
+      d[p] = LU[o]; d[p + 1] = LU[o + 1]; d[p + 2] = LU[o + 2]; d[p + 3] = LU[o + 3]; } }
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; cv.getContext('2d').putImageData(im, 0, 0);
+  ctx.clearRect(0, 0, sz.x, sz.y); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(cv, 0, 0, W * s, H * s);
+}
 const GridLayer = L.Layer.extend({
   onAdd(m) { this._c = L.DomUtil.create('canvas', 'leaflet-zoom-hide'); this._c.style.opacity = opNow(); m.getPanes().overlayPane.appendChild(this._c); m.on('moveend zoomend resize', this.draw, this); this.draw(); },
   onRemove(m) { this._c.remove(); m.off('moveend zoomend resize', this.draw, this); },
   draw() {
-    const m = this._map, c = this._c, sz = m.getSize(); if (!c) return;
+    const m = this._map, c = this._c; if (!c) return; const sz = m.getSize(); this._gen = (this._gen || 0) + 1;
     L.DomUtil.setPosition(c, m.containerPointToLayerPoint([0, 0])); c.width = sz.x; c.height = sz.y; c.style.width = sz.x + 'px'; c.style.height = sz.y + 'px';
-    const ctx = c.getContext('2d'); ctx.clearRect(0, 0, sz.x, sz.y); const img = this.img; if (!img) return;
-    // cells drawn as blocks, no smoothing: a smoothed 1-row source bleeds into its transparent edge and leaves light seams
-    ctx.imageSmoothingEnabled = false;
-    const b = m.getBounds(), k0 = Math.floor((b.getWest() + 180) / 360) - 1, k1 = Math.floor((b.getEast() + 180) / 360) + 1;
-    const G = this.g || GRID, lonW = G.lon0 - G.dlon / 2, half = G.dlat / 2;
-    for (let j = 0; j < G.ny; j++) {
-      const lat = G.lat0 + j * G.dlat, n = Math.min(85.05, lat + half), s = Math.max(-85.05, lat - half); if (n <= s) continue;
-      // whole pixels shared by neighbouring rows: no gap and no overlap, also where a row is under a pixel high (the world
-      // view on a phone); such a row is drawn only when it reaches a new pixel
-      const yN = Math.round(m.latLngToContainerPoint([n, 0]).y), yS = Math.round(m.latLngToContainerPoint([s, 0]).y); if (yS <= yN || yS < 0 || yN > sz.y) continue;
-      for (let k = k0; k <= k1; k++) { const x0 = m.latLngToContainerPoint([lat, lonW + 360 * k]).x, x1 = m.latLngToContainerPoint([lat, lonW + 360 * (k + 1)]).x;
-        if (x1 < 0 || x0 > sz.x) continue; ctx.drawImage(img, 0, j, G.nx, 1, x0, yN, x1 - x0, yS - yN); }
-    }
-    if (S.lay === 'pm') this.drawDetail(m, ctx);
-    else if (S.lay === 'wind' && S.wcur) drawArrows(m, ctx, sz);
+    const ctx = c.getContext('2d'); ctx.clearRect(0, 0, sz.x, sz.y); if (!this.img) return; const acc = baseAcc(); if (!acc) return;
+    paintSmooth(m, ctx, sz, acc, null);
+    if (S.lay === 'pm') this.drawDetail(m, ctx, sz, acc);
+    else if (S.lay === 'wind' && reduceMotion.matches) drawArrows(m, ctx, sz);   // still arrows for those who ask for less motion
   },
-  async drawDetail(m, ctx) {
-    const tiles = tilesInView(m), step = S.step, res = RES(), gen = (this._gen = (this._gen || 0) + 1); if (!tiles || S.lay !== 'pm') return;
-    await Promise.all(tiles.map(async ([ty, tx, k]) => {
-      let im; try { im = await detailImage(ty, tx, step, res); } catch (e) { return; }
-      if (gen !== this._gen) return;            // the map moved or the step changed meanwhile
-      const R = ntileRange(ty, tx), sub = res === '28' ? 1 : FSUB, dlat = NGRID.dlat / sub, dlon = NGRID.dlon / sub;
-      const lat0 = NGRID.lat0 + R.own0 * NGRID.dlat - (sub === 1 ? 0 : dlat), lonW = NGRID.lon0 + 32 * tx * NGRID.dlon - NGRID.dlon / 2 + 360 * k;
-      const x0 = m.latLngToContainerPoint([0, lonW]).x, x1 = m.latLngToContainerPoint([0, lonW + 10]).x;
-      const S0 = Math.max(-85.05, lat0 - dlat / 2), N0 = Math.min(85.05, lat0 + (im.height - 0.5) * dlat);
-      const yt = Math.floor(m.latLngToContainerPoint([N0, 0]).y), yb = Math.ceil(m.latLngToContainerPoint([S0, 0]).y); ctx.clearRect(x0, yt, x1 - x0, yb - yt);
-      for (let r = 0; r < im.height; r++) {
-        const lat = lat0 + r * dlat, n = Math.min(85.05, lat + dlat / 2), s = Math.max(-85.05, lat - dlat / 2); if (n <= s) continue;
-        const yN = Math.floor(m.latLngToContainerPoint([n, 0]).y), yS = Math.ceil(m.latLngToContainerPoint([s, 0]).y); if (yS < 0 || yN > ctx.canvas.height) continue;
-        ctx.drawImage(im, 0, r, im.width, 1, x0, yN, x1 - x0, Math.max(1, yS - yN));
-      }
-    }));
+  // 28 / 9 km at zoom 5 and closer: the tiles in view are loaded, then the window is painted again from them (the 55-km map
+  // where a tile has no value)
+  async drawDetail(m, ctx, sz, acc) {
+    const tiles = tilesInView(m), step = S.step, res = RES(), gen = this._gen; if (!tiles) return;
+    const vals = new Map();
+    await Promise.all(tiles.map(async ([ty, tx]) => { try { vals.set(ty + '_' + tx, await detailVals(ty, tx, step, res)); } catch (e) { /* this tile stays at 55 km */ } }));
+    if (gen !== this._gen || !vals.size || S.lay !== 'pm') return;   // the map moved, or the step or layer changed meanwhile
+    paintSmooth(m, ctx, sz, acc, detailAcc(res, vals));
   },
 });
 const grid = new GridLayer().addTo(map);
-// wind arrows: one every 44 px of the window, pointing where the air goes, longer with the speed
+// wind particles (owner, 14 Dec 2026): short-lived tracers carried by the 10-m wind of the hour shown, leaving fading trails, on
+// their own canvas over the colours. The wind is sampled once per view (every 6 px of the window) and the tracers move in that
+// field; they pause while the map moves. Speed on screen: 0.16 px per frame per m/s, the same at every zoom
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const WP = { c: null, f: null, fw: 0, d: 6, parts: [], raf: 0 };
+function windStop(clear) { cancelAnimationFrame(WP.raf); WP.raf = 0; if (clear && WP.c) WP.c.getContext('2d').clearRect(0, 0, WP.c.width, WP.c.height); }
+function windParticles() {
+  windStop(true);
+  if (S.lay !== 'wind' || !S.wcur || reduceMotion.matches || document.hidden) { if (WP.c) WP.c.hidden = true; return; }
+  if (!WP.c) { WP.c = L.DomUtil.create('canvas', 'leaflet-zoom-hide'); WP.c.style.pointerEvents = 'none'; map.getPanes().overlayPane.appendChild(WP.c); }
+  const sz = map.getSize(), c = WP.c, d = WP.d, K = 0.16; c.hidden = false;
+  L.DomUtil.setPosition(c, map.containerPointToLayerPoint([0, 0])); c.width = sz.x; c.height = sz.y; c.style.width = sz.x + 'px'; c.style.height = sz.y + 'px';
+  const fw = Math.ceil(sz.x / d) + 1, fh = Math.ceil(sz.y / d) + 1, f = new Float32Array(fw * fh * 2).fill(NaN);
+  for (let j = 0; j < fh; j++) for (let i = 0; i < fw; i++) { const ll = map.containerPointToLatLng([i * d, j * d]); if (Math.abs(ll.lat) > 85) continue; const w = wxAtMap(ll.lat, ll.lng); if (!w) continue; f[(j * fw + i) * 2] = w[0] * K; f[(j * fw + i) * 2 + 1] = -w[1] * K; }
+  WP.f = f; WP.fw = fw;
+  const n = Math.min(4000, Math.round(sz.x * sz.y / 380)), spawn = p => { p.x = Math.random() * sz.x; p.y = Math.random() * sz.y; p.age = Math.floor(Math.random() * 80); p.max = 50 + Math.floor(Math.random() * 60); return p; };
+  WP.parts = Array.from({ length: n }, () => spawn({}));
+  const at = (x, y) => { const i = Math.floor(x / d), j = Math.floor(y / d); if (i < 0 || j < 0 || i >= fw - 1 || j >= fh - 1) return null; const fx = x / d - i, fy = y / d - j, o = (j * fw + i) * 2, o2 = o + fw * 2;
+    const g = k => (f[o + k] * (1 - fx) + f[o + 2 + k] * fx) * (1 - fy) + (f[o2 + k] * (1 - fx) + f[o2 + 2 + k] * fx) * fy, u = g(0), v = g(1); return Number.isFinite(u) && Number.isFinite(v) ? [u, v] : null; };
+  const ctx = c.getContext('2d');
+  const frame = () => {
+    ctx.globalCompositeOperation = 'destination-in'; ctx.fillStyle = 'rgba(0,0,0,0.9)'; ctx.fillRect(0, 0, sz.x, sz.y); ctx.globalCompositeOperation = 'source-over';
+    ctx.strokeStyle = isDark() || SAT() ? 'rgba(255,255,255,.8)' : 'rgba(20,32,44,.3)'; ctx.lineWidth = 1;   // dark lines on the pale light-theme colours, white on the dark theme ctx.beginPath();
+    for (const p of WP.parts) { const v = at(p.x, p.y); if (!v || ++p.age > p.max) { spawn(p); p.age = 0; continue; } ctx.moveTo(p.x, p.y); p.x += v[0]; p.y += v[1]; ctx.lineTo(p.x, p.y); }
+    ctx.stroke(); WP.raf = requestAnimationFrame(frame);
+  };
+  WP.raf = requestAnimationFrame(frame);
+}
+map.on('movestart zoomstart', () => windStop(true)); map.on('moveend zoomend resize', () => { if (S.lay === 'wind') windParticles(); });
+document.addEventListener('visibilitychange', () => (document.hidden ? windStop(false) : S.lay === 'wind' && windParticles()));
+// wind arrows (only with reduced motion): one every 44 px of the window, pointing where the air goes, longer with the speed
 function drawArrows(m, ctx, sz) {
   const d = 44, ink = isDark() ? 'rgba(255,255,255,.85)' : 'rgba(16,24,40,.8)'; ctx.strokeStyle = ink; ctx.fillStyle = ink; ctx.lineWidth = 1.4;
   for (let y = d / 2; y < sz.y; y += d) for (let x = d / 2; x < sz.x; x += d) {
@@ -718,9 +785,10 @@ const lineSet = r => { if (!LINES.sets.has(r)) LINES.sets.set(r, fetch('geo/w' +
     if (o.length > 1) out.push(o); return out; });
   return { coast: dec(g.coast), border: dec(g.border) }; }).catch(() => null)); return LINES.sets.get(r); };
 async function drawLines() {
-  const r = map.getZoom() >= 5 ? '50' : '110', key = r + (isDark() ? 'd' : 'l'); if (LINES.on === key) return; LINES.on = key;
+  const r = map.getZoom() >= 5 ? '50' : '110', key = r + (isDark() ? 'd' : 'l') + S.bm; if (LINES.on === key) return; LINES.on = key;
   const g = await lineSet(r); if (LINES.on !== key) return; if (!g) { LINES.sets.delete(r); LINES.on = null; return; }
-  const color = isDark() ? '#eef3f8' : '#0f1b2a', copies = a => [-360, 0, 360].flatMap(o => a.map(l => l.map(q => [q[0], q[1] + o]))), o = { renderer: LINES.r, color, interactive: false, smoothFactor: 1.2 };
+  const color = isDark() || SAT() ? '#eef3f8' : '#0f1b2a',   // light lines on the dark map and the imagery
+    copies = a => [-360, 0, 360].flatMap(o => a.map(l => l.map(q => [q[0], q[1] + o]))), o = { renderer: LINES.r, color, interactive: false, smoothFactor: 1.2 };
   const lay = L.layerGroup([L.polyline(copies(g.coast), { ...o, weight: 1, opacity: 0.75 }), L.polyline(copies(g.border), { ...o, weight: 0.8, opacity: 0.5 })]);
   if (LINES.layer) LINES.layer.remove(); LINES.layer = lay.addTo(map);
 }
@@ -804,7 +872,7 @@ async function setStep(k) {
   for (const b of $('tabs').children) b.setAttribute('aria-pressed', String(+b.dataset.day === dayKey(t)));
   try { const m = await loadStep(S.step); if (S.step !== k && k >= 0 && k < tm.length) return; S.cur = m.codes;
     if (S.lay === 'pm') { grid.g = GRID; grid.img = m.img; S.wcur = null; } else { const w = await wxMap(t).catch(() => null); if (S.step !== k && k >= 0 && k < tm.length) return; grid.g = WX0() ? WX0().grid : GRID; grid.img = w ? w.img : null; S.wcur = w ? w.codes : null; }
-    scaleTicks(); grid.draw(); }
+    scaleTicks(); grid.draw(); windParticles(); }
   catch (e) { $('when').textContent = T('The map could not be loaded.', 'โหลดแผนที่ไม่สำเร็จ'); }
   loadStep(S.step + 1).catch(() => {});   // the next one ahead, for the next-step button and play
   { const want = S.step; await loadWin(want); if (S.step !== want) return; }
@@ -1048,7 +1116,7 @@ function togglePop(open) {
   // below the Layers button, above the time dock
   const top = $('btnLayers').getBoundingClientRect().bottom + 8; p.style.top = top + 'px';
   p.style.maxHeight = Math.max(160, $('dock').getBoundingClientRect().top - top - 10) + 'px';
-  if (!p.hidden) { regList(); resNote(); }
+  if (!p.hidden) { regList(); resNote(); if (S.res === '9') dsMeta().then(resNote); }
 }
 $('btnLayers').onclick = e => { e.stopPropagation(); togglePop(); };
 document.addEventListener('pointerdown', e => { if (!$('pop').hidden && !$('pop').contains(e.target) && !$('btnLayers').contains(e.target)) togglePop(false); });
@@ -1097,7 +1165,7 @@ function scaleTicks() {
     $('scaleBar').innerHTML = cols.map(c => `<i style="background:rgb(${c.join(',')})"></i>`).join('');
     const tk = tt ? ['', '-10', '0', '10', '20', '30', '°C'] : ww ? ['0', '2', '5', '8', '11', '15', T('m/s', 'ม./วิ.')] : ['0.1', '0.5', '1', '2', '5', '10', T('mm/h', 'มม./ชม.')];
     $('scaleTicks').innerHTML = tk.map((x, k) => `<span style="left:${(k * 100 / 6).toFixed(2)}%">${x}</span>`).join('');
-    $('scale').title = !S.wcur ? T('No ECMWF data for this time', 'ไม่มีข้อมูล ECMWF ของเวลานี้') : tt ? T('2-m temperature, ECMWF IFS (°C)', 'อุณหภูมิที่ 2 ม. ECMWF IFS (°C)') : ww ? T('10-m wind speed, ECMWF IFS (m/s); arrows show where the air goes', 'ความเร็วลมที่ 10 ม. ECMWF IFS (ม./วิ.) ลูกศรชี้ทิศที่ลมพัดไป') : T('Rain, mean of the 3 h, ECMWF IFS (mm/h)', 'ฝน ค่าเฉลี่ย 3 ชม. ECMWF IFS (มม./ชม.)');
+    $('scale').title = !S.wcur ? T('No ECMWF data for this time', 'ไม่มีข้อมูล ECMWF ของเวลานี้') : tt ? T('2-m temperature, ECMWF IFS (°C)', 'อุณหภูมิที่ 2 ม. ECMWF IFS (°C)') : ww ? T('10-m wind speed, ECMWF IFS (m/s); the moving lines follow the wind', 'ความเร็วลมที่ 10 ม. ECMWF IFS (ม./วิ.) เส้นที่เคลื่อนไหวไหลไปตามลม') : T('Rain, mean of the 3 h, ECMWF IFS (mm/h)', 'ฝน ค่าเฉลี่ย 3 ชม. ECMWF IFS (มม./ชม.)');
     return; }
   $('scaleBar').innerHTML = BANDS.map(b => `<i style="background:${b[2]}"></i>`).join('');
   $('scaleTicks').innerHTML = (AQ() ? ['0', '50', '100', '150', '200', '300', '500'] : ['0', '9.0', '35.4', '55.4', '125.4', '225.4', '']).map((x, k) => `<span style="left:${(k * 100 / 6).toFixed(2)}%">${x}</span>`).join('');
@@ -1105,7 +1173,7 @@ function scaleTicks() {
     'แสดงทั้งหน้าเป็น US AQI หรือเป็น PM2.5 หน่วย µg/m³ (ค่าแบบจำลองดิบ) AQI (US EPA 2024) กำหนดสำหรับค่าเฉลี่ย 24 ชม. รายวันจึงแสดง AQI ของค่าเฉลี่ยทั้งวัน รายชั่วโมงแสดง NowCast AQI (ถ่วงน้ำหนัก 12 ชม. ล่าสุด แบบ AirNow) แผนที่ลงสีค่ารายชั่วโมงตามระดับเดียวกัน');
   $('unitSeg').title = tip; $('unitSeg').setAttribute('aria-label', T('Unit', 'หน่วย')); for (const b of $('unitSeg').children) b.setAttribute('aria-pressed', String(b.dataset.u === S.unit)); }
 // foot of the layers panel: the run and the grid on the map now
-function popFoot() { const m = S.L && S.L.model, r = RES(), g = r === '55' ? '55 ' + T('km', 'กม.') + ' (0.5° × 0.625°)' : r === '28' ? '28 ' + T('km', 'กม.') + ' (0.25° × 0.3125°)' : T('9 km (downscaling)', '9 กม. (ย่อส่วน)');
+function popFoot() { const m = S.L && S.L.model, r = RES(), g = r === '55' ? '55 ' + T('km', 'กม.') + ' (0.5° × 0.625°)' : r === '28' ? '28 ' + T('km', 'กม.') + ' (0.25° × 0.3125°)' : S.dsOK ? T('9 km (downscaling)', '9 กม. (ย่อส่วน)') : T('9 km (test)', '9 กม. (ทดลอง)');
   $('popFoot').textContent = (m ? T(`GEOS-FP run ${m.run.slice(6)}/${m.run.slice(4, 6)}/${m.run.slice(0, 4)} 00 UTC`, `GEOS-FP รอบ ${m.run.slice(6)}/${m.run.slice(4, 6)}/${m.run.slice(0, 4)} 00 UTC`) + ' · ' : '') + T('grid on the map: ', 'กริดบนแผนที่: ') + g; }
 function regList() {
   $('regList').innerHTML = REGIONS.map((r, k) => `<button type="button" data-k="${k}"><span>${esc(T(r[0], r[1]))}</span></button>`).join('');
@@ -1114,29 +1182,36 @@ function regList() {
 // layer: PM2.5 (GEOS-FP), rain or temperature (ECMWF IFS)
 function layNote() {
   const w = WX0(); $('layNote').textContent = S.lay === 'pm' ? '' : !w ? T('No ECMWF run yet.', 'ยังไม่มีข้อมูลรอบ ECMWF') :
-    T(`ECMWF IFS HRES open data, run ${w.run.slice(6, 8)}/${w.run.slice(4, 6)} ${w.run.slice(8)} UTC, 0.25° (about 28 km), every 3 h to 6 days: ${S.lay === 'wind' ? (w.wind ? 'wind at 10 m, interpolated to the hour shown; arrows point where the air goes' : 'no wind in this run yet') : S.lay === 'temp' ? 'temperature at 2 m, interpolated to the hour shown' : 'rain, the mean rate of the 3 hours holding the hour shown'}. Raw model. The place panel has the hourly 9-km values.`,
-      `ECMWF IFS HRES open data รอบ ${w.run.slice(6, 8)}/${w.run.slice(4, 6)} ${w.run.slice(8)} UTC กริด 0.25° (ราว 28 กม.) ทุก 3 ชม. ถึง 6 วัน: ${S.lay === 'wind' ? (w.wind ? 'ลมที่ 10 ม. ประมาณค่าเป็นรายชั่วโมงที่แสดง ลูกศรชี้ทิศที่ลมพัดไป' : 'รอบนี้ยังไม่มีข้อมูลลม') : S.lay === 'temp' ? 'อุณหภูมิที่ 2 ม. ประมาณค่าเป็นรายชั่วโมงที่แสดง' : 'ฝน อัตราเฉลี่ยของช่วง 3 ชม. ที่มีชั่วโมงที่แสดง'} เป็นค่าแบบจำลองดิบ ค่ารายชั่วโมง 9 กม. ดูได้ในแผงข้อมูลของแต่ละจุด`);
+    T(`ECMWF IFS HRES open data, run ${w.run.slice(6, 8)}/${w.run.slice(4, 6)} ${w.run.slice(8)} UTC, 0.25° (about 28 km), every 3 h to 6 days: ${S.lay === 'wind' ? (w.wind ? 'wind at 10 m, interpolated to the hour shown; the moving lines are carried by it' : 'no wind in this run yet') : S.lay === 'temp' ? 'temperature at 2 m, interpolated to the hour shown' : 'rain, the mean rate of the 3 hours holding the hour shown'}. Raw model. The place panel has the hourly 9-km values.`,
+      `ECMWF IFS HRES open data รอบ ${w.run.slice(6, 8)}/${w.run.slice(4, 6)} ${w.run.slice(8)} UTC กริด 0.25° (ราว 28 กม.) ทุก 3 ชม. ถึง 6 วัน: ${S.lay === 'wind' ? (w.wind ? 'ลมที่ 10 ม. ประมาณค่าเป็นรายชั่วโมงที่แสดง เส้นที่เคลื่อนไหวไหลไปตามลม' : 'รอบนี้ยังไม่มีข้อมูลลม') : S.lay === 'temp' ? 'อุณหภูมิที่ 2 ม. ประมาณค่าเป็นรายชั่วโมงที่แสดง' : 'ฝน อัตราเฉลี่ยของช่วง 3 ชม. ที่มีชั่วโมงที่แสดง'} เป็นค่าแบบจำลองดิบ ค่ารายชั่วโมง 9 กม. ดูได้ในแผงข้อมูลของแต่ละจุด`);
 }
 function setLay(l) {
   S.lay = l; store.set('gb.lay', l); for (const b of $('layRow').children) b.setAttribute('aria-pressed', String(b.dataset.lay === l));
   layNote(); resBadge(); $('probe').hidden = true; setStep(S.step);
 }
 for (const b of $('layRow').children) b.onclick = () => setLay(b.dataset.lay);
+function setBm(v) {
+  const was = S.bm; S.bm = v; store.set('gb.bm', v); for (const b of $('bmRow').children) b.setAttribute('aria-pressed', String(b.dataset.bm === v));
+  if (was === v) return; base.setUrl(esriUrl('Base')); ref.setUrl(esriUrl('Reference'));
+  if (v === 'sat') map.attributionControl.addAttribution(SAT_CREDIT); else map.attributionControl.removeAttribution(SAT_CREDIT);
+  LINES.on = null; drawLines();
+}
+for (const b of $('bmRow').children) b.onclick = () => setBm(b.dataset.bm);
 // grid: 55 km (the whole map), 28 km (GEOS-FP's own cells) or 9 km (downscaling, test); the detail shows at zoom 5 and closer
 function setRes(r) {
-  S.res = r; for (const b of $('resRow').children) b.setAttribute('aria-pressed', String(b.dataset.res === r));
+  S.res = r; store.set('gb.grid', r); for (const b of $('resRow').children) b.setAttribute('aria-pressed', String(b.dataset.res === r));
   resBadge();
   resNote(); if (r === '9' && (map.getZoom() >= 5 || !$('pop').hidden)) dsMeta().then(resNote); grid.draw();
   if (S.sel && !$('drawer').hidden) openPlace(S.sel);
 }
-const resBadge = () => { const r = RES(); $('resBadge').textContent = S.lay === 'rain' ? T('Rain', 'ฝน') : S.lay === 'temp' ? T('Temp.', 'อุณหภูมิ') : S.lay === 'wind' ? T('Wind', 'ลม') : r === '9' ? T('9 km', '9 กม.') : r + T(' km', ' กม.'); popFoot(); };
+const resBadge = () => { const r = RES(); $('resBadge').textContent = S.lay === 'rain' ? T('Rain', 'ฝน') : S.lay === 'temp' ? T('Temp.', 'อุณหภูมิ') : S.lay === 'wind' ? T('Wind', 'ลม') : r === '9' ? (S.dsOK ? T('9 km', '9 กม.') : T('9 km*', '9 กม.*')) : r + T(' km', ' กม.'); popFoot(); };
 map.on('zoomend', resBadge);
 for (const b of $('resRow').children) b.onclick = () => setRes(b.dataset.res);
 map.on('moveend', resNote);
 async function resNote() {
   const el = $('resNote'), z = map.getZoom(); let t = '';
-  if (S.res === 'auto') t = S.dsOK ? T('Grid: 55 km for the world, 9 km (downscaling) at zoom 5 and closer.', 'กริด: 55 กม. เมื่อดูทั้งโลก และ 9 กม. (ย่อส่วน) เมื่อซูมระดับ 5 ขึ้นไป')
-    : T('Grid: 55 km for the world, GEOS-FP\'s own 28-km cells at zoom 5 and closer. 9 km comes in by itself once its test passes.', 'กริด: 55 กม. เมื่อดูทั้งโลก และช่อง 28 กม. ของ GEOS-FP เองเมื่อซูมระดับ 5 ขึ้นไป จะเปลี่ยนเป็น 9 กม. เองเมื่อผ่านการทดสอบ');
+  if (S.res === 'auto') t = S.dsOK ? T('Auto: 55 km for the world, 9 km (downscaling) at zoom 5 and closer.', 'อัตโนมัติ: 55 กม. เมื่อดูทั้งโลก และ 9 กม. (ย่อส่วน) เมื่อซูมระดับ 5 ขึ้นไป')
+    : T('Auto: 55 km for the world, GEOS-FP\'s own 28-km cells at zoom 5 and closer; 9 km comes in by itself once its test passes.', 'อัตโนมัติ: 55 กม. เมื่อดูทั้งโลก และช่อง 28 กม. ของ GEOS-FP เองเมื่อซูมระดับ 5 ขึ้นไป จะเปลี่ยนเป็น 9 กม. เองเมื่อผ่านการทดสอบ');
   else if (S.res !== '55' && z < 5) t = T('Zoom in (level 5 or closer) to see the finer grid.', 'ซูมเข้า (ระดับ 5 ขึ้นไป) เพื่อดูกริดละเอียด');
   else if (S.res !== '55' && !tilesInView(map)) t = T('Zoom in a little more to see the finer grid.', 'ซูมเข้าอีกเล็กน้อยเพื่อดูกริดละเอียด');
   if (S.res === '9' || S.res === 'auto') {
@@ -1223,6 +1298,9 @@ function texts() {
   $('layT').textContent = T('Map layer', 'ชั้นแผนที่'); $('layRow').setAttribute('aria-label', T('Map layer', 'ชั้นแผนที่'));
   { const [a, b, c, d] = $('layRow').children; a.textContent = 'PM2.5'; b.textContent = T('Rain', 'ฝน'); c.textContent = T('Temp.', 'อุณหภูมิ'); d.textContent = T('Wind', 'ลม');
     for (const x of $('layRow').children) x.setAttribute('aria-pressed', String(x.dataset.lay === S.lay)); } layNote();
+  $('bmT').textContent = T('Base map', 'แผนที่ฐาน'); $('bmRow').setAttribute('aria-label', T('Base map', 'แผนที่ฐาน'));
+  { const [a, b] = $('bmRow').children; a.textContent = T('Map', 'แผนที่'); b.textContent = T('Satellite', 'ดาวเทียม');
+    for (const x of $('bmRow').children) x.setAttribute('aria-pressed', String(x.dataset.bm === S.bm)); }
   $('popT').textContent = T('Go to a region', 'ไปยังภูมิภาค');
   $('gridT').textContent = T('Grid', 'ขนาดกริด'); $('resRow').setAttribute('aria-label', T('Grid size', 'ขนาดช่องกริด'));
   for (const b of $('resRow').children) b.textContent = b.dataset.res === 'auto' ? T('Auto', 'อัตโนมัติ') : b.dataset.res === '9' ? T('9 km test', '9 กม. ทดลอง') : b.dataset.res + T(' km', ' กม.');
