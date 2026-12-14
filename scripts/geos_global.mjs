@@ -91,7 +91,10 @@ async function main() {
         fields.push(...toFields(P)); times.push(...P.time.map(gradsMs)); }
       const r0 = Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8));
       if (!(times[0] >= r0 - 6 * 3600e3 && times[0] <= r0 + 3 * 3600e3)) throw new Error(`first time ${new Date(times[0]).toISOString()} does not fit the run`);
-      if (times.some((t, k) => k && t - times[k - 1] !== 3 * 3600e3)) throw new Error('time steps are not 3 h apart');
+      // the axis is printed with few digits, so a time can be off by a few minutes: allow 10 min, then snap to 3-h steps
+      const bad = times.findIndex((t, k) => k && Math.abs(t - times[k - 1] - 3 * 3600e3) > 600e3);
+      if (bad > 0) throw new Error(`time steps are not 3 h apart: step ${bad} ${new Date(times[bad - 1]).toISOString()} -> ${new Date(times[bad]).toISOString()}`);
+      times[0] = Math.round(times[0] / 1800e3) * 1800e3; for (let k = 1; k < times.length; k++) times[k] = times[0] + k * 3 * 3600e3;
       const s = await writeRun(DATA, d, times, fields);
       let mx = 0; for (const f of fields) for (const v of f) if (v > mx) mx = v;
       console.log(`GEOS-FP global: run ${d}: ${s.steps} 3-h means ${new Date(times[0]).toISOString().slice(0, 13)}Z – ${new Date(times.at(-1)).toISOString().slice(0, 13)}Z, ` +
