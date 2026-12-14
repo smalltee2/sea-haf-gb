@@ -1,0 +1,29 @@
+{
+ "grid": {
+  "ny": 2163,
+  "nx": 3456,
+  "lat0": -90.08333333333333,
+  "dlat": 0.08333333333333333,
+  "lon0": -180.10416666666666,
+  "dlon": 0.10416666666666667,
+  "rows": "south to north"
+ },
+ "layers": {
+  "pop": {
+   "type": "uint8",
+   "code": "round(25 * ln(1 + people per km2))",
+   "source": "GHS-POP R2023A, epoch 2020, 30 arcsec (European Commission JRC), CC BY 4.0"
+  },
+  "elev": {
+   "type": "uint16le",
+   "code": "metres + 500 (mean of the cell, sea floor included)",
+   "source": "ETOPO 2022 v1, 60 arcsec, surface elevation (NOAA NCEI)"
+  },
+  "light": {
+   "type": "uint8",
+   "code": "mean brightness 0-255 of the picture",
+   "source": "NASA GIBS VIIRS_Black_Marble (VIIRS night lights)"
+  }
+ },
+ "built": "2026-12-14"
+}
