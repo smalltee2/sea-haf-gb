@@ -35,10 +35,21 @@ jobs:
       - name: Restore data
         uses: actions/cache/restore@v4
         with:
-          path: data
+          path: |
+            data
+            !data/arch
+            !data/static
           key: gb-data-${{ github.run_id }}
           restore-keys: gb-data-
+      # the native maps of the last 11 runs (about 250 MB): a cache of their own, saved only when a new run is built
+      - name: Restore model archive
+        uses: actions/cache/restore@v4
+        with:
+          path: data/arch
+          key: gb-arch-${{ github.run_id }}
+          restore-keys: gb-arch-
       - name: GEOS-FP global PM2.5
+        id: geos
         timeout-minutes: 30
         run: node scripts/geos_global.mjs ${{ inputs.force && '--force' || '' }}
       - name: OpenAQ stations
@@ -88,8 +99,17 @@ jobs:
         if: always()
         uses: actions/cache/save@v4
         with:
-          path: data
+          path: |
+            data
+            !data/arch
+            !data/static
           key: gb-data-${{ github.run_id }}
+      - name: Save model archive
+        if: always() && steps.geos.outputs.built == '1'
+        uses: actions/cache/save@v4
+        with:
+          path: data/arch
+          key: gb-arch-${{ github.run_id }}
       - name: Build site
         id: build
         run: |

@@ -136,6 +136,7 @@ async function main() {
       if (ok.bad.length) console.log(`GEOS-FP global: run ${d}: the time axis has ${ok.bad.length} wrong value(s) (steps ${ok.bad.join(', ')}); times taken from the run`);
       times.splice(0, times.length, ...ok.times);
       const s = await writeRun(DATA, d, times, nat);
+      if (process.env.GITHUB_OUTPUT) await fs.appendFile(process.env.GITHUB_OUTPUT, 'built=1\n');   // the workflow saves the archive cache
       console.log(`GEOS-FP global: run ${d}: ${times.length} 3-h means read (${s.steps} on the page) ${new Date(times[0]).toISOString().slice(0, 13)}Z – ${new Date(times.at(-1)).toISOString().slice(0, 13)}Z, ` +
         `world ${s.tiles} tiles ${s.mb.toFixed(1)} MB (a map ${s.avgStepKb.toFixed(0)} kB), native detail ${s.nmb.toFixed(1)} MB, highest ${mx.toFixed(0)} µg/m³, ${((Date.now() - t0) / 1e3).toFixed(0)} s`);
       return;
