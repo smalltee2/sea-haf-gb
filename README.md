@@ -33,6 +33,7 @@ The page loads only what the viewer is looking at:
 | `index.html` | first load | ~102 KB (~32 KB compressed) |
 | `geo/w110.json` (coasts and borders, Natural Earth) | first load, kept 30 days | 72 KB (~30 KB compressed) |
 | `geo/w50.json` (the same, finer) | at zoom 5 and closer, kept 30 days | 547 KB (~200 KB compressed) |
+| fonts Inter and Noto Sans Thai (Google Fonts; text shows first in the system font) | first load, kept by the browser | ~50–100 KB |
 | `latest.json` (run, times, station index) | first load | ~1 KB |
 | one map step `g/<run>/sNN.bin` | the step shown (and the next one, prefetched) | tens of KB |
 | one 10° tile `g/<run>/t/<ty>_<tx>.bin` (all 41 steps) | when a point is clicked | a few KB |
