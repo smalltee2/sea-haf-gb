@@ -133,6 +133,7 @@ input[type=range]{accent-color:var(--accent)}
 .day[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 .day b{display:block;font-size:12px}.day .dv{display:block;font-size:17px;font-weight:800;margin:3px auto;border-radius:7px;padding:1px 0;max-width:52px}.day small{display:block;color:var(--muted);font-size:11px}
 .chart{width:100%;height:150px;display:block;cursor:pointer;touch-action:pan-y}
+.wxnow{display:flex;gap:14px;align-items:baseline;margin:0 0 6px}.wxnow b{font-size:20px}.day .wx{font-size:11px;color:var(--ink);margin-top:2px}
 .chart text{fill:var(--muted);font-size:10.5px}
 .readout{font-size:12px;color:var(--muted);min-height:18px}
 details summary{cursor:pointer;font-weight:650;font-size:13px}
@@ -816,6 +817,51 @@ function chart(svg, ser, tm, lng) {   // ser: the series as shown (NowCast for t
   svg.onclick = e => { play(false); setStep(kAt(e)); };
   svg.onpointerleave();
 }
+// ---- weather at a place (owner, 14 Dec 2026: the same source as SEA-HAF): ECMWF IFS HRES, 9 km, hourly, through the
+// Open-Meteo forecast API (models=ecmwf_ifs; CC BY 4.0). Fetched by the page for the place opened only, nothing on the map;
+// Open-Meteo adjusts the 2-m temperature to the height of the point. precipitation: the sum of the hour ending at its time
+const WX = new Map();
+function wxAt(lat, lng) {
+  const key = lat.toFixed(2) + ',' + lng.toFixed(2);
+  if (!WX.has(key)) WX.set(key, fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lng.toFixed(3)}&hourly=temperature_2m,precipitation&models=ecmwf_ifs&timeformat=unixtime&timezone=GMT&past_days=1&forecast_days=6`)
+    .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(j => { const h = j.hourly, m = new Map(); h.time.forEach((t, k) => m.set(t * 1000, [h.temperature_2m[k], h.precipitation[k]])); return { m, elev: j.elevation }; })
+    .catch(e => { WX.delete(key); throw e; }));
+  return WX.get(key);
+}
+const fmtTC = v => (v == null ? '–' : v.toFixed(1) + ' °C');
+const fmtMM = v => (v == null ? '–' : (v < 10 ? v.toFixed(1) : String(Math.round(v))) + ' mm');
+// temperature line and rain bars over the model's hours (the step shown marked)
+function wxChart(svg, wx, tm) {
+  const W = svg.clientWidth || 350, H = 130, Pd = { l: 30, r: 30, t: 8, b: 16 }, te = wx.map(x => x && x[0]).filter(v => v != null), rn = wx.map(x => (x ? x[1] || 0 : 0));
+  if (!te.length) { svg.innerHTML = ''; return; }
+  const t0 = Math.floor(Math.min(...te)) - 1, t1 = Math.ceil(Math.max(...te)) + 1, rTop = Math.max(5, ...rn) * 1.1, n = tm.length;
+  const x = k => Pd.l + (W - Pd.l - Pd.r) * k / (n - 1), yT = v => H - Pd.b - (H - Pd.t - Pd.b) * (v - t0) / (t1 - t0), yR = v => H - Pd.b - (H - Pd.t - Pd.b) * v / rTop, w = Math.max(1.5, (W - Pd.l - Pd.r) / n - 0.5);
+  let s = '';
+  rn.forEach((v, k) => { if (v > 0) s += `<rect x="${x(k) - w / 2}" y="${yR(v)}" width="${w}" height="${H - Pd.b - yR(v)}" fill="#3b82f6" opacity=".75"/>`; });
+  let d = ''; wx.forEach((q, k) => { if (q && q[0] != null) d += (d ? 'L' : 'M') + x(k).toFixed(1) + ' ' + yT(q[0]).toFixed(1); });
+  s += `<path d="${d}" fill="none" stroke="#e5560f" stroke-width="2"/>`;
+  s += `<text x="2" y="${yT(t1) + 10}" fill="#e5560f">${t1}°</text><text x="2" y="${yT(t0) - 2}" fill="#e5560f">${t0}°</text><text x="${W - 2}" y="${Pd.t + 10}" text-anchor="end" fill="#3b82f6">${rTop < 10 ? rTop.toFixed(1) : Math.round(rTop)} mm</text>`;
+  s += `<line x1="${x(S.step)}" x2="${x(S.step)}" y1="${Pd.t}" y2="${H - Pd.b}" stroke="var(--accent)" stroke-width="2"/>`;
+  tm.forEach((t, k) => { if (k > 0 && dayKey(t) !== dayKey(tm[k - 1])) s += `<text x="${x(k)}" y="${H - 3}" text-anchor="middle">${esc(dayName(t))}</text>`; });
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = s;
+  svg.setAttribute('aria-label', T('Temperature (line) and rain per hour (bars), ECMWF IFS. Click to show that time on the map.', 'อุณหภูมิ (เส้น) และฝนรายชั่วโมง (แท่ง) จาก ECMWF IFS คลิกเพื่อแสดงเวลานั้นบนแผนที่'));
+  svg.onclick = e => { const r = svg.getBoundingClientRect(), px = (e.clientX - r.left) * W / r.width; play(false); setStep(Math.max(0, Math.min(n - 1, Math.round((px - Pd.l) / (W - Pd.l - Pd.r) * (n - 1))))); };
+}
+function fillWx(W, tm) {
+  const el = $('dWx'); if (!el) return;
+  const wx = tm.map(t => W.m.get(t) || null), q = wx[S.step];
+  el.innerHTML = `<div class="wxnow tnum"><span><b>${fmtTC(q && q[0])}</b></span><span>${T('rain', 'ฝน')} <b>${fmtMM(q && q[1])}</b>${T(' in the hour', ' ในชั่วโมงนั้น')}</span></div>
+    <svg class="chart" id="dWxC" role="img" style="height:130px"></svg>
+    <p class="small muted" style="margin:4px 0 0">${T(`ECMWF IFS HRES (9 km, hourly) through Open-Meteo, the weather model SEA-HAF uses; the temperature is adjusted to the height of the point${W.elev != null ? ` (${Math.round(W.elev)} m)` : ''}. Raw model.`, `ECMWF IFS HRES (9 กม. รายชั่วโมง) ผ่าน Open-Meteo แบบจำลองอากาศเดียวกับที่ SEA-HAF ใช้ อุณหภูมิปรับตามความสูงของจุด${W.elev != null ? ` (${Math.round(W.elev)} ม.)` : ''} เป็นค่าแบบจำลองดิบ`)}</p>`;
+  wxChart($('dWxC'), wx, tm);
+  // the day cards: highest / lowest temperature and the rain of the day
+  for (const b of $('dDays') ? $('dDays').children : []) {
+    const d = +b.dataset.day, vs = []; for (const [t, v] of W.m) if (dayKey(t) === d) vs.push(v);
+    if (vs.length < 18) continue; const te = vs.map(v => v[0]).filter(v => v != null), r = vs.reduce((a, v) => a + (v[1] || 0), 0);
+    if (te.length) b.insertAdjacentHTML('beforeend', `<small class="wx tnum">${Math.round(Math.max(...te))}°/${Math.round(Math.min(...te))}° · ${r < 10 ? r.toFixed(1) : Math.round(r)} mm</small>`);
+  }
+}
 function stHTML(ns) {
   if (!ns) return `<p class="small muted" style="margin:0">${T('No OpenAQ station has reported within 25 km in the last 3 hours.', 'ไม่มีสถานี OpenAQ ในรัศมี 25 กม. ที่รายงานใน 3 ชม. ที่ผ่านมา')}</p>`;
   const [, , v, tm, id] = ns.row, b = bandOf(v);
@@ -846,6 +892,7 @@ function renderDrawer() {
     <div class="sec"><h4>${T('Next days (daily mean)', 'วันข้างหน้า (ค่าเฉลี่ยทั้งวัน)')}</h4><div class="days" id="dDays">${daysHTML(ser, disp, tm)}</div>
       <p class="small muted" style="margin:6px 0 0">${T('The US EPA categories are set for 24-h means: the big number of a day is its mean (days with at least 18 hours in the forecast). WHO 2021 guideline for the 24-h mean: 15 µg/m³.', 'เกณฑ์ของ US EPA กำหนดสำหรับค่าเฉลี่ย 24 ชม. ตัวเลขใหญ่ของแต่ละวันจึงเป็นค่าเฉลี่ยทั้งวัน (เฉพาะวันที่มีพยากรณ์อย่างน้อย 18 ชม.) ค่าแนะนำ WHO 2021 สำหรับค่าเฉลี่ย 24 ชม.: 15 µg/m³')}</p></div>
     <div class="sec"><h4>${stepH() < 3 ? T('Hourly', 'รายชั่วโมง') : T('Every 3 hours', 'ทุก 3 ชม.')}</h4><svg class="chart" id="dChart" role="img"></svg><div class="readout tnum" id="dRead"></div></div>
+    <div class="sec"><h4>${T('Weather: temperature and rain', 'อากาศ: อุณหภูมิและฝน')}</h4><div id="dWx"><p class="small muted" style="margin:0">…</p></div></div>
     <div class="sec"><h4>${T('Measured nearby (OpenAQ)', 'ค่าวัดใกล้เคียง (OpenAQ)')}</h4><div id="dSt"><p class="small muted" style="margin:0">…</p></div></div>
     <details><summary>${T('US EPA PM2.5 categories (2024)', 'ระดับ PM2.5 ของ US EPA (2024)')}</summary>${aqiTable()}</details>`;
   chart($('dChart'), disp, tm, p.lng);
@@ -854,6 +901,7 @@ function renderDrawer() {
   if ($('dNow')) $('dNow').onclick = () => { play(false); setStep(nearestStep(tm)); };
   const key = p.lat + ',' + p.lng; S.stKey = key;
   nearestStation(p.lat, p.lng).then(ns => { if (S.stKey === key && $('dSt')) $('dSt').innerHTML = stHTML(ns); });
+  wxAt(p.lat, p.lng).then(W => { if (S.stKey === key) fillWx(W, tm); }).catch(() => { if (S.stKey === key && $('dWx')) $('dWx').innerHTML = `<p class="small muted" style="margin:0">${T('The weather forecast could not be loaded.', 'โหลดพยากรณ์อากาศไม่สำเร็จ')}</p>`; });
 }
 async function openPlace(p, fly) {
   S.sel = p; $('drawer').hidden = false; dismissHint();
@@ -1047,8 +1095,8 @@ function aboutHTML() {
   <p class="small muted">${T('In the AQI unit the city strip, the ranking and My place show the NowCast AQI (0–500) of the raw model hours up to the time shown, as AirNow does for its hourly AQI. WHO 2021 guideline for the 24-h mean: 15 µg/m³ (drawn in the chart of a place in the µg/m³ unit).', 'ในหน่วย AQI แถบเมือง อันดับเมือง และที่ของฉัน แสดง NowCast AQI (0–500) จากค่าแบบจำลองดิบของชั่วโมงก่อนหน้าจนถึงเวลาที่แสดง แบบเดียวกับ AQI รายชั่วโมงของ AirNow ค่าแนะนำ WHO 2021 สำหรับค่าเฉลี่ย 24 ชม.: 15 µg/m³ (มีเส้นในกราฟของแต่ละจุดเมื่อเลือกหน่วย µg/m³)')}</p>
   <p>${T('For mainland Southeast Asia, the corrected hourly forecast is on', 'สำหรับเอเชียตะวันออกเฉียงใต้ภาคพื้นทวีป พยากรณ์รายชั่วโมงที่ปรับแก้แล้วอยู่ที่')} <a href="https://sea-haf.pages.dev">SEA-HAF</a>.</p>
   <h3>${T('Sources', 'ที่มาของข้อมูล')}</h3>
-  <p class="small muted">${T('PM2.5: NASA GMAO GEOS-FP. Stations: OpenAQ (values as reported by the providers, under their licences). 9-km inputs: GHS-POP R2023A (European Commission JRC, CC BY 4.0); ETOPO 2022 (NOAA NCEI); VIIRS Black Marble night lights (NASA, via GIBS); VIIRS aerosol optical depth JRR-AOD (NOAA, NOAA Open Data Dissemination on AWS). Base map © Esri, HERE, Garmin, © OpenStreetMap contributors. Coastlines and borders: Natural Earth (public domain), via world-atlas. Map library: Leaflet.',
-    'PM2.5: NASA GMAO GEOS-FP สถานี: OpenAQ (ค่าตามที่ผู้ให้ข้อมูลรายงาน ภายใต้สัญญาอนุญาตของผู้ให้ข้อมูล) ข้อมูลสำหรับ 9 กม.: GHS-POP R2023A (European Commission JRC, CC BY 4.0); ETOPO 2022 (NOAA NCEI); แสงกลางคืน VIIRS Black Marble (NASA ผ่าน GIBS); ความลึกเชิงแสงของฝุ่นละออง VIIRS JRR-AOD (NOAA, NOAA Open Data Dissemination บน AWS) แผนที่ฐาน © Esri, HERE, Garmin, © OpenStreetMap contributors เส้นชายฝั่งและพรมแดน: Natural Earth (สาธารณสมบัติ) ผ่าน world-atlas ไลบรารีแผนที่: Leaflet')}</p>`;
+  <p class="small muted">${T('PM2.5: NASA GMAO GEOS-FP. Weather of a place (temperature, rain): ECMWF IFS HRES through the Open-Meteo forecast API (open-meteo.com, CC BY 4.0). Stations: OpenAQ (values as reported by the providers, under their licences). 9-km inputs: GHS-POP R2023A (European Commission JRC, CC BY 4.0); ETOPO 2022 (NOAA NCEI); VIIRS Black Marble night lights (NASA, via GIBS); VIIRS aerosol optical depth JRR-AOD (NOAA, NOAA Open Data Dissemination on AWS). Base map © Esri, HERE, Garmin, © OpenStreetMap contributors. Coastlines and borders: Natural Earth (public domain), via world-atlas. Map library: Leaflet.',
+    'PM2.5: NASA GMAO GEOS-FP อากาศของแต่ละจุด (อุณหภูมิ ฝน): ECMWF IFS HRES ผ่าน Open-Meteo forecast API (open-meteo.com, CC BY 4.0) สถานี: OpenAQ (ค่าตามที่ผู้ให้ข้อมูลรายงาน ภายใต้สัญญาอนุญาตของผู้ให้ข้อมูล) ข้อมูลสำหรับ 9 กม.: GHS-POP R2023A (European Commission JRC, CC BY 4.0); ETOPO 2022 (NOAA NCEI); แสงกลางคืน VIIRS Black Marble (NASA ผ่าน GIBS); ความลึกเชิงแสงของฝุ่นละออง VIIRS JRR-AOD (NOAA, NOAA Open Data Dissemination บน AWS) แผนที่ฐาน © Esri, HERE, Garmin, © OpenStreetMap contributors เส้นชายฝั่งและพรมแดน: Natural Earth (สาธารณสมบัติ) ผ่าน world-atlas ไลบรารีแผนที่: Leaflet')}</p>`;
 }
 let aboutFrom = null;
 function openAbout() { aboutFrom = document.activeElement; $('aboutBody').innerHTML = aboutHTML(); $('about').hidden = false; $('aboutX').focus(); }

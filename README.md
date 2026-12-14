@@ -23,6 +23,11 @@ Southeast Asia with corrected forecasts.
   last 12 model hours weighted as AirNow does. The map itself colours each hourly value. In the µg/m³ unit the numbers are the
   hourly model values, and the chart of a place draws the WHO 2021 guideline for the 24-h mean (15 µg/m³).
 
+- **Weather of a place (owner, 14 Dec 2026):** the place panel shows the 2-m temperature and the rain of each hour from
+  ECMWF IFS HRES (9 km, hourly) through the Open-Meteo forecast API (`models=ecmwf_ifs`, the weather model SEA-HAF uses), fetched
+  by the page for the place opened only (no key, nothing in the pipeline, not on the map); the day cards add the day's highest /
+  lowest temperature and rain. Raw model; Open-Meteo adjusts the temperature to the height of the point.
+
 ## Limits
 
 - The model values are **raw**: no correction with measurements, no bias adjustment. In SEA-HAF's tests over Thailand GEOS-FP
