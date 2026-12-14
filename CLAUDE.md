@@ -13,7 +13,7 @@ Global PM2.5 map: vanilla JS + Leaflet page (`index.html`), Node 22 pipeline (`s
 3. **The page's copy of the grid code must equal `scripts/grid.mjs`** (`GRID`, `encode`/`decode`, `tileOf`, `cellOf`,
    `BANDS`, `bandOf`, and the detail/downscaling block: `NGRID` … `ftileRange`). `scripts/grid.test.mjs` compares them; change both together.
 4. **Load only what is needed.** The page must not fetch more than the shown step (+ one prefetch), the clicked tile and the
-   station regions in view at zoom ≥ 5 (grid "Auto" (the default), 28 or 9 km: the n/ tiles in view at zoom ≥ 5, at most 16; 9 km also ds/x/),
+   station regions in view at zoom ≥ 5 (the grid is always automatic, owner 14 Dec 2026, the grid buttons hidden: the n/ tiles in view at zoom ≥ 5, at most 16; `ds/x.json` and `ds/fit.json` once, and with a fit that passes its test also ds/x/ tiles, since 9 km then replaces 28 km by itself),
    in the AQI unit the maps of the 12 hours before the step shown (the NowCast, owner 14 Dec 2026), with a weather layer chosen the ECMWF maps of the step (one or two; wind: u and v) (`w/`), for an opened place its weather from Open-Meteo (one request), the two web fonts (Google Fonts, owner 14 Dec 2026), the page icon (`assets/favicon.svg`), `build.txt` (a few bytes, only when Refresh is pressed), and the coast lines (`geo/w110.json` once; `geo/w50.json` once at zoom ≥ 5; see `geo/README.md`). Check the first-load size after any page change.
 5. **Bilingual page:** every user-facing string has Thai and English (`T(en, th)`).
 6. **Raw model, said plainly.** Values are shown uncorrected and the page says so. A correction, a blend or a second model

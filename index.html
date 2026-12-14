@@ -257,8 +257,8 @@ table.aqi i{display:inline-block;width:12px;height:12px;border-radius:3px;vertic
   <p class="small muted" id="layNote" style="margin:6px 0 0"></p>
   <h3 id="popT"></h3>
   <div class="grid2" id="regList" style="margin-top:0"></div>
-  <h3 id="gridT"></h3>
-  <div class="seg" id="resRow" role="group">
+  <h3 id="gridT" hidden></h3>
+  <div class="seg" id="resRow" role="group" hidden>
     <button type="button" data-res="auto" aria-pressed="false"></button><button type="button" data-res="55" aria-pressed="false"></button><button type="button" data-res="28" aria-pressed="false"></button><button type="button" data-res="9" aria-pressed="false"></button>
   </div>
   <p class="small muted" id="resNote" style="margin:6px 0 0"></p>
@@ -377,7 +377,7 @@ const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { 
 let LANG = store.get('gb.lang') || ((navigator.language || '').toLowerCase().startsWith('th') ? 'th' : 'en');
 const T = (en, th) => (LANG === 'th' ? th : en);
 const LOC = () => (LANG === 'th' ? 'th-TH' : 'en-GB');
-const S = { L: null, step: 0, maps: new Map(), tiles: new Map(), stRegions: new Map(), res: store.get('gb.grid') || 'auto', ntiles: new Map(), xtiles: new Map(), dimg: new Map(), ds: null,
+const S = { L: null, step: 0, maps: new Map(), tiles: new Map(), stRegions: new Map(), res: 'auto', dsOK: false, ntiles: new Map(), xtiles: new Map(), dimg: new Map(), ds: null,
   cur: null, sel: null, here: null, playing: null, speed: 1, tz: store.get('gb.tz') === 'utc' ? 'utc' : 'local', stOn: store.get('gb.st') !== '0',
   op: Math.min(95, Math.max(30, +(store.get('gb.op') || 68))), lay: ['rain', 'temp', 'wind'].includes(store.get('gb.lay')) ? store.get('gb.lay') : 'pm', wmaps: new Map(), wimg: new Map(), wcur: null, ser: null, serState: 'none', unit: store.get('gb.unit') === 'ug' ? 'ug' : 'aqi' };
 const TZ = () => (S.tz === 'utc' ? 'UTC' : undefined);
@@ -403,8 +403,11 @@ const UN = v => (v == null ? '–' : AQ() ? String(aqiOf(v)) : fmt(v));         
 const UV = v => (v == null ? '–' : AQ() ? 'AQI ' + aqiOf(v) : fmt(v) + ' µg/m³');   // the number with its unit
 // grid on the map: 'auto' is the 55-km map of the world and GEOS-FP's own 28-km cells at zoom 5 and closer; a place's
 // forecast then comes from its 28-km cell
-const RES = () => (S.res === 'auto' ? (map.getZoom() >= 5 ? '28' : '55') : S.res);
-const SRES = () => (S.res === 'auto' ? '28' : S.res);
+// the grid is always automatic (owner, 14 Dec 2026: the grid buttons hidden): 55 km for the world; at zoom 5 and closer the 9-km
+// downscaling while its fit passes its test (ds/fit.json "used"), else GEOS-FP's own 28-km cells
+const RES = () => (S.res === 'auto' ? (map.getZoom() >= 5 ? (S.dsOK ? '9' : '28') : '55') : S.res);
+const SRES = () => (S.res === 'auto' ? (S.dsOK ? '9' : '28') : S.res);
+async function checkDs() { const m = await dsMeta(), ok = !!(m.fit && m.fit.used && m.tiles.size); if (ok !== S.dsOK) { S.dsOK = ok; S.dimg.clear(); resBadge(); resNote(); grid.draw(); } }
 // the world view (owner, 14 Dec 2026: one world, not repeated, it does not move, and it fits every window by itself): the
 // zoom at which the 360° are exactly as wide as the window (256·2^z px; a fraction of a level, used only for this view).
 // Where the window is lower than the world is high (a desktop), the inhabited latitudes are in the middle; where it is
@@ -427,7 +430,7 @@ function worldView(animate) {
   if (animate) map.flyTo(worldCentre(), z, { duration: 0.9 }); else map.setView(worldCentre(), z, { animate: false }); map.options.zoomSnap = 1;
 }
 const fmtShort = t => new Date(t).toLocaleString(LOC(), { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: TZ() });
-const resName = r => (r === '9' ? T('9 km, test', '9 กม. ทดลอง') : (r || '55') + T(' km', ' กม.'));
+const resName = r => (r === '9' ? T('9 km (downscaling)', '9 กม. (ย่อส่วน)') : (r || '55') + T(' km', ' กม.'));
 // US EPA advice for the PM2.5 categories (short form)
 const ADVICE = {
   good: ['Air quality is good. A good day to be active outside.', 'คุณภาพอากาศดี ทำกิจกรรมกลางแจ้งได้ตามปกติ'],
@@ -1045,7 +1048,7 @@ function togglePop(open) {
   // below the Layers button, above the time dock
   const top = $('btnLayers').getBoundingClientRect().bottom + 8; p.style.top = top + 'px';
   p.style.maxHeight = Math.max(160, $('dock').getBoundingClientRect().top - top - 10) + 'px';
-  if (!p.hidden) { regList(); resNote(); if (S.res === '9') dsMeta().then(resNote); }
+  if (!p.hidden) { regList(); resNote(); }
 }
 $('btnLayers').onclick = e => { e.stopPropagation(); togglePop(); };
 document.addEventListener('pointerdown', e => { if (!$('pop').hidden && !$('pop').contains(e.target) && !$('btnLayers').contains(e.target)) togglePop(false); });
@@ -1102,7 +1105,7 @@ function scaleTicks() {
     'แสดงทั้งหน้าเป็น US AQI หรือเป็น PM2.5 หน่วย µg/m³ (ค่าแบบจำลองดิบ) AQI (US EPA 2024) กำหนดสำหรับค่าเฉลี่ย 24 ชม. รายวันจึงแสดง AQI ของค่าเฉลี่ยทั้งวัน รายชั่วโมงแสดง NowCast AQI (ถ่วงน้ำหนัก 12 ชม. ล่าสุด แบบ AirNow) แผนที่ลงสีค่ารายชั่วโมงตามระดับเดียวกัน');
   $('unitSeg').title = tip; $('unitSeg').setAttribute('aria-label', T('Unit', 'หน่วย')); for (const b of $('unitSeg').children) b.setAttribute('aria-pressed', String(b.dataset.u === S.unit)); }
 // foot of the layers panel: the run and the grid on the map now
-function popFoot() { const m = S.L && S.L.model, r = RES(), g = r === '55' ? '55 ' + T('km', 'กม.') + ' (0.5° × 0.625°)' : r === '28' ? '28 ' + T('km', 'กม.') + ' (0.25° × 0.3125°)' : T('9 km (test)', '9 กม. (ทดลอง)');
+function popFoot() { const m = S.L && S.L.model, r = RES(), g = r === '55' ? '55 ' + T('km', 'กม.') + ' (0.5° × 0.625°)' : r === '28' ? '28 ' + T('km', 'กม.') + ' (0.25° × 0.3125°)' : T('9 km (downscaling)', '9 กม. (ย่อส่วน)');
   $('popFoot').textContent = (m ? T(`GEOS-FP run ${m.run.slice(6)}/${m.run.slice(4, 6)}/${m.run.slice(0, 4)} 00 UTC`, `GEOS-FP รอบ ${m.run.slice(6)}/${m.run.slice(4, 6)}/${m.run.slice(0, 4)} 00 UTC`) + ' · ' : '') + T('grid on the map: ', 'กริดบนแผนที่: ') + g; }
 function regList() {
   $('regList').innerHTML = REGIONS.map((r, k) => `<button type="button" data-k="${k}"><span>${esc(T(r[0], r[1]))}</span></button>`).join('');
@@ -1121,25 +1124,27 @@ function setLay(l) {
 for (const b of $('layRow').children) b.onclick = () => setLay(b.dataset.lay);
 // grid: 55 km (the whole map), 28 km (GEOS-FP's own cells) or 9 km (downscaling, test); the detail shows at zoom 5 and closer
 function setRes(r) {
-  S.res = r; store.set('gb.grid', r); for (const b of $('resRow').children) b.setAttribute('aria-pressed', String(b.dataset.res === r));
+  S.res = r; for (const b of $('resRow').children) b.setAttribute('aria-pressed', String(b.dataset.res === r));
   resBadge();
   resNote(); if (r === '9' && (map.getZoom() >= 5 || !$('pop').hidden)) dsMeta().then(resNote); grid.draw();
   if (S.sel && !$('drawer').hidden) openPlace(S.sel);
 }
-const resBadge = () => { const r = RES(); $('resBadge').textContent = S.lay === 'rain' ? T('Rain', 'ฝน') : S.lay === 'temp' ? T('Temp.', 'อุณหภูมิ') : S.lay === 'wind' ? T('Wind', 'ลม') : r === '9' ? T('9 km*', '9 กม.*') : r + T(' km', ' กม.'); popFoot(); };
+const resBadge = () => { const r = RES(); $('resBadge').textContent = S.lay === 'rain' ? T('Rain', 'ฝน') : S.lay === 'temp' ? T('Temp.', 'อุณหภูมิ') : S.lay === 'wind' ? T('Wind', 'ลม') : r === '9' ? T('9 km', '9 กม.') : r + T(' km', ' กม.'); popFoot(); };
 map.on('zoomend', resBadge);
 for (const b of $('resRow').children) b.onclick = () => setRes(b.dataset.res);
 map.on('moveend', resNote);
 async function resNote() {
   const el = $('resNote'), z = map.getZoom(); let t = '';
-  if (S.res === 'auto') t = T('Auto: 55 km for the world, GEOS-FP\'s own 28-km cells at zoom 5 and closer.', 'อัตโนมัติ: 55 กม. เมื่อดูทั้งโลก และช่อง 28 กม. ของ GEOS-FP เองเมื่อซูมระดับ 5 ขึ้นไป');
+  if (S.res === 'auto') t = S.dsOK ? T('Grid: 55 km for the world, 9 km (downscaling) at zoom 5 and closer.', 'กริด: 55 กม. เมื่อดูทั้งโลก และ 9 กม. (ย่อส่วน) เมื่อซูมระดับ 5 ขึ้นไป')
+    : T('Grid: 55 km for the world, GEOS-FP\'s own 28-km cells at zoom 5 and closer. 9 km comes in by itself once its test passes.', 'กริด: 55 กม. เมื่อดูทั้งโลก และช่อง 28 กม. ของ GEOS-FP เองเมื่อซูมระดับ 5 ขึ้นไป จะเปลี่ยนเป็น 9 กม. เองเมื่อผ่านการทดสอบ');
   else if (S.res !== '55' && z < 5) t = T('Zoom in (level 5 or closer) to see the finer grid.', 'ซูมเข้า (ระดับ 5 ขึ้นไป) เพื่อดูกริดละเอียด');
   else if (S.res !== '55' && !tilesInView(map)) t = T('Zoom in a little more to see the finer grid.', 'ซูมเข้าอีกเล็กน้อยเพื่อดูกริดละเอียด');
-  if (S.res === '9') {
+  if (S.res === '9' || S.res === 'auto') {
     const m = S.ds ? await S.ds : null, f = m && m.fit, a = f && f.aod;
-    t += (t ? ' ' : '') + (!f ? T('9 km: no fit yet, so it equals the 28-km cells interpolated.', '9 กม.: ยังไม่มีผล fit จึงเท่ากับค่า 28 กม. ที่ประมาณค่าระหว่างจุด')
+    t += (t ? ' ' : '') + (!f ? (S.res === 'auto' ? '' : T('9 km: no fit yet, so it equals the 28-km cells interpolated.', '9 กม.: ยังไม่มีผล fit จึงเท่ากับค่า 28 กม. ที่ประมาณค่าระหว่างจุด'))
       : f.used ? T(`9 km: population, terrain and night lights${a && a.gain ? ' and satellite AOD' : ''}, fitted on ${f.stations.day} stations; tested region by region: RMSE ${f.cv.pooled.rmse9km} vs ${f.cv.pooled.rmseModel} µg/m³.`,
         `9 กม.: ใช้ความหนาแน่นประชากร ภูมิประเทศ แสงกลางคืน${a && a.gain ? ' และ AOD จากดาวเทียม' : ''} fit จาก ${f.stations.day} สถานี ทดสอบแบบตัดทีละภูมิภาค RMSE ${f.cv.pooled.rmse9km} เทียบ ${f.cv.pooled.rmseModel} µg/m³`)
+      : S.res === 'auto' ? T(`9-km test: not passed yet (${f.reason}).`, `การทดสอบ 9 กม.: ยังไม่ผ่าน (${f.reason})`)
       : T(`9 km: the fit did not pass its test (${f.reason}), so it equals the 28-km cells interpolated.`, `9 กม.: ผล fit ยังไม่ผ่านการทดสอบ (${f.reason}) จึงเท่ากับค่า 28 กม. ที่ประมาณค่าระหว่างจุด`));
     if (f && a) t += ' ' + (a.gain ? T('Satellite AOD: kept (it lowered the left-out error).', 'AOD ดาวเทียม: ใช้ (ลดความคลาดเคลื่อนในการทดสอบ)') : T(`Satellite AOD: not used (${a.reason}).`, `AOD ดาวเทียม: ยังไม่ใช้ (${a.reason})`));
   }
@@ -1264,7 +1269,7 @@ async function refresh() {
     if (!L.model) { toast(T('No forecast yet.', 'ยังไม่มีข้อมูลพยากรณ์')); return; }
     const old = S.L && S.L.model, newRun = !old || old.run !== L.model.run || old.built !== L.model.built, newSt = !S.L || !S.L.stations || !L.stations || S.L.stations.built !== L.stations.built;
     S.L = L;
-    if (newRun) { for (const k of ['maps', 'tiles', 'ntiles', 'xtiles', 'dimg']) S[k].clear(); S.ds = null; $('slider').max = L.model.times.length - 1; dayTabs(); }
+    if (newRun) { for (const k of ['maps', 'tiles', 'ntiles', 'xtiles', 'dimg']) S[k].clear(); S.ds = null; checkDs(); $('slider').max = L.model.times.length - 1; dayTabs(); }
     if (newSt) S.stRegions.clear();
     if (!L.wx || !S.wxRun || S.wxRun !== L.wx.run) { S.wmaps.clear(); S.wimg.clear(); } S.wxRun = L.wx && L.wx.run;
     texts(); await setStep(nearestStep(L.model.times)); if (newRun) grid.draw(); if (newSt) drawStations(); dockH();
@@ -1287,7 +1292,7 @@ $('btnRefresh').onclick = refresh;
   try { const r = await fetch('latest.json?ts=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); S.L = await r.json(); S.wxRun = S.L.wx && S.L.wx.run; }
   catch (e) { $('when').textContent = T('The forecast could not be loaded.', 'โหลดข้อมูลพยากรณ์ไม่สำเร็จ'); return; }
   if (!S.L.model) { $('when').textContent = T('No forecast yet.', 'ยังไม่มีข้อมูลพยากรณ์'); texts(); return; }
-  $('slider').max = S.L.model.times.length - 1; texts(); dayTabs(); await setStep(nearestStep(S.L.model.times)); drawStations(); setRes(S.res); dockH(); lockWorld();
+  $('slider').max = S.L.model.times.length - 1; texts(); dayTabs(); await setStep(nearestStep(S.L.model.times)); drawStations(); setRes(S.res); checkDs(); dockH(); lockWorld();
 })();
 </script>
 </body>

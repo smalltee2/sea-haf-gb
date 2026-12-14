@@ -58,7 +58,7 @@ The page loads only what the viewer is looking at:
 | `latest.json` (run, times, station index) | first load | ~1 KB |
 | one map step `g/<run>/sNN.bin` | the step shown (and the next one, prefetched) | tens of KB |
 | one 10° tile `g/<run>/t/<ty>_<tx>.bin` (all 123 steps) | when a point is clicked | a few to tens of KB |
-| native tiles `g/<run>/n/<ty>_<tx>.bin` (28 km) | at zoom 5 and closer (grid "Auto", 28 or 9 km), the tiles in view, at most 16 | tens of KB |
+| native tiles `g/<run>/n/<ty>_<tx>.bin` (28 km) | at zoom 5 and closer, the tiles in view, at most 16 | tens of KB |
 | one 30° station region `st/<ry>_<rx>.json` | at zoom 5 and closer | a few KB |
 
 Each cell is one byte, `round(8·√PM)` (255 = missing), deflated. The error is at most half a step: ±0.06 µg/m³ at 1 µg/m³,
@@ -87,6 +87,10 @@ the branch. The station values are taken as reported (low-cost sensors and refer
 the model against what the page shows beside it, not against reference monitors only.
 
 ## Finer grids: 28 km and 9 km (test)
+
+The grid is chosen by itself (owner, 14 Dec 2026: the grid buttons are hidden): 55 km for the world; at zoom 5 and closer
+the 9-km downscaling while its daily fit passes its leave-one-region-out test (`ds/fit.json` "used"), otherwise GEOS-FP's own
+28-km cells.
 
 Below the 55-km world map the page can show, at zoom 5 and closer, GEOS-FP's own 0.25° × 0.3125° cells (28 km; files
 `g/<run>/n/<ty>_<tx>.bin`, one per 10° tile, with a margin of one cell) or a **9-km downscaling (test)**: each model cell is
