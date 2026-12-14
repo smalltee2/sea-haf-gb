@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { HELD, logInnovation, transportFraction, transportWeight, buildSpatialIndex, backTrajectory, applyHeld, heldValue, components,
-  fitSpeciesWeights, speciatedValue, evaluateLoroSpecies, scorePredictions, newStats, addStats, finStats, gate, kmBetween } from './held.mjs';
+import { HELD, HELD_DEFAULTS, logInnovation, transportFraction, transportWeight, buildSpatialIndex, backTrajectory, applyHeld, heldValue, components,
+  speciesBounds, fitSpeciesWeights, applySpeciesWeights, evaluateLoroSpecies, scorePredictions, newStats, addStats, finStats, gate, kmBetween, SPECIES } from './held.mjs';
 
 const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) <= e, `${a} vs ${b}`);
 
@@ -11,9 +11,14 @@ test('logInnovation: log ratio with the offset, null for missing or negative', (
   assert.equal(logInnovation(null, 5), null); assert.equal(logInnovation(5, -1), null);
 });
 
+test('HELD_DEFAULTS: days 1-5, 2-degree cells, HELD is the same object', () => {
+  assert.equal(HELD, HELD_DEFAULTS); assert.equal(HELD.maxLeadH, 120); assert.equal(HELD.cellDeg, 2); assert.equal(HELD.high, 35.4);
+});
+
 test('transportFraction: dust + sea salt + half the ammonium sulphate over PM2.5, within 0..1', () => {
   near(transportFraction({ dusmass25: 10, sssmass25: 5, so4smass: 4, pm25: 40 }), (10 + 5 + 0.5 * 1.375 * 4) / 40);
   assert.equal(transportFraction({ dusmass25: 50, pm25: 20 }), 1);
+  near(transportFraction({ carb: 10, inorg: 4, dust: 4, salt: 2 }), (4 + 2 + 2) / 20);
   assert.equal(transportFraction({ pm25: 0 }), null);
   near(transportFraction({ pm25: 30 }), 0);
 });
@@ -53,28 +58,63 @@ test('applyHeld: bounded log adjustment, decays with lead, washout, base after 7
   const far = applyHeld(20, { rEul: 0.5, rLag: 0.5, leadH: 60, fTrans: 0 }); assert.ok(far.adj < a.adj);
   const wet = applyHeld(20, { rEul: 0, rLag: 1, leadH: 6, rainMm: 10 }), dry = applyHeld(20, { rEul: 0, rLag: 1, leadH: 6, rainMm: 0 }); assert.ok(wet.adj < dry.adj);
   near(applyHeld(20, { rEul: 9, rLag: 9, leadH: 1 }).adj, 1.8);
-  assert.equal(applyHeld(20, { rEul: 1, rLag: 1, leadH: 73 }).pm, 20);
+  // days 4-5: no cut, the adjustment keeps decaying toward 0; after 120 h the base
+  const d4 = applyHeld(20, { rEul: 1, rLag: 1, leadH: 96, fTrans: 0 }); assert.ok(d4.adj > 0 && d4.adj < far.adj);
+  assert.equal(applyHeld(20, { rEul: 1, rLag: 1, leadH: 121 }).pm, 20);
+  assert.equal(applyHeld(20, { rEul: 1, rLag: 1, leadH: 0 }).pm, 20); assert.equal(applyHeld(null, { leadH: 1 }).pm, null);
+  // one component alone
+  const e = applyHeld(20, { rEul: 0.5, rLag: -0.5, leadH: 2, mode: 'eul' }), l = applyHeld(20, { rEul: 0.5, rLag: -0.5, leadH: 2, mode: 'lag' });
+  assert.equal(e.wLag, 0); assert.equal(l.wLag, 1); assert.ok(e.adj > 0 && l.adj < 0);
   assert.equal(heldValue(0, -1.8), 0);
 });
 
-test('components and speciated value add up to pm25 with unit weights', () => {
+test('components: four groups adding up to pm25, scaled down when dust + sea salt + inorganic exceed it', () => {
   const c = components({ dusmass25: 5, sssmass25: 1, so4smass: 4, pm25: 30 });
-  near(c.so4, 5.5); near(c.rest, 30 - 5 - 1 - 5.5); near(speciatedValue(c, {}), 30);
+  near(c.inorg, 5.5); near(c.dust, 5); near(c.salt, 1); near(c.carb, 30 - 5 - 1 - 5.5);
+  near(SPECIES.reduce((s, k) => s + c[k], 0), 30);
+  const over = components({ dusmass25: 30, sssmass25: 10, so4smass: 0, pm25: 20 });
+  near(over.dust, 15); near(over.salt, 5); near(over.carb, 0); assert.equal(components({ pm25: NaN }), null);
 });
 
-test('fitSpeciesWeights: recovers known non-negative weights', () => {
-  const rows = [];
-  for (let k = 0; k < 400; k++) { const sp = { du: (k * 7) % 31, ss: (k * 3) % 11, so4: (k * 5) % 17, rest: 5 + (k * 11) % 23 }; rows.push({ obs: 0.5 * sp.du + 1 * sp.ss + 2 * sp.so4 + 1.5 * sp.rest, sp }); }
-  const { w } = fitSpeciesWeights(rows, undefined, { ridge: 1e-6 });
-  near(w.du, 0.5, 0.01); near(w.ss, 1, 0.02); near(w.so4, 2, 0.01); near(w.rest, 1.5, 0.01);
-  const neg = fitSpeciesWeights(rows.map(r => ({ ...r, obs: Math.max(0, r.obs - 3 * r.sp.du) })), undefined, { ridge: 1e-6 }); assert.ok(neg.w.du >= 0);
+test('speciesBounds: natural locks carbon and inorganic at 1, anthro_floor keeps them >= 1', () => {
+  assert.deepEqual(speciesBounds('natural'), [[1, 1], [1, 1], [0.25, 1], [0.25, 1]]);
+  assert.deepEqual(speciesBounds('anthro_floor'), [[1, 1.75], [1, 1.75], [0.25, 1], [0.25, 1]]);
+  assert.equal(speciesBounds().length, 4); assert.ok(speciesBounds('free').every(([lo, hi]) => lo < 1 && hi > 1));
+  assert.throws(() => speciesBounds('x'));
 });
 
-test('evaluateLoroSpecies: passes when the same weights hold in every region, fails on noise', () => {
-  const mk = (region, k) => { const sp = { du: (k * 7) % 31, ss: (k * 3) % 11, so4: (k * 5) % 17, rest: 5 + (k * 11) % 23 }; return { region, sp, obs: 0.5 * sp.du + sp.ss + 2 * sp.so4 + 1.5 * sp.rest }; };
-  const rows = []; for (const g of ['A', 'B', 'C']) for (let k = 0; k < 120; k++) rows.push(mk(g, k + g.charCodeAt(0)));
-  const ok = evaluateLoroSpecies(rows); assert.equal(ok.pass, true, ok.reason);
-  const one = evaluateLoroSpecies(rows.filter(r => r.region === 'A')); assert.equal(one.pass, false);
+test('applySpeciesWeights: unit weights give pm25 back; array or object weights', () => {
+  const c = components({ dusmass25: 5, sssmass25: 1, so4smass: 4, pm25: 30 });
+  near(applySpeciesWeights(c, [1, 1, 1, 1]), 30); near(applySpeciesWeights(c, {}), 30);
+  near(applySpeciesWeights(c, [1, 1, 0.5, 1]), 27.5); near(applySpeciesWeights(c, { dust: 0.5 }), 27.5); assert.equal(applySpeciesWeights(null, [1, 1, 1, 1]), null);
+});
+
+const synth = (w, n = 400, region = 'A', off = 0) => { const rows = [];
+  for (let k = 0; k < n; k++) { const q = k + off, comp = { carb: 5 + (q * 11) % 23, inorg: (q * 5) % 17, dust: (q * 7) % 31, salt: (q * 3) % 11 };
+    rows.push({ obs: applySpeciesWeights(comp, w), comp, region, loc: `${region}${q % 5}`, t: Date.UTC(2026, 11, 1) + (q % 24) * 3600e3 }); } return rows; };
+
+test('fitSpeciesWeights: recovers weights in free mode; bounds hold in natural and anthro_floor; ridge pulls to 1', () => {
+  const rows = synth([1.5, 1.2, 0.5, 0.8]);
+  const f = fitSpeciesWeights(rows, { mode: 'free', reg: 1e-6 }).w; near(f[0], 1.5, 0.02); near(f[1], 1.2, 0.02); near(f[2], 0.5, 0.02); near(f[3], 0.8, 0.03);
+  const n = fitSpeciesWeights(rows, { mode: 'natural', reg: 1e-6 }).w; assert.equal(n[0], 1); assert.equal(n[1], 1); assert.ok(n[2] >= 0.25 && n[2] <= 1 && n[3] >= 0.25 && n[3] <= 1);
+  const a = fitSpeciesWeights(rows, { mode: 'anthro_floor', reg: 1e-6 }).w; assert.ok(a[0] >= 1 && a[0] <= 1.75 && a[1] >= 1); near(a[2], 0.5, 0.05);
+  // an observed value lower than the model everywhere cannot pull carbon below 1 in anthro_floor
+  const lo = fitSpeciesWeights(synth([0.5, 0.5, 0.5, 0.5]), { mode: 'anthro_floor', reg: 1e-6 }).w; assert.equal(lo[0], 1); assert.equal(lo[1], 1);
+  const strong = fitSpeciesWeights(rows, { mode: 'free', reg: 100 }).w; assert.ok(strong.every(v => Math.abs(v - 1) < 0.05));
+  assert.deepEqual(fitSpeciesWeights([]).w, [1, 1, 1, 1]);
+  // region balance: a region with many stations does not outweigh one with few
+  const big = synth([1, 1, 0.25, 1], 400, 'Big'), small = synth([1, 1, 1, 1], 40, 'Small').map(r => ({ ...r, loc: 'S1' }));
+  const wb = fitSpeciesWeights([...big, ...small], { mode: 'natural', reg: 1e-6 }).w[2], wu = fitSpeciesWeights([...big, ...small].map(r => ({ ...r, region: 'one' })), { mode: 'natural', reg: 1e-6 }).w[2];
+  assert.ok(wb > wu, `${wb} vs ${wu}`);
+});
+
+test('evaluateLoroSpecies: passes when the same weights hold in every region, else [1, 1, 1, 1]', () => {
+  const rows = [...synth([1, 1, 0.4, 0.6], 200, 'A'), ...synth([1, 1, 0.4, 0.6], 200, 'B', 7), ...synth([1, 1, 0.4, 0.6], 200, 'C', 13)];
+  const ok = evaluateLoroSpecies(rows, { mode: 'natural' }); assert.equal(ok.pass, true, ok.reason); assert.ok(ok.w[2] < 1);
+  assert.ok(ok.pooled.cand.rmse < ok.pooled.raw.rmse); assert.ok(ok.daily.raw && ok.daily.cand); assert.equal(Object.keys(ok.regions).length, 3);
+  const one = evaluateLoroSpecies(rows.filter(r => r.region === 'A')); assert.equal(one.pass, false); assert.deepEqual(one.w, [1, 1, 1, 1]);
+  // the raw model already right: no gain, so the raw weights
+  const flat = evaluateLoroSpecies([...synth([1, 1, 1, 1], 100, 'A'), ...synth([1, 1, 1, 1], 100, 'B', 3)]); assert.equal(flat.pass, false); assert.deepEqual(flat.w, [1, 1, 1, 1]);
 });
 
 test('scores: stats, daily means with at least 18 hours, the gate', () => {
@@ -87,11 +127,13 @@ test('scores: stats, daily means with at least 18 hours, the gate', () => {
   assert.equal(S.hourly[1].World.raw.n, 34); assert.equal(S.daily[1].World.raw.n, 1); assert.equal(S.daily[1].Asia.held.hit, 1); assert.equal(S.daily[1].Asia.raw.miss, 1);
   assert.equal(gate(S.hourly[1].World.held, S.hourly[1].World.raw).pass, true);
   assert.equal(gate(S.hourly[1].World.raw, S.hourly[1].World.held).pass, false);
+  assert.equal(gate({ rmse: 1, hit: 5, far: 0.1, csi: 0.3 }, { rmse: 2, hit: 5, far: 0.1, csi: 0.4 }).pass, false);
   near(kmBetween(0, 179.5, 0, -179.5), 111.19, 0.1);
 });
 
-test('geos_global ftCode: one byte of the transport fraction, 255 when missing', async () => {
-  const { ftCode } = await import('./geos_global.mjs');
-  assert.equal(ftCode(10, 0, 0, 20), 127); assert.equal(ftCode(40, 5, 0, 20), 254); assert.equal(ftCode(0, 0, 0, 20), 0);
-  assert.equal(ftCode(1, 1, 1, 0), 255); assert.equal(ftCode(NaN, 1, 1, 20), 255);
+test('geos_global spCodes: one byte per group fraction (dust, sea salt, inorganic), 255 when missing', async () => {
+  const { spCodes } = await import('./geos_global.mjs');
+  assert.deepEqual(spCodes(10, 0, 0, 20), [127, 0, 0]); assert.deepEqual(spCodes(0, 2, 4, 22), [0, 23, 64]);
+  assert.deepEqual(spCodes(40, 10, 0, 20), [203, 51, 0]);   // scaled down to add up to pm25
+  assert.deepEqual(spCodes(1, 1, 1, 0), [255, 255, 255]); assert.deepEqual(spCodes(NaN, 1, 1, 20), [255, 255, 255]);
 });

@@ -134,28 +134,46 @@ the temperature and wind detail can be tested here. The intercept (the model's
 mean bias) is never applied: the factor only spreads the model's value inside its cells. A daily satellite AOD pattern is the
 next input to test; it is kept only if the same test gains.
 
-## HELD shadow test (not published)
+## Two-layer shadow test (not published)
 
-Species-aware HELD (hybrid Eulerian-Lagrangian residual decomposition; owner request, 14 Dec 2026) corrects the GEOS-FP
-forecast with the newest station values: at each hourly issue time t0 the log innovations r = ln(obs + 2) − ln(model + 2) of
-the stations are spread by Gaussian kernels into a local part (σ 100 km, fading as exp(−L/24 h)) and a transported part read
-at the point a back-trajectory in the forecast 10-m wind reaches at t0 (σ 120 km, fading as exp(−L/36 h) and with the rain
-along the path, exp(−0.08 mm)), blended with more weight on transport for longer leads and for dust, sea salt and sulphate
-(fTrans from the run's dusmass25, sssmass25 and so4smass); the adjustment is bounded to ±1.8 in log and ends at 72 h
-(`scripts/held.mjs`). It runs only as a shadow test, so the page and its load do not change:
+A two-layer post-processing of the GEOS-FP PM2.5 (owner requests, 14 Dec 2026), run only as a shadow test, so the page and its
+load do not change (`scripts/held.mjs`):
 
-- `scripts/geos_global.mjs` also reads dusmass25, sssmass25 and so4smass of each run (0.5° × 0.625°, every 3 h, 5 days) into
-  `data/arch/<run>/ftrans.bin` (one byte, not published; the pm25 files are untouched).
-- `scripts/held_shadow.mjs` (step "HELD shadow test", after the pairs) writes the forecast at the stations for leads 1–72 h
-  (`data/held/shadow-*.json.gz`, 7 days), with every station ("op") and leaving the station itself out ("lso"), using the
-  ECMWF winds and rain the page already has (`data/w/`). It scores each new station value against the earlier snapshots it
-  verifies (lead 1–72 h, made before the value): hourly and 24-h means (the 00 UTC issues), by region and lead day, RMSE,
-  MAE, bias, r, and hours or days above 35.4 µg/m³ (hits, false-alarm ratio, CSI) beside the raw model. The day sums go to
-  `held/` on the history branch (35 days) and their total to `data/held_score.json` (not published), with the gate of rule
-  6 (lower RMSE, no fewer hits, no larger false-alarm share).
-- `scripts/hindcast_held.mjs` is an offline hindcast (never touches `data/`): archived GEOS-FP 00 UTC runs (the server keeps
-  about 16 days) and OpenAQ archive values (S3, no key), lead days 1–5, raw, HELD (op and lso), and a speciated base fitted
-  on the earlier runs only and used only when its leave-one-region-out test passes.
+- **Layer 1, speciated base.** The run's pm25 is split into four groups: dust (dusmass25), sea salt (sssmass25), inorganic
+  (1.375 × so4smass, as ammonium sulphate) and carbon (the rest, never below 0), scaled so the four add up to pm25. The groups
+  are re-weighted, `base = Σ w_k c_k`, with weights [carbon, inorganic, dust, sea salt] fitted in square-root space
+  (Gauss-Newton, row weights 1/√(stations of the region) so no region dominates, ridge 0.5 toward 1) within physical bounds:
+  *natural* (carbon and inorganic fixed at 1; dust and sea salt 0.25–1), *anthro_floor* (the default: carbon and inorganic
+  1–1.75, never below the model, dust and sea salt 0.25–1) or *free*. The weights are used only while a leave-one-region-out
+  test beats the raw model (pooled held-out regions: lower RMSE, no fewer hits, no larger false-alarm ratio, no lower CSI above
+  35.4 µg/m³; the 24-h means are reported beside it); otherwise [1, 1, 1, 1], the raw model.
+- **Layer 2, species-aware HELD** (hybrid Eulerian-Lagrangian residual decomposition). At each hourly issue time t0 the log
+  innovations r = ln(obs + 2) − ln(base + 2) of the stations are spread by Gaussian kernels (a 2° bucketed index) into a local
+  part (σ 100 km, fading as exp(−L/24 h)) and a transported part read at the point a back-trajectory in the forecast 10-m wind
+  reaches at t0 (σ 120 km, fading as exp(−L/36 h) and with the rain along the path, exp(−0.08 mm)), blended with more weight on
+  transport for longer leads and where fTrans = (dust + sea salt + 0.5 × inorganic)/pm25 is high. The adjustment is bounded to
+  ±1.8 in log; the decays bring it to about a tenth by 72 h and on toward 0 over days 4–5; it stops at 120 h.
+
+The pieces:
+
+- `scripts/geos_global.mjs` also reads dusmass25, sssmass25 and so4smass of each run (0.5° × 0.625°, every 3 h, 5 days, in
+  requests of at most 10 steps, retried, within a 12-minute budget) into `data/arch/<run>/sp.bin`: one byte per group fraction
+  (archive only, not published; the pm25 files are untouched).
+- `scripts/held_shadow.mjs` (step "HELD shadow test", after the pairs; 5-minute limit, never fails the run) writes at the
+  stations, for leads hourly to 72 h and every 3 h to 120 h, HELD with every station ("op") and leaving the station itself
+  out ("lso") on the raw model, and the same on the Layer-1 base ("uni_op", "uni_lso", while Layer 1 is active)
+  (`data/held/shadow-*.json.gz`, 7 days), using the ECMWF winds and rain the page already has (`data/w/`). It scores each new
+  station value against the earlier snapshots it verifies (lead 1–120 h, made before the value): raw, base, op, lso, uni_op
+  and uni_lso, hourly and 24-h means (the 00 UTC issues), by region and lead day 1–5, with RMSE, MAE, bias, r, and hours or
+  days above 35.4 µg/m³ (hits, false-alarm ratio, CSI). The day sums go to `held/` on the history branch (35 days) and their
+  total to `data/held_score.json` (not published), with the gate of rule 6. It also logs the Layer-1 training rows (the
+  station values at 00/06/12/18 UTC with the run and its group fractions, `data/held/sprows-*.json.gz`, 21 days) and refits
+  Layer 1 once a day on the last 14 whole days (`data/held/species.json`, also copied to `held/` on the history branch).
+- `scripts/hindcast_held.mjs` is an offline hindcast (never touches `data/`): archived GEOS-FP 00 UTC 5-day runs (the server
+  keeps about 16 days) and OpenAQ archive values (S3, no key), cached in `--work`, a box or `--global` (0.5° × 0.625°, every
+  3 h). Causal lead days 1–5, hourly and 24-h, per region, for M0 (raw), P1_Nat, P1_Floor (Layer 1), P3_Eul, P3_Lag, P3_HELD,
+  P3_HELD_LSO (Layer 2 on raw) and Uni_Nat, Uni_Floor (HELD leaving the station out on the Layer-1 base); Layer 1 is fitted on
+  the earlier runs only. The full report goes to `<work>/report.json`.
 
 The raw model stays the forecast on the page until the logged leave-station-out scores pass over weeks and the owner decides.
 

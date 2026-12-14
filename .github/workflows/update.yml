@@ -74,8 +74,9 @@ jobs:
       - name: Model-station pairs
         timeout-minutes: 5
         run: node scripts/pairs.mjs
-      # HELD shadow test (scripts/held_shadow.mjs, owner request 14 Dec 2026): the species-aware HELD forecast at the stations,
-      # logged and scored causally against the values that arrive later (data/held/, data/held_score.json); nothing is published
+      # two-layer shadow test (scripts/held_shadow.mjs, owner requests 14 Dec 2026): the speciated base and the species-aware HELD
+      # at the stations, logged and scored causally against the values that arrive later (data/held/, data/held_score.json);
+      # nothing is published
       - name: HELD shadow test
         timeout-minutes: 5
         continue-on-error: true
@@ -101,6 +102,7 @@ jobs:
           mkdir -p "$H/wx"; [ -d data/newwx ] && cp -a data/newwx/. "$H/wx/"
           # the day sums of the HELD shadow scores (rewritten each hour while the day fills; scripts/held_shadow.mjs)
           mkdir -p "$H/held"; [ -d data/held/stats ] && cp -a data/held/stats/. "$H/held/"
+          [ -f data/held/species.json ] && cp data/held/species.json "$H/held/species.json"
           CUT=$(date -u -d '35 days ago' +%Y%m%d)
           for f in "$H"/pairs/pairs-*.csv.gz; do [ -e "$f" ] || continue; d=$(basename "$f" | cut -c7-14); [ "$d" \< "$CUT" ] && rm -f "$f"; done
           for f in "$H"/wx/wxpairs-*.csv.gz; do [ -e "$f" ] || continue; d=$(basename "$f" | cut -c9-16); [ "$d" \< "$CUT" ] && rm -f "$f"; done

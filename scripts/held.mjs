@@ -15,17 +15,19 @@
 //   wLag = min(0.80, 0.20 + 0.025 L + 0.25 fTrans), wEul = 1 - wLag, with fTrans = (dust + sea salt + 0.5 × 1.375 × SO4) / PM2.5
 //           of the model (dust and sea-salt plumes travel; urban carbon stays local);
 //   pm = max(0, (base + c) × exp(clamp(wEul r_eul + wLag r_lag, ±1.8)) - c).
-// After 72 h the forecast is the base (the decays have brought the adjustment to about a tenth by then).
+// The decays bring the adjustment to about a tenth by 72 h and on toward 0 over days 4–5 (no cut); after 120 h, the base.
+// Layer 2 of the two-layer method: the base is either the raw model or the speciated base of Layer 1 (below).
 //
 // The kernel estimate is Σ w r / (Σ w + prior): with few or distant stations it shrinks to 0 (the base). Leave-station-out:
 // the same with the station's own value left out (excludeLoc), the honest test of what the method adds at a place without a
 // station. Pure functions, no dependencies (Node 22).
 
-export const HELD = {
-  offset: 2, sigmaEulKm: 100, sigmaLagKm: 120, priorWeight: 0.2, tauEulH: 24, tauLagH: 36, washoutPerMm: 0.08, clamp: 1.8, maxLeadH: 72,
+export const HELD_DEFAULTS = {
+  offset: 2, sigmaEulKm: 100, sigmaLagKm: 120, priorWeight: 0.2, tauEulH: 24, tauLagH: 36, washoutPerMm: 0.08, clamp: 1.8, maxLeadH: 120, cellDeg: 2,
   wLag0: 0.2, wLagPerH: 0.025, wLagTrans: 0.25, wLagMax: 0.8, so4ToAs: 1.375, so4Transport: 0.5, fTransDefault: 0.35, cutSigmas: 3,
   dtH: 1, high: 35.4, minHours: 18,
 };
+export const HELD = HELD_DEFAULTS;
 const R_EARTH = 6371, M_DEG = 111320, RAD = Math.PI / 180;
 export const kmBetween = (a1, o1, a2, o2) => {
   let d = Math.abs(o2 - o1) % 360; if (d > 180) d = 360 - d;
@@ -38,12 +40,11 @@ export function logInnovation(obs, base, c = HELD.offset) {
   if (!Number.isFinite(obs) || !Number.isFinite(base) || obs < 0 || base < 0) return null; return Math.log(obs + c) - Math.log(base + c);
 }
 
-/** fraction of the model PM2.5 that travels: (dust + sea salt + 0.5 × 1.375 × SO4) / PM2.5, within 0..1; null without PM2.5.
- *  Fields in any one unit (µg/m³ or kg/m³), all the same. */
-export function transportFraction({ dusmass25 = 0, sssmass25 = 0, so4smass = 0, pm25 }) {
-  if (!(pm25 > 0)) return null;
-  const f = ((dusmass25 || 0) + (sssmass25 || 0) + HELD.so4Transport * HELD.so4ToAs * (so4smass || 0)) / pm25;
-  return Number.isFinite(f) ? Math.min(1, Math.max(0, f)) : null;
+/** fraction of the model PM2.5 that travels: (dust + sea salt + 0.5 × inorganic) / PM2.5 of the four groups (components()),
+ *  within 0..1; null without PM2.5. Takes the model fields (dusmass25, sssmass25, so4smass, pm25, one unit) or the groups. */
+export function transportFraction(x) {
+  const c = x && 'carb' in x ? x : components(x || {}); if (!c) return null; const pm = c.carb + c.inorg + c.dust + c.salt; if (!(pm > 0)) return null;
+  const f = (c.dust + c.salt + HELD.so4Transport * c.inorg) / pm; return Number.isFinite(f) ? Math.min(1, Math.max(0, f)) : null;
 }
 
 /** blend weights at lead leadH (h) for a transport fraction fTrans (null: the default) */
@@ -55,7 +56,7 @@ export function transportWeight(leadH, fTrans) {
 
 /** Points [{ lat, lon, r, loc }] -> an index on a grid of cellDeg cells. query(lat, lon, sigmaKm, { excludeLoc, prior })
  *  -> { est, wsum, n }: est = Σ w r / (Σ w + prior), w = exp(-d² / 2σ²) within 3σ; excludeLoc leaves one location out. */
-export function buildSpatialIndex(points, cellDeg = 1) {
+export function buildSpatialIndex(points, cellDeg = HELD.cellDeg) {
   const cells = new Map(), key = (j, i) => j * 1000 + i, cj = lat => Math.floor((lat + 90) / cellDeg), ci = lon => Math.floor((wrapLon(lon) + 180) / cellDeg);
   const nx = Math.round(360 / cellDeg), ny = Math.round(180 / cellDeg);
   const pts = points.filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lon) && Number.isFinite(p.r));
@@ -90,68 +91,103 @@ export function backTrajectory(lat, lon, tEnd, t0, wind, rain = null, dtH = HELD
   return { lat: a, lon: o, rainMm, steps, ok: true };
 }
 
-/** the HELD value of one forecast: base (µg/m³), rEul and rLag (kernel estimates, before decay), leadH, fTrans, rainMm
- *  -> { pm, adj, wLag, wEul, dEul, dLag }; after maxLeadH (or for lead <= 0) the base itself */
-export function applyHeld(base, { rEul = 0, rLag = 0, leadH, fTrans = null, rainMm = 0 }) {
-  if (!(base >= 0)) return { pm: null, adj: 0 };
+/** the HELD value of one forecast: base (µg/m³), rEul and rLag (kernel estimates, before decay), leadH, fTrans, rainMm, mode
+ *  ('blend', or 'eul' / 'lag' for one component alone) -> { pm, adj, wLag, wEul, dEul, dLag }; after maxLeadH (120 h) or for
+ *  lead <= 0 the base itself */
+export function applyHeld(base, { rEul = 0, rLag = 0, leadH, fTrans = null, rainMm = 0, mode = 'blend' }) {
+  if (!Number.isFinite(base) || base < 0) return { pm: null, adj: 0 };
   if (!(leadH > 0) || leadH > HELD.maxLeadH) return { pm: base, adj: 0, wLag: 0, wEul: 1, dEul: 0, dLag: 0 };
-  const { wLag, wEul } = transportWeight(leadH, fTrans), dEul = Math.exp(-leadH / HELD.tauEulH), dLag = Math.exp(-leadH / HELD.tauLagH) * Math.exp(-HELD.washoutPerMm * Math.max(0, rainMm || 0));
+  // mode 'eul' / 'lag': one component alone (the hindcast's P3_Eul and P3_Lag)
+  const tw = transportWeight(leadH, fTrans), wLag = mode === 'eul' ? 0 : mode === 'lag' ? 1 : tw.wLag, wEul = 1 - wLag, dEul = Math.exp(-leadH / HELD.tauEulH), dLag = Math.exp(-leadH / HELD.tauLagH) * Math.exp(-HELD.washoutPerMm * Math.max(0, rainMm || 0));
   const adj = Math.max(-HELD.clamp, Math.min(HELD.clamp, wEul * (rEul || 0) * dEul + wLag * (rLag || 0) * dLag));
   return { pm: heldValue(base, adj), adj, wLag, wEul, dEul, dLag };
 }
 /** base with a log adjustment applied */
-export const heldValue = (base, adj, c = HELD.offset) => (base >= 0 ? Math.max(0, (base + c) * Math.exp(adj) - c) : null);
+export const heldValue = (base, adj, c = HELD.offset) => (Number.isFinite(base) && base >= 0 ? Math.max(0, (base + c) * Math.exp(adj) - c) : null);
 
-// ---- speciated base (hindcast only): PM2.5 = Σ w_k c_k over the model's components, w fitted on station pairs
-
-/** components of one model point (µg/m³): dust, sea salt, sulphate (× 1.375, ammonium sulphate) and the rest of pm25 */
+// ---- Layer 1, the speciated base (owner request, 14 Dec 2026): GEOS-FP pm25 split into four groups and re-weighted,
+//   carbon = pm25 - dust - sea salt - inorganic (>= 0), inorganic = 1.375 × so4smass, dust = dusmass25, sea salt = sssmass25,
+// scaled together when dust + sea salt + inorganic exceed pm25, so the four always add up to pm25. The weights
+// [carbon, inorganic, dust, sea salt] are fitted in square-root space (Gauss-Newton, region-balanced row weights
+// 1 / sqrt(stations of the region), ridge prior toward 1) within physical bounds:
+//   free          all four within 0.1–3
+//   natural       carbon and inorganic fixed at 1; dust and sea salt within 0.25–1 (only GOCART's dust and sea salt lowered)
+//   anthro_floor  carbon and inorganic within 1–1.75 (never below the model: smoke and urban alerts are kept), dust and
+//                 sea salt within 0.25–1 (the default)
+// They are used only while a leave-one-region-out test beats the raw model (lower RMSE, no larger FAR, no lower CSI, no fewer
+// hits above 35.4 µg/m³); otherwise [1, 1, 1, 1], the raw model.
+export const SPECIES = ['carb', 'inorg', 'dust', 'salt'];
+export const SPECIES_MODES = ['free', 'natural', 'anthro_floor'];
+/** the four groups of one model point (all in one unit, µg/m³), adding up to pm25; null without pm25 */
 export function components({ dusmass25 = 0, sssmass25 = 0, so4smass = 0, pm25 }) {
-  const du = Math.max(0, dusmass25 || 0), ss = Math.max(0, sssmass25 || 0), so4 = Math.max(0, HELD.so4ToAs * (so4smass || 0));
-  return { du, ss, so4, rest: Math.max(0, (pm25 || 0) - du - ss - so4) };
+  if (!Number.isFinite(pm25) || pm25 < 0) return null;
+  let dust = Math.max(0, dusmass25 || 0), salt = Math.max(0, sssmass25 || 0), inorg = Math.max(0, HELD.so4ToAs * (so4smass || 0)); const nat = dust + salt + inorg;
+  if (nat > pm25) { const k = nat > 0 ? pm25 / nat : 0; dust *= k; salt *= k; inorg *= k; }
+  return { carb: Math.max(0, pm25 - dust - salt - inorg), inorg, dust, salt };
 }
-export const SPECIES = ['du', 'ss', 'so4', 'rest'];
-
-/** rows [{ obs, sp: { du, ss, so4, rest } }] -> { w: { name: weight } }: least squares of obs on the components with weights
- *  >= 0 and <= wMax, shrunk toward 1 (the raw model) by ridge × Σ c² (coordinate descent) */
-export function fitSpeciesWeights(rows, names = SPECIES, { ridge = 0.1, wMax = 5, iters = 200 } = {}) {
-  const X = rows.filter(r => Number.isFinite(r.obs) && r.sp).map(r => names.map(k => r.sp[k] || 0)), y = rows.filter(r => Number.isFinite(r.obs) && r.sp).map(r => r.obs);
-  const p = names.length, w = new Array(p).fill(1), cc = new Array(p).fill(0);
-  for (const x of X) for (let k = 0; k < p; k++) cc[k] += x[k] * x[k];
-  if (!X.length) return { w: Object.fromEntries(names.map(k => [k, 1])), n: 0 };
-  const pred = X.map(x => x.reduce((s, v, k) => s + v * w[k], 0));
-  for (let it = 0; it < iters; it++) {
-    let moved = 0;
-    for (let k = 0; k < p; k++) {
-      if (!(cc[k] > 0)) continue; const lam = ridge * cc[k]; let num = lam;
-      for (let q = 0; q < X.length; q++) num += X[q][k] * (y[q] - pred[q] + w[k] * X[q][k]);
-      const nw = Math.min(wMax, Math.max(0, num / (cc[k] + lam))), d = nw - w[k];
-      if (d) { for (let q = 0; q < X.length; q++) pred[q] += d * X[q][k]; w[k] = nw; moved = Math.max(moved, Math.abs(d)); }
-    }
-    if (moved < 1e-6) break;
+/** [[lo, hi] × 4] in SPECIES order */
+export function speciesBounds(mode = 'anthro_floor') {
+  if (mode === 'natural') return [[1, 1], [1, 1], [0.25, 1], [0.25, 1]];
+  if (mode === 'anthro_floor') return [[1, 1.75], [1, 1.75], [0.25, 1], [0.25, 1]];
+  if (mode === 'free') return [[0.1, 3], [0.1, 3], [0.1, 3], [0.1, 3]];
+  throw new Error(`unknown species mode ${mode}`);
+}
+const wArr = w => (Array.isArray(w) ? w : SPECIES.map(k => (w && w[k] != null ? w[k] : 1)));
+/** Σ w_k c_k (w: array in SPECIES order or { carb, inorg, dust, salt }) */
+export const applySpeciesWeights = (c, w) => { const a = wArr(w); return c ? SPECIES.reduce((s, k, i) => s + a[i] * (c[k] || 0), 0) : null; };
+const solve = (A, b) => {   // small dense system, Gaussian elimination with pivoting
+  const n = b.length, M = A.map((r, i) => [...r, b[i]]);
+  for (let c = 0; c < n; c++) { let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r; [M[c], M[p]] = [M[p], M[c]];
+    if (Math.abs(M[c][c]) < 1e-12) return null; for (let r = 0; r < n; r++) if (r !== c) { const f = M[r][c] / M[c][c]; for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k]; } }
+  return M.map((r, i) => r[n] / r[i]);
+};
+/** rows [{ obs, comp: { carb, inorg, dust, salt }, region? , loc? }] -> { w: [4], obj, iters, n }.
+ *  Minimises (1 / Σω) Σ ω (√obs - √(Σ w c))² + reg Σ (w - 1)² within the bounds of the mode. */
+export function fitSpeciesWeights(rows, { mode = 'anthro_floor', reg = 0.5, iters = 40 } = {}) {
+  const B = speciesBounds(mode), R = rows.filter(r => Number.isFinite(r.obs) && r.obs >= 0 && r.comp);
+  if (!R.length) return { w: [1, 1, 1, 1], n: 0, iters: 0 };
+  const st = new Map(); for (const r of R) { const g = r.region ?? 'all'; if (!st.has(g)) st.set(g, new Set()); st.get(g).add(r.loc ?? r); }
+  const om = R.map(r => 1 / Math.sqrt(st.get(r.region ?? 'all').size)), W = om.reduce((a, b) => a + b, 0);
+  const X = R.map(r => SPECIES.map(k => r.comp[k] || 0)), y = R.map(r => Math.sqrt(r.obs));
+  const free = SPECIES.map((_, k) => B[k][1] > B[k][0]), clip = w => w.map((v, k) => Math.min(B[k][1], Math.max(B[k][0], v)));
+  const objective = w => { let s = 0; for (let q = 0; q < R.length; q++) { const m = Math.max(1e-4, X[q].reduce((a, c, k) => a + c * w[k], 0)); s += om[q] * (y[q] - Math.sqrt(m)) ** 2; }
+    return s / W + reg * w.reduce((a, v) => a + (v - 1) ** 2, 0); };
+  let w = clip([1, 1, 1, 1]), f = objective(w), it = 0;
+  for (; it < iters; it++) {
+    const idx = SPECIES.map((_, k) => k).filter(k => free[k]); if (!idx.length) break;
+    const H = idx.map(() => idx.map(() => 0)), g = idx.map(() => 0);
+    for (let q = 0; q < R.length; q++) { const m = Math.max(1e-4, X[q].reduce((a, c, k) => a + c * w[k], 0)), sm = Math.sqrt(m), e = y[q] - sm;
+      const J = idx.map(k => -X[q][k] / (2 * sm));
+      for (let a = 0; a < idx.length; a++) { g[a] += om[q] * J[a] * e / W; for (let b = 0; b < idx.length; b++) H[a][b] += om[q] * J[a] * J[b] / W; } }
+    idx.forEach((k, a) => { H[a][a] += reg; g[a] += reg * (w[k] - 1); });
+    const d = solve(H, g.map(v => -v)); if (!d) break;
+    let step = 1, moved = false;
+    for (let h = 0; h < 12; h++, step /= 2) { const nw = w.slice(); idx.forEach((k, a) => { nw[k] += step * d[a]; }); const cw = clip(nw), nf = objective(cw);
+      if (nf < f - 1e-12) { const dm = Math.max(...cw.map((v, k) => Math.abs(v - w[k]))); w = cw; f = nf; moved = dm > 1e-7; break; } }
+    if (!moved) break;
   }
-  return { w: Object.fromEntries(names.map((k, i) => [k, Math.round(w[i] * 1000) / 1000])), n: X.length };
+  return { w: w.map(v => Math.round(v * 1e4) / 1e4), obj: f, iters: it, n: R.length };
 }
-export const speciatedValue = (sp, w, names = SPECIES) => names.reduce((s, k) => s + (w[k] ?? 1) * (sp[k] || 0), 0);
 
-/** leave-one-region-out test of the speciated base: rows [{ obs, sp, region, loc, t }] -> { regions, pooled: { raw, spec },
- *  pass, reason, w (fitted on all) }. Passes only when, pooled over the left-out regions, RMSE is lower, at least as many
- *  hours above HELD.high are caught and the false-alarm share is no larger. */
-export function evaluateLoroSpecies(rows, names = SPECIES, { minRegionRows = 50, ridge = 0.1 } = {}) {
-  const regs = [...new Set(rows.map(r => r.region))].filter(g => rows.filter(r => r.region === g).length >= minRegionRows);
-  const raw = newStats(), spec = newStats(), regions = {};
+/** leave-one-region-out test of the speciated base: rows [{ obs, comp, region, loc, t }] -> { pass, reason, w (the weights to
+ *  use: fitted on all rows when the test passes, else [1, 1, 1, 1]), wFitted, pooled: { raw, cand }, daily: { raw, cand },
+ *  regions }. Pooled over the left-out regions: lower RMSE, no larger FAR, no lower CSI and no fewer hits than the raw model. */
+export function evaluateLoroSpecies(rows, { mode = 'anthro_floor', reg = 0.5, minRegionStations = 3 } = {}) {
+  const R = rows.filter(r => r.comp && Number.isFinite(r.obs)), byReg = new Map();
+  for (const r of R) { if (!byReg.has(r.region)) byReg.set(r.region, { rows: [], st: new Set() }); const g = byReg.get(r.region); g.rows.push(r); g.st.add(r.loc ?? r); }
+  const regs = [...byReg].filter(([, g]) => g.st.size >= minRegionStations).map(([k]) => k), regions = {}, pred = [];
   for (const g of regs) {
-    const { w } = fitSpeciesWeights(rows.filter(r => r.region !== g), names, { ridge }), a = newStats(), b = newStats();
-    for (const r of rows) if (r.region === g) { const m0 = names.reduce((s, k) => s + (r.sp[k] || 0), 0), m1 = speciatedValue(r.sp, w, names);
-      addStats(a, r.obs, m0); addStats(b, r.obs, m1); addStats(raw, r.obs, m0); addStats(spec, r.obs, m1); }
-    regions[g] = { w, raw: finStats(a), spec: finStats(b) };
+    const { w } = fitSpeciesWeights(R.filter(r => r.region !== g), { mode, reg }), a = newStats(), b = newStats();
+    for (const r of byReg.get(g).rows) { const m0 = applySpeciesWeights(r.comp, [1, 1, 1, 1]), m1 = applySpeciesWeights(r.comp, w);
+      addStats(a, r.obs, m0); addStats(b, r.obs, m1); pred.push({ loc: r.loc, t: r.t ?? 0, obs: r.obs, region: g, pred: { raw: m0, cand: m1 } }); }
+    regions[g] = { w, n: byReg.get(g).rows.length, stations: byReg.get(g).st.size, raw: finStats(a), cand: finStats(b) };
   }
-  const P = { raw: finStats(raw), spec: finStats(spec) }; let pass = false, reason;
+  const S = scorePredictions(pred), P = { raw: S.hourly.all?.World?.raw ?? null, cand: S.hourly.all?.World?.cand ?? null };
+  const D = { raw: S.daily.all?.World?.raw ?? null, cand: S.daily.all?.World?.cand ?? null }, wFitted = fitSpeciesWeights(R, { mode, reg }).w;
+  let pass = false, reason;
   if (regs.length < 2) reason = 'fewer than 2 regions to leave out';
-  else if (!(P.spec.rmse < P.raw.rmse)) reason = `RMSE not lower (${P.spec.rmse} vs ${P.raw.rmse})`;
-  else if (P.spec.hit < P.raw.hit) reason = `fewer high hours caught (${P.spec.hit} vs ${P.raw.hit})`;
-  else if ((P.spec.far ?? 0) > (P.raw.far ?? 0)) reason = `larger false-alarm share (${P.spec.far} vs ${P.raw.far})`;
-  else { pass = true; reason = 'passed the leave-one-region-out test'; }
-  return { regions, pooled: P, pass, reason, w: fitSpeciesWeights(rows, names, { ridge }).w };
+  else { const gt = gate(P.cand, P.raw); pass = gt.pass; reason = gt.pass ? 'passed the leave-one-region-out test' : gt.reason; }
+  return { mode, reg, pass, reason, w: pass ? wFitted : [1, 1, 1, 1], wFitted, pooled: P, daily: D, regions };
 }
 
 // ---- scores: n, mean obs and model, bias, MAE, RMSE, r, and the hours (or days) above HELD.high: hits, misses, false
@@ -192,11 +228,12 @@ export function scorePredictions(rows, { high = HELD.high, minHours = HELD.minHo
   return { hourly: fin(H), daily: fin(D) };
 }
 
-/** the gate of rule 6 on one pair of stats: { pass, reason } (lower RMSE, hits >= raw, FAR <= raw) */
+/** the gate of rule 6 on one pair of stats: { pass, reason } (lower RMSE, hits >= raw, FAR <= raw, CSI >= raw) */
 export function gate(cand, raw) {
   if (!cand || !raw) return { pass: false, reason: 'no scores yet' };
   if (!(cand.rmse < raw.rmse)) return { pass: false, reason: `RMSE not lower (${cand.rmse} vs ${raw.rmse})` };
   if (cand.hit < raw.hit) return { pass: false, reason: `fewer high hours caught (${cand.hit} vs ${raw.hit})` };
   if ((cand.far ?? 0) > (raw.far ?? 0)) return { pass: false, reason: `larger false-alarm share (${cand.far} vs ${raw.far})` };
-  return { pass: true, reason: 'lower RMSE, no fewer hits, no larger false-alarm share' };
+  if ((cand.csi ?? 0) < (raw.csi ?? 0)) return { pass: false, reason: `lower CSI (${cand.csi} vs ${raw.csi})` };
+  return { pass: true, reason: 'lower RMSE, no fewer hits, no larger false-alarm share, no lower CSI' };
 }
