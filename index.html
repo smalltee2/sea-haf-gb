@@ -66,9 +66,10 @@ a{color:var(--accent)}
   -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent)}
 .cities::-webkit-scrollbar{display:none}
 .cities>*{pointer-events:auto;flex:0 0 auto}
-.cities .lab{height:30px;display:flex;align-items:center;gap:4px;padding:0 10px;border-radius:999px;font-size:11.5px;font-weight:750;color:var(--accent)}
-.city{height:30px;display:flex;align-items:center;gap:6px;padding:0 10px 0 11px;border-radius:999px;font-size:12.5px;font-weight:600;white-space:nowrap}
-.city small{font-size:11px;color:var(--muted);font-weight:600}
+.useg{height:30px;display:flex;border-radius:999px;padding:3px;gap:2px}
+.useg button{border:0;border-radius:999px;background:transparent;padding:0 10px;font-size:11.5px;font-weight:750;color:var(--muted)}
+.useg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.city{height:30px;display:flex;align-items:center;gap:7px;padding:0 4px 0 11px;border-radius:999px;font-size:12.5px;font-weight:600;white-space:nowrap}
 .city b{font-weight:800;min-width:34px;text-align:center;padding:2px 7px;border-radius:999px;font-size:12px}
 /* right rail */
 .rail{position:fixed;z-index:1150;right:10px;top:calc(var(--top) + 90px);display:flex;flex-direction:column;align-items:flex-end;gap:8px}
@@ -151,7 +152,7 @@ table.aqi i{display:inline-block;width:12px;height:12px;border-radius:3px;vertic
 .tab[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .scale{display:block;width:250px;border:0;padding:0 34px 0 0;flex:0 0 auto;background:none;text-align:left;color:var(--muted)}
 .sbar{display:flex;height:9px;border-radius:5px;overflow:hidden}.sbar i{flex:1}
-.sticks{display:block;font-size:10px;line-height:1.25;margin-top:2px}.sticks div{display:flex}.sticks div+div{opacity:.75}.sticks span{flex:1;white-space:nowrap;width:0}
+.sticks{display:flex;font-size:10px;line-height:1.2;margin-top:2px}.sticks span{flex:1;white-space:nowrap;width:0}
 /* about modal */
 .modal{position:fixed;inset:0;z-index:1400;display:grid;place-items:center;padding:16px;background:rgba(5,12,20,.45)}
 .mbox{width:min(640px,100%);max-height:calc(100dvh - 32px);overflow:auto;border-radius:var(--r);padding:18px 20px;position:relative}
@@ -354,6 +355,11 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 // US AQI of a PM2.5 value (US EPA 2024 breakpoints; the AQI is defined for 24-h means, here it is the value of the map shown)
 const AQI_BP = [[0, 9, 0, 50], [9.1, 35.4, 51, 100], [35.5, 55.4, 101, 150], [55.5, 125.4, 151, 200], [125.5, 225.4, 201, 300], [225.5, 325.4, 301, 500]];
 const aqiOf = v => { if (v == null) return null; const c = Math.floor(v * 10) / 10; for (const [c0, c1, a0, a1] of AQI_BP) if (c <= c1) return Math.round(a0 + (a1 - a0) * (Math.max(c, c0) - c0) / (c1 - c0)); return 500; };
+// one unit for the whole page (owner, 14 Dec 2026): US AQI or the concentration in µg/m³, chosen in the city strip. The map's
+// colours are the same in both (the same US EPA categories)
+const AQ = () => S.unit === 'aqi';
+const UN = v => (v == null ? '–' : AQ() ? String(aqiOf(v)) : fmt(v));          // the number
+const UV = v => (v == null ? '–' : AQ() ? 'AQI ' + aqiOf(v) : fmt(v) + ' µg/m³');   // the number with its unit
 // grid on the map: 'auto' is the 55-km map of the world and GEOS-FP's own 28-km cells at zoom 5 and closer; a place's
 // forecast then comes from its 28-km cell
 const RES = () => (S.res === 'auto' ? (map.getZoom() >= 5 ? '28' : '55') : S.res);
@@ -578,7 +584,7 @@ let pin = null;
 // ---- stations: region files of 30°, loaded once each; on the map at zoom 5 and closer
 const stLayer = L.layerGroup().addTo(map);
 const stRegion = k => { if (!S.stRegions.has(k)) S.stRegions.set(k, fetch('st/' + k + '.json').then(r => (r.ok ? r.json() : [])).catch(() => [])); return S.stRegions.get(k); };
-const stPopup = (v, tm, id) => `<b>${fmt(v)} µg/m³</b> · ${T(bandOf(v)[3], bandOf(v)[4])}<br>${T('Measured', 'วัดได้')} ${fmtT(tm * 60e3)}<br>` +
+const stPopup = (v, tm, id) => `<b>${UV(v)}</b> · ${T(bandOf(v)[3], bandOf(v)[4])}<br>${T('Measured', 'วัดได้')} ${fmtT(tm * 60e3)}<br>` +
   `<a href="https://explore.openaq.org/locations/${id}" target="_blank" rel="noopener">OpenAQ ${id}</a><br><small>${T('As reported by the provider; some report 24-h means.', 'ค่าตามที่ผู้ให้ข้อมูลรายงาน บางแห่งเป็นค่าเฉลี่ย 24 ชม.')}</small>`;
 async function drawStations() {
   const gen = (S.stGen = (S.stGen || 0) + 1), st = S.L && S.L.stations; if (!st || !S.stOn || map.getZoom() < 5) { stLayer.clearLayers(); return; }
@@ -600,7 +606,7 @@ async function drawStations() {
     g.sort((x, y) => x[0][2] - y[0][2]); const [[lat, lon, v, tm, id], o] = g[Math.floor((g.length - 1) / 2)];
     const ic = L.divIcon({ className: '', html: `<div class="st" style="background:${bandOf(v)[2]}"></div>`, iconSize: [14, 14] });
     const more = g.length > 1 ? T(` (1 of ${g.length} here: zoom in)`, ` (1 จาก ${g.length} สถานีตรงนี้ ซูมเข้าเพื่อดูทั้งหมด)`) : '';
-    L.marker([lat, lon + o], { icon: ic, keyboard: false, title: fmt(v) + ' µg/m³' + more }).addTo(stLayer).bindPopup(() => stPopup(v, tm, id) + (more ? `<br><small>${more.trim()}</small>` : ''));
+    L.marker([lat, lon + o], { icon: ic, keyboard: false, title: UV(v) + more }).addTo(stLayer).bindPopup(() => stPopup(v, tm, id) + (more ? `<br><small>${more.trim()}</small>` : ''));
   }
 }
 map.on('moveend zoomend', drawStations);
@@ -676,9 +682,9 @@ $('btnNow').onclick = () => { play(false); setStep(nearestStep(S.L.model.times))
 function heroHTML(v, t) {
   if (v == null) return `<p class="muted" style="margin:0">${T('No model value here.', 'ไม่มีค่าแบบจำลองที่จุดนี้')}</p>`;
   const b = bandOf(v), now = nearestStep(S.L.model.times);
-  return `<div class="hrow"><div class="ring" style="border-color:${b[2]}"><div><b class="tnum">${fmt(v)}</b><small>µg/m³</small></div></div>
-    <div><span class="band" style="background:${b[2]};color:${inkOn(b)}">${T(b[3], b[4])}</span><span class="chip" title="${T('US AQI of this value (US EPA 2024); the AQI is defined for 24-h means', 'US AQI ของค่านี้ (US EPA 2024) AQI กำหนดสำหรับค่าเฉลี่ย 24 ชม.')}">US AQI ${aqiOf(v)}</span>
-    <p class="small muted tnum" style="margin:6px 0 4px">PM2.5 · ${T('3-h mean around', 'ค่าเฉลี่ย 3 ชม. รอบ')} ${esc(fmtT(t))}</p>
+  return `<div class="hrow"><div class="ring" style="border-color:${b[2]}"><div><b class="tnum">${UN(v)}</b><small>${AQ() ? 'US AQI' : 'µg/m³'}</small></div></div>
+    <div><span class="band" style="background:${b[2]};color:${inkOn(b)}">${T(b[3], b[4])}</span>
+    <p class="small muted tnum" style="margin:6px 0 4px">PM2.5 · ${AQ() ? T('AQI of the 3-h mean around', 'AQI ของค่าเฉลี่ย 3 ชม. รอบ') : T('3-h mean around', 'ค่าเฉลี่ย 3 ชม. รอบ')} ${esc(fmtT(t))}</p>
     ${S.step !== now ? `<button class="btn" type="button" id="dNow">${T('Back to now', 'กลับไปตอนนี้')}</button>` : ''}</div></div>
     <p style="margin:0">${T(...ADVICE[b[0]])}</p>`;
 }
@@ -686,29 +692,30 @@ function heroHTML(v, t) {
 function insightsHTML(ser, tm) {
   let hi = -1, lo = -1; for (let k = nearestStep(tm); k < ser.length; k++) { if (ser[k] == null) continue; if (hi < 0 || ser[k] > ser[hi]) hi = k; if (lo < 0 || ser[k] < ser[lo]) lo = k; }
   if (hi < 0 || hi === lo) return '';
-  const card = (k, lab) => `<button class="hi" type="button" data-k="${k}" title="${T('Show this time on the map', 'แสดงเวลานี้บนแผนที่')}"><small>${lab}</small><span><i class="dot" style="background:${bandOf(ser[k])[2]};margin-right:5px"></i><b>${fmt(ser[k])}</b> µg/m³</span><small>AQI ${aqiOf(ser[k])} · ${esc(fmtShort(tm[k]))}</small></button>`;
+  const card = (k, lab) => `<button class="hi" type="button" data-k="${k}" title="${T('Show this time on the map', 'แสดงเวลานี้บนแผนที่')}"><small>${lab}</small><span><i class="dot" style="background:${bandOf(ser[k])[2]};margin-right:5px"></i>${AQ() ? 'AQI ' : ''}<b>${UN(ser[k])}</b>${AQ() ? '' : ' µg/m³'}</span><small>${esc(fmtShort(tm[k]))}</small></button>`;
   return `<div class="hi-grid" id="dHi">${card(hi, T('Highest ahead', 'สูงสุดในช่วงพยากรณ์'))}${card(lo, T('Cleanest 3 hours', 'ช่วง 3 ชม. ที่อากาศดีที่สุด'))}</div>`;
 }
 function daysHTML(ser, tm) {
   const by = new Map(), today = dayKey(Date.now()); ser.forEach((v, k) => { if (v == null) return; const d = dayKey(tm[k]); if (d < today) return; if (!by.has(d)) by.set(d, { d, t: tm[k], vs: [] }); by.get(d).vs.push(v); });
   const cur = dayKey(tm[S.step]);
   return [...by.values()].filter(x => x.vs.length >= 4).slice(0, 5).map(x => { const m = x.vs.reduce((a, b) => a + b, 0) / x.vs.length, mx = Math.max(...x.vs), b = bandOf(m);
-    return `<button class="day" type="button" data-day="${x.d}" aria-pressed="${x.d === cur}"><b>${x.d === today ? T('Today', 'วันนี้') : esc(dayName(x.t))}</b><span class="dv tnum" style="background:${b[2]};color:${inkOn(b)}">${fmt(m)}</span><small class="tnum">${T('max', 'สูงสุด')} ${fmt(mx)}</small></button>`; }).join('');
+    return `<button class="day" type="button" data-day="${x.d}" aria-pressed="${x.d === cur}"><b>${x.d === today ? T('Today', 'วันนี้') : esc(dayName(x.t))}</b><span class="dv tnum" style="background:${b[2]};color:${inkOn(b)}">${UN(m)}</span><small class="tnum">${T('max', 'สูงสุด')} ${UN(mx)}</small></button>`; }).join('');
 }
 function chart(svg, ser, tm, lng) {
-  const W = svg.clientWidth || 350, H = 150, Pd = { l: 30, r: 6, t: 8, b: 20 }, top = Math.max(60, ...ser.filter(v => v != null)) * 1.1;
-  const x = k => Pd.l + (W - Pd.l - Pd.r) * k / (ser.length - 1), y = v => H - Pd.b - (H - Pd.t - Pd.b) * v / top, w = Math.max(2, (W - Pd.l - Pd.r) / ser.length - 1);
+  const W = svg.clientWidth || 350, H = 150, Pd = { l: 30, r: 6, t: 8, b: 20 }, aq = AQ(), val = v => (aq ? aqiOf(v) : v), top = Math.max(aq ? 160 : 60, ...ser.filter(v => v != null).map(val)) * 1.1;
+  const x = k => Pd.l + (W - Pd.l - Pd.r) * k / (ser.length - 1), y = u => H - Pd.b - (H - Pd.t - Pd.b) * u / top, w = Math.max(2, (W - Pd.l - Pd.r) / ser.length - 1);
   let s = ''; const stepW = (W - Pd.l - Pd.r) / (ser.length - 1);
   // night at this place (local solar time), shaded behind the bars
   tm.forEach((t, k) => { if (!isDay(t, lng)) { const x0 = Math.max(Pd.l, x(k) - stepW / 2), x1 = Math.min(W - Pd.r, x(k) + stepW / 2); s += `<rect x="${x0}" y="${Pd.t}" width="${x1 - x0}" height="${H - Pd.t - Pd.b}" fill="var(--ink)" opacity=".07"/>`; } });
-  for (const b of BANDS) if (b[1] < top) s += `<line x1="${Pd.l}" x2="${W - Pd.r}" y1="${y(b[1])}" y2="${y(b[1])}" stroke="${b[2]}" stroke-dasharray="3 3" stroke-width="1"/><text x="2" y="${y(b[1]) + 4}">${b[1]}</text>`;
-  ser.forEach((v, k) => { if (v == null) return; s += `<rect data-k="${k}" x="${x(k) - w / 2}" y="${y(v)}" width="${w}" height="${H - Pd.b - y(v)}" fill="${bandOf(v)[2]}" stroke="rgba(0,0,0,.35)" stroke-width=".5" opacity="${k === S.step ? 1 : 0.85}"/>`; });
+  // the upper edge of each category, in the unit shown
+  BANDS.forEach((b, i) => { const e = aq ? [50, 100, 150, 200, 300][i] : b[1]; if (e < top) s += `<line x1="${Pd.l}" x2="${W - Pd.r}" y1="${y(e)}" y2="${y(e)}" stroke="${b[2]}" stroke-dasharray="3 3" stroke-width="1"/><text x="2" y="${y(e) + 4}">${e}</text>`; });
+  ser.forEach((v, k) => { if (v == null) return; s += `<rect data-k="${k}" x="${x(k) - w / 2}" y="${y(val(v))}" width="${w}" height="${H - Pd.b - y(val(v))}" fill="${bandOf(v)[2]}" stroke="rgba(0,0,0,.35)" stroke-width=".5" opacity="${k === S.step ? 1 : 0.85}"/>`; });
   s += `<line x1="${x(S.step)}" x2="${x(S.step)}" y1="${Pd.t}" y2="${H - Pd.b}" stroke="var(--accent)" stroke-width="2"/>`;
   tm.forEach((t, k) => { if (P(t)[3] < 3 && k > 0) s += `<text x="${x(k)}" y="${H - 5}" text-anchor="middle">${esc(new Date(t).toLocaleDateString(LOC(), { weekday: 'short', day: 'numeric', timeZone: TZ() }))}</text>`; });
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = s;
   svg.setAttribute('aria-label', T('PM2.5 forecast, 3-hour means, 5 days. Click a bar to show that time on the map.', 'พยากรณ์ PM2.5 ค่าเฉลี่ยทุก 3 ชม. 5 วัน คลิกแท่งเพื่อแสดงเวลานั้นบนแผนที่'));
   const kAt = e => { const r = svg.getBoundingClientRect(), px = (e.clientX - r.left) * W / r.width; return Math.max(0, Math.min(ser.length - 1, Math.round((px - Pd.l) / (W - Pd.l - Pd.r) * (ser.length - 1)))); };
-  svg.onpointermove = e => { const k = kAt(e); $('dRead').textContent = `${fmtT(tm[k])}: ${ser[k] == null ? '–' : fmt(ser[k]) + ' µg/m³ · AQI ' + aqiOf(ser[k])}`; };
+  svg.onpointermove = e => { const k = kAt(e); $('dRead').textContent = `${fmtT(tm[k])}: ${UV(ser[k])}`; };
   svg.onpointerleave = () => { $('dRead').textContent = T('Point at a bar for its value; click to show that time on the map. Shaded: night at this place.', 'ชี้ที่แท่งเพื่อดูค่า คลิกเพื่อแสดงเวลานั้นบนแผนที่ แถบสีเทา: กลางคืนของจุดนี้'); };
   svg.onclick = e => { play(false); setStep(kAt(e)); };
   svg.onpointerleave();
@@ -718,9 +725,9 @@ function stHTML(ns) {
   const [, , v, tm, id] = ns.row, b = bandOf(v);
   // the raw model at the step nearest to the measurement (within 1.5 h), beside the station: a difference shown, nothing corrected
   let dl = ''; const T0 = S.L.model.times, ks = T0.reduce((q, t, k) => (Math.abs(t - tm * 60e3) < Math.abs(T0[q] - tm * 60e3) ? k : q), 0), mv = S.ser && Math.abs(T0[ks] - tm * 60e3) <= 5400e3 ? S.ser[ks] : null;
-  if (mv != null) { const d = mv - v, ds = (d >= 0 ? '+' : '−') + fmt(Math.abs(d));
-    dl = `<p style="margin:8px 0 0"><span class="delta" title="${T('Raw model minus station, at the time of the measurement. Shown for comparison; the model is not adjusted.', 'ค่าแบบจำลองดิบ ลบ ค่าสถานี ณ เวลาที่วัด แสดงเพื่อเปรียบเทียบ ไม่ได้ปรับค่าแบบจำลอง')}">${T(`Model ${fmt(mv)} · ${ds} µg/m³ vs station`, `แบบจำลอง ${fmt(mv)} · ${ds} µg/m³ เทียบสถานี`)}</span></p>`; }
-  return `<div class="hrow" style="gap:8px"><span class="band tnum" style="background:${b[2]};color:${inkOn(b)}">${fmt(v)} µg/m³</span><span class="small">${T(b[3], b[4])} · AQI ${aqiOf(v)}</span></div>${dl}
+  if (mv != null) { const d = AQ() ? aqiOf(mv) - aqiOf(v) : mv - v, ds = (d >= 0 ? '+' : '−') + (AQ() ? Math.abs(d) : fmt(Math.abs(d)) + ' µg/m³');
+    dl = `<p style="margin:8px 0 0"><span class="delta" title="${T('Raw model minus station, at the time of the measurement. Shown for comparison; the model is not adjusted.', 'ค่าแบบจำลองดิบ ลบ ค่าสถานี ณ เวลาที่วัด แสดงเพื่อเปรียบเทียบ ไม่ได้ปรับค่าแบบจำลอง')}">${T(`Model ${UV(mv)} · ${ds} vs station`, `แบบจำลอง ${UV(mv)} · ${ds} เทียบสถานี`)}</span></p>`; }
+  return `<div class="hrow" style="gap:8px"><span class="band tnum" style="background:${b[2]};color:${inkOn(b)}">${UV(v)}</span><span class="small">${T(b[3], b[4])}</span></div>${dl}
     <p class="small muted tnum" style="margin:6px 0 0">${T(`${ns.d.toFixed(0)} km away, measured ${fmtH(tm * 60e3)}`, `ห่าง ${ns.d.toFixed(0)} กม. วัดเมื่อ ${fmtH(tm * 60e3)}`)} · <a href="https://explore.openaq.org/locations/${id}" target="_blank" rel="noopener">OpenAQ ${id}</a><br>
     ${T('As reported by the provider (low-cost sensors and monitors mixed; some report 24-h means).', 'ค่าตามที่ผู้ให้ข้อมูลรายงาน (มีทั้งเซนเซอร์ราคาประหยัดและสถานีมาตรฐาน บางแห่งเป็นค่าเฉลี่ย 24 ชม.)')}</p>`;
 }
@@ -778,7 +785,7 @@ function placePill() {
   const h = S.here, el = $('placePill'); el.hidden = !h; if (!h) return;
   const nm = h.name ? (LANG === 'th' && h.nameTh ? h.nameTh : h.name) : T('My place', 'ที่ของฉัน'), v = curAt(h.lat, h.lng);
   $('placeName').textContent = nm; $('placeDot').style.background = v == null ? 'transparent' : bandOf(v)[2];
-  const a = T(`My place: ${nm}`, `ที่ของฉัน: ${nm}`) + (v == null ? '' : ` · ${fmt(v)} µg/m³`); el.title = a; el.setAttribute('aria-label', a);
+  const a = T(`My place: ${nm}`, `ที่ของฉัน: ${nm}`) + (v == null ? '' : ` · ${UV(v)}`); el.title = a; el.setAttribute('aria-label', a);
 }
 $('placePill').onclick = () => { if (S.here) openPlace({ ...S.here }, 6); };
 // ---- my location
@@ -837,17 +844,18 @@ $('btnLayers').onclick = e => { e.stopPropagation(); togglePop(); };
 document.addEventListener('pointerdown', e => { if (!$('pop').hidden && !$('pop').contains(e.target) && !$('btnLayers').contains(e.target)) togglePop(false); });
 // city strip under the top bar: the map shown at each city (no fetch), highest first, as US AQI or µg/m³; a click opens the city
 function cityStrip() {
-  const aq = S.unit === 'aqi', sw = T(`Both are shown; ${aq ? 'US AQI' : 'PM2.5 in µg/m³'} comes first: press to put ${aq ? 'µg/m³' : 'US AQI'} first. Raw model value at the time shown; the AQI (US EPA 2024) is defined for 24-h means, so a 3-hour value only indicates it.`,
-    `แสดงทั้งสองค่า โดย${aq ? ' US AQI' : ' PM2.5 หน่วย µg/m³'} อยู่หน้า: กดเพื่อให้${aq ? ' µg/m³' : ' US AQI'} อยู่หน้า เป็นค่าแบบจำลองดิบ ณ เวลาที่แสดง AQI (US EPA 2024) กำหนดสำหรับค่าเฉลี่ย 24 ชม. ค่า 3 ชม. จึงเป็นเพียงค่าบ่งชี้`);
+  const aq = AQ(), tip = T('Show the whole page as US AQI or as PM2.5 in µg/m³. Raw model values; the AQI (US EPA 2024) is defined for 24-h means, so the AQI of a 3-hour value only indicates it.',
+    'แสดงทั้งหน้าเป็น US AQI หรือเป็น PM2.5 หน่วย µg/m³ เป็นค่าแบบจำลองดิบ AQI (US EPA 2024) กำหนดสำหรับค่าเฉลี่ย 24 ชม. AQI ของค่า 3 ชม. จึงเป็นเพียงค่าบ่งชี้');
   const rows = HOTSPOTS.map((c, k) => ({ c, k, v: curAt(c[3], c[4]) })).sort((a, b) => (b.v == null ? -1 : b.v) - (a.v == null ? -1 : a.v));
-  $('cities').innerHTML = `<button class="lab hud" id="unitBtn" type="button" title="${esc(sw)}" aria-label="${esc(sw)}">${aq ? 'AQI · µg/m³' : 'µg/m³ · AQI'} ⇅</button>` + rows.map(({ c, k, v }) => { const b = v == null ? null : bandOf(v), a = aqiOf(v);
-    return `<button class="city hud" type="button" data-k="${k}" title="${esc(cityName(c))}: AQI ${a == null ? '–' : a} · PM2.5 ${fmt(v)} µg/m³${b ? ' · ' + T(b[3], b[4]) : ''}">${esc(cityName(c))}<b style="${b ? `background:${b[2]};color:${inkOn(b)}` : ''}">${v == null ? '–' : aq ? a : fmt(v)}</b>${v == null ? '' : `<small>${aq ? fmt(v) + ' µg/m³' : 'AQI ' + a}</small>`}</button>`; }).join('');
+  $('cities').innerHTML = `<span class="useg hud" id="unitSeg" role="group" title="${esc(tip)}" aria-label="${T('Unit', 'หน่วย')}"><button type="button" data-u="aqi" aria-pressed="${aq}">AQI</button><button type="button" data-u="ug" aria-pressed="${!aq}">µg/m³</button></span>` + rows.map(({ c, k, v }) => { const b = v == null ? null : bandOf(v);
+    return `<button class="city hud" type="button" data-k="${k}" title="${esc(cityName(c))}: ${UV(v)}${b ? ' · ' + T(b[3], b[4]) : ''}">${esc(cityName(c))}<b style="${b ? `background:${b[2]};color:${inkOn(b)}` : ''}">${UN(v)}</b></button>`; }).join('');
   $('cities').setAttribute('aria-label', T('Large cities, highest first', 'เมืองใหญ่ เรียงจากค่าสูงสุด'));
-  $('unitBtn').onclick = () => { S.unit = aq ? 'ug' : 'aqi'; store.set('gb.unit', S.unit); cityStrip(); scaleTicks(); };
+  for (const b of $('unitSeg').children) b.onclick = () => setUnit(b.dataset.u);
   for (const b of $('cities').querySelectorAll('.city')) b.onclick = () => { const c = HOTSPOTS[+b.dataset.k]; togglePop(false); openPlace({ lat: c[3], lng: c[4], name: c[0], nameTh: c[1] }, 6); };
 }
-// numbers under the colour scale: the lower edge of each category in both units, the one chosen in the city strip first
-function scaleTicks() { const A = ['0', '50', '100', '150', '200', '300+ AQI'], U = ['0', '9', '35', '55', '125', '225+ µg/m³'], row = r => '<div>' + r.map(x => `<span>${x}</span>`).join('') + '</div>'; $('scaleTicks').innerHTML = S.unit === 'aqi' ? row(A) + row(U) : row(U) + row(A); }
+function setUnit(u) { if (u === S.unit) return; S.unit = u; store.set('gb.unit', u); cityStrip(); scaleTicks(); placePill(); drawStations(); if (!$('drawer').hidden) renderDrawer(); }
+// numbers under the colour scale: the lower edge of each category, in the unit chosen
+function scaleTicks() { $('scaleTicks').innerHTML = (AQ() ? ['0', '50', '100', '150', '200', '300+ AQI'] : ['0', '9', '35', '55', '125', '225+ µg/m³']).map(x => `<span>${x}</span>`).join(''); }
 // foot of the layers panel: the run and the grid on the map now
 function popFoot() { const m = S.L && S.L.model, r = RES(), g = r === '55' ? '55 ' + T('km', 'กม.') + ' (0.5° × 0.625°)' : r === '28' ? '28 ' + T('km', 'กม.') + ' (0.25° × 0.3125°)' : T('9 km (test)', '9 กม. (ทดลอง)');
   $('popFoot').textContent = (m ? T(`GEOS-FP run ${m.run.slice(6)}/${m.run.slice(4, 6)}/${m.run.slice(0, 4)} 00 UTC`, `GEOS-FP รอบ ${m.run.slice(6)}/${m.run.slice(4, 6)}/${m.run.slice(0, 4)} 00 UTC`) + ' · ' : '') + T('grid on the map: ', 'กริดบนแผนที่: ') + g; }
@@ -887,7 +895,7 @@ $('stSw').onclick = () => { S.stOn = !S.stOn; store.set('gb.st', S.stOn ? '1' : 
 const fine = matchMedia('(hover: hover) and (pointer: fine)');
 map.on('mousemove', e => {
   if (!fine.matches || !S.cur) return; const v = curAt(e.latlng.lat, e.latlng.lng), pr = $('probe'), b = v == null ? null : bandOf(v);
-  pr.innerHTML = `<div><i class="dot" style="background:${b ? b[2] : 'transparent'}"></i>${b ? `<b>${fmt(v)}</b> µg/m³ · AQI ${aqiOf(v)} · ${T(b[3], b[4])}` : T('No value', 'ไม่มีค่า')}</div><div>${coordName(e.latlng.lat, e.latlng.lng)} · 55 ${T('km', 'กม.')}</div>`;
+  pr.innerHTML = `<div><i class="dot" style="background:${b ? b[2] : 'transparent'}"></i>${b ? `${AQ() ? 'AQI ' : ''}<b>${UN(v)}</b>${AQ() ? '' : ' µg/m³'} · ${T(b[3], b[4])}` : T('No value', 'ไม่มีค่า')}</div><div>${coordName(e.latlng.lat, e.latlng.lng)} · 55 ${T('km', 'กม.')}</div>`;
   pr.hidden = false; const w = pr.offsetWidth, h = pr.offsetHeight, cx = e.originalEvent.clientX, cy = e.originalEvent.clientY;   // kept inside the window
   pr.style.left = Math.max(8, cx + 14 + w > innerWidth - 8 ? cx - w - 14 : cx + 14) + 'px'; pr.style.top = Math.max(8, cy + 14 + h > innerHeight - 8 ? cy - h - 14 : cy + 14) + 'px';
 });
