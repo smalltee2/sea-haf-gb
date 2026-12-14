@@ -365,9 +365,22 @@ const UV = v => (v == null ? '–' : AQ() ? 'AQI ' + aqiOf(v) : fmt(v) + ' µg/m
 // forecast then comes from its 28-km cell
 const RES = () => (S.res === 'auto' ? (map.getZoom() >= 5 ? '28' : '55') : S.res);
 const SRES = () => (S.res === 'auto' ? '28' : S.res);
-// the world view: the closest whole zoom level at which all longitudes fit the window (256·2^z px wide), never below 2. Whole
-// levels only: the base map has no tiles in between
-const worldZoom = () => Math.max(2, Math.floor(Math.log2(innerWidth / 256)));
+// the world view (owner, 14 Dec 2026: one world, not repeated, and it does not move). On a window of 1024 px or wider the
+// zoom is the one at which the 360° are exactly as wide as the window (256·2^z px; a fraction of a level, used only for this
+// view), with the top edge at 72°N. Narrower windows keep zoom 2 and move sideways: there one world never fits
+const WIDE = () => innerWidth >= 1024;
+const worldZoom = () => (WIDE() ? Math.log2(innerWidth / 256) : 2);
+const atWorld = () => map.getZoom() <= worldZoom() + 0.01;
+function worldCentre() {
+  if (!WIDE()) return [20, 15]; const N = innerWidth, H = innerHeight, y = la => 0.5 - Math.log(Math.tan(Math.PI / 4 + la * Math.PI / 360)) / (2 * Math.PI);
+  // the inhabited latitudes (72°N to 58°S) in the middle when they fit the height, else from 72°N down
+  const yT = y(72) * N, yB = y(-58) * N, yc = H >= N ? N / 2 : Math.min(N - H / 2, Math.max(H / 2, H >= yB - yT ? (yT + yB) / 2 : yT + H / 2));
+  return [(2 * Math.atan(Math.exp((0.5 - yc / N) * 2 * Math.PI)) - Math.PI / 2) * 180 / Math.PI, 10];
+}
+function worldView(animate) {
+  const z = worldZoom(); map.options.zoomSnap = 0; map.setMinZoom(z);     // whole zoom levels everywhere else
+  if (animate) map.flyTo(worldCentre(), z, { duration: 0.9 }); else map.setView(worldCentre(), z, { animate: false }); map.options.zoomSnap = 1;
+}
 const fmtShort = t => new Date(t).toLocaleString(LOC(), { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: TZ() });
 const resName = r => (r === '9' ? T('9 km, test', '9 กม. ทดลอง') : (r || '55') + T(' km', ' กม.'));
 // US EPA advice for the PM2.5 categories (short form)
@@ -509,7 +522,7 @@ async function coarseSeries(lat, lng) {
 const saved = (() => { try { return JSON.parse(store.get('gb.here') || 'null'); } catch (e) { return null; } })();
 S.here = saved && Number.isFinite(saved.lat) ? saved : null;
 const map = L.map('map', { worldCopyJump: true, minZoom: 2, maxZoom: 10, zoomControl: false, attributionControl: true, maxBounds: [[-85.05, -1e5], [85.05, 1e5]], maxBoundsViscosity: 1 });
-map.setView(S.here ? [S.here.lat, S.here.lng] : [20, 15], S.here ? 5 : worldZoom());
+map.setMinZoom(worldZoom()); if (S.here) map.setView([S.here.lat, S.here.lng], 5); else worldView(false);
 const isDark = () => document.documentElement.dataset.theme === 'dark' || (document.documentElement.dataset.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
 buildLUT();
 // the layer's opacity: the slider, plus a little on the dark map (see alphaOf)
@@ -824,15 +837,16 @@ $('q').onkeydown = e => {
 $('q').onblur = () => setTimeout(() => { $('sugg').hidden = true; $('searchBox').setAttribute('aria-expanded', 'false'); }, 120);
 // ---- right rail: zoom, world view, layers
 $('zIn').onclick = () => map.zoomIn(); $('zOut').onclick = () => map.zoomOut();
-$('btnWorld').onclick = () => map.flyTo([20, 15], worldZoom(), { duration: 0.9 });
-map.on('zoomend', () => { $('btnWorld').hidden = map.getZoom() <= worldZoom(); });
-// the world view does not move (owner, 14 Dec 2026): while the whole world is in the window, dragging is off and the map is
-// centred. On a narrow screen the world never fits, so there it still moves sideways (never past the poles: maxBounds)
+$('btnWorld').onclick = () => worldView(true);
+map.on('zoomend', () => { $('btnWorld').hidden = atWorld(); });
+// the world view does not move: dragging is off there and the map goes back to its place (wide windows only, see worldZoom)
 function lockWorld() {
-  const z = map.getZoom(), lock = z <= worldZoom() && 256 * 2 ** z <= innerWidth;
+  const lock = WIDE() && atWorld();
   map.dragging[lock ? 'disable' : 'enable'](); map.keyboard[lock ? 'disable' : 'enable'](); $('map').style.cursor = lock ? 'default' : '';
-  if (lock) { const c = map.getCenter(); if (Math.abs(c.lat - 20) > 0.5 || Math.abs((((c.lng - 15) % 360) + 540) % 360 - 180) > 0.5) map.panTo([20, 15], { animate: true, duration: 0.4 }); }
+  if (lock) { const c = map.getCenter(), w = worldCentre(); if (Math.abs(map.getZoom() - worldZoom()) > 0.005 || Math.abs(c.lat - w[0]) > 0.3 || Math.abs((((c.lng - w[1]) % 360) + 540) % 360 - 180) > 0.3) worldView(false); }
 }
+// a window made wider or narrower: the world view follows it
+addEventListener('resize', () => { const was = map.getZoom() <= map.getMinZoom() + 0.01; map.options.zoomSnap = 0; map.setMinZoom(worldZoom()); map.options.zoomSnap = 1; if (was) worldView(false); });
 map.on('zoomend', lockWorld); addEventListener('resize', lockWorld); lockWorld();
 function togglePop(open) {
   const p = $('pop'); p.hidden = open == null ? !p.hidden : !open; $('btnLayers').setAttribute('aria-expanded', String(!p.hidden));
@@ -865,7 +879,7 @@ function popFoot() { const m = S.L && S.L.model, r = RES(), g = r === '55' ? '55
   $('popFoot').textContent = (m ? T(`GEOS-FP run ${m.run.slice(6)}/${m.run.slice(4, 6)}/${m.run.slice(0, 4)} 00 UTC`, `GEOS-FP รอบ ${m.run.slice(6)}/${m.run.slice(4, 6)}/${m.run.slice(0, 4)} 00 UTC`) + ' · ' : '') + T('grid on the map: ', 'กริดบนแผนที่: ') + g; }
 function regList() {
   $('regList').innerHTML = REGIONS.map((r, k) => `<button type="button" data-k="${k}"><span>${esc(T(r[0], r[1]))}</span></button>`).join('');
-  for (const b of $('regList').children) b.onclick = () => { const r = REGIONS[+b.dataset.k]; togglePop(false); map.flyTo([r[2], r[3]], r[4] === 2 ? worldZoom() : r[4] - (innerWidth < 560 ? 1 : 0), { duration: 0.9 }); };
+  for (const b of $('regList').children) b.onclick = () => { const r = REGIONS[+b.dataset.k]; togglePop(false); if (r[4] === 2) worldView(true); else map.flyTo([r[2], r[3]], r[4] - (innerWidth < 560 ? 1 : 0), { duration: 0.9 }); };
 }
 // grid: 55 km (the whole map), 28 km (GEOS-FP's own cells) or 9 km (downscaling, test); the detail shows at zoom 5 and closer
 function setRes(r) {
@@ -988,7 +1002,7 @@ $('btnLang').onclick = () => { LANG = LANG === 'th' ? 'en' : 'th'; store.set('gb
 (async () => {
   $('op').value = S.op; $('opV').textContent = S.op + '%'; $('stSw').setAttribute('aria-checked', String(S.stOn));
   for (const b of $('resRow').children) b.setAttribute('aria-pressed', String(b.dataset.res === S.res));
-  $('btnWorld').hidden = map.getZoom() <= worldZoom(); $('speed').textContent = '1×';
+  $('btnWorld').hidden = atWorld(); $('speed').textContent = '1×';
   if (!store.get('gb.hint')) $('hint').hidden = false;
   texts(); cityStrip(); dockH();
   try { const r = await fetch('latest.json?ts=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); S.L = await r.json(); }
