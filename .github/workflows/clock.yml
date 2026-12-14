@@ -1,0 +1,47 @@
+name: Clock (hourly run without GitHub's schedule)
+
+# GitHub did not start the "schedule" of this repository (made on 14 Dec 2026: no scheduled run in its first hours), and
+# schedules are dropped at busy times anyway. This workflow is its own clock: it waits for minute 23, starts the hourly update
+# if no update run began in the last 50 minutes (so a scheduled run that did fire is not doubled), starts the daily AOD after
+# 05:00 UTC if none began today, and then starts itself again. It needs no key: the workflow token may start workflows by
+# "workflow_dispatch". If the chain ever breaks, the schedule below (when GitHub runs it) or one manual dispatch restarts it;
+# two chains cannot build up, because the concurrency group keeps one run and one waiting.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '53 */6 * * *'
+
+permissions:
+  actions: write
+
+concurrency:
+  group: clock
+  cancel-in-progress: false
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    env:
+      GH_TOKEN: ${{ github.token }}
+      R: ${{ github.repository }}
+    steps:
+      - name: Wait for minute 23
+        run: |
+          NOW=$(date -u +%s); T=$(( NOW - NOW % 3600 + 23 * 60 )); [ $(( T - NOW )) -ge 120 ] || T=$(( T + 3600 ))
+          echo "waiting $(( (T - NOW) / 60 )) minutes, to $(date -u -d @$T +%H:%M) UTC"; sleep $(( T - NOW ))
+      - name: Hourly update, unless one began in the last 50 minutes
+        run: |
+          LAST=$(gh api "repos/$R/actions/workflows/update.yml/runs?per_page=1" --jq '.workflow_runs[0].created_at // "1970-01-01T00:00:00Z"')
+          AGE=$(( ($(date -u +%s) - $(date -u -d "$LAST" +%s)) / 60 )); echo "last update run began $AGE minutes ago"
+          if [ "$AGE" -ge 50 ]; then gh api -X POST "repos/$R/actions/workflows/update.yml/dispatches" -f ref=main && echo "update started"; else echo "not started"; fi
+      - name: Daily AOD, unless one began today
+        run: |
+          [ "$(date -u +%-H)" -ge 5 ] || { echo "before 05:00 UTC"; exit 0; }
+          LAST=$(gh api "repos/$R/actions/workflows/aod.yml/runs?per_page=1" --jq '.workflow_runs[0].created_at // "1970-01-01T00:00:00Z"')
+          if [ "${LAST:0:10}" != "$(date -u +%F)" ]; then gh api -X POST "repos/$R/actions/workflows/aod.yml/dispatches" -f ref=main && echo "aod started"; else echo "an AOD run began today ($LAST)"; fi
+      - name: Start the next tick
+        if: always()
+        run: |
+          for i in 1 2 3 4 5; do gh api -X POST "repos/$R/actions/workflows/clock.yml/dispatches" -f ref=main && { echo "next tick queued"; exit 0; }; sleep 30; done
+          echo "::warning title=Clock::could not start the next tick: dispatch clock.yml by hand"; exit 1
