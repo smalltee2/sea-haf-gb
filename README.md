@@ -18,6 +18,10 @@ Southeast Asia with corrected forecasts.
   Values are shown as the providers report them (different averaging times and instruments, including low-cost sensors).
 - **Colours:** the US EPA AQI breakpoints for PM2.5 (2024 revision): 9.0 / 35.4 / 55.4 / 125.4 / 225.4 µg/m³. These are set
   for 24-h means; an hourly model or station value only indicates the band.
+- **AQI numbers (owner, 14 Dec 2026), the US EPA way:** a day shows the AQI of its 24-h mean (days with at least 18 hours in
+  the forecast); an hour (the place's big number, the chart, the city strip, the ranking, My place) shows the NowCast AQI, the
+  last 12 model hours weighted as AirNow does. The map itself colours each hourly value. In the µg/m³ unit the numbers are the
+  hourly model values, and the chart of a place draws the WHO 2021 guideline for the 24-h mean (15 µg/m³).
 
 ## Limits
 

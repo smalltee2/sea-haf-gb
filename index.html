@@ -388,12 +388,13 @@ const dayName = t => new Date(t).toLocaleDateString(LOC(), { weekday: 'short', t
 const inkOn = b => (['unhealthy', 'vunhealthy', 'hazardous'].includes(b[0]) ? '#fff' : '#101828');
 const coordName = (lat, lng) => { const L0 = ((lng + 540) % 360) - 180; return `${Math.abs(lat).toFixed(2)}°${lat >= 0 ? 'N' : 'S'} ${Math.abs(L0).toFixed(2)}°${L0 >= 0 ? 'E' : 'W'}`; };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-// US AQI of a PM2.5 value (US EPA 2024 breakpoints; the AQI is defined for 24-h means, here it is the value of the map shown)
+// US AQI of a PM2.5 value (US EPA 2024 breakpoints, defined for 24-h means: given a NowCast or a daily mean, see nowcast)
 const AQI_BP = [[0, 9, 0, 50], [9.1, 35.4, 51, 100], [35.5, 55.4, 101, 150], [55.5, 125.4, 151, 200], [125.5, 225.4, 201, 300], [225.5, 325.4, 301, 500]];
 const aqiOf = v => { if (v == null) return null; const c = Math.floor(v * 10) / 10; for (const [c0, c1, a0, a1] of AQI_BP) if (c <= c1) return Math.round(a0 + (a1 - a0) * (Math.max(c, c0) - c0) / (c1 - c0)); return 500; };
 // one unit for the whole page (owner, 14 Dec 2026): US AQI or the concentration in µg/m³, chosen in the city strip. The map's
 // colours are the same in both (the same US EPA categories)
 const AQ = () => S.unit === 'aqi';
+// v is the value to show: in the AQI unit a NowCast or a 24-h mean (never one hourly value), in µg/m³ the model value
 const UN = v => (v == null ? '–' : AQ() ? String(aqiOf(v)) : fmt(v));          // the number
 const UV = v => (v == null ? '–' : AQ() ? 'AQI ' + aqiOf(v) : fmt(v) + ' µg/m³');   // the number with its unit
 // grid on the map: 'auto' is the 55-km map of the world and GEOS-FP's own 28-km cells at zoom 5 and closer; a place's
@@ -483,6 +484,31 @@ async function loadStep(k) {
 }
 // value of the 55-km map at the step shown (no fetch)
 const curAt = (lat, lng) => { if (!S.cur) return null; const [j, i] = cellOf(lat, lng); return decode(S.cur[j * GRID.nx + i]); };
+// US EPA NowCast for PM2.5 (the hourly AQI of AirNow): the last 12 hours weighted w^i (i hours ago), w = min/max of those
+// hours but at least 0.5; at least 2 of the 3 newest hours must be there. vals[0] is the newest hour. The US AQI is defined for
+// 24-h means, so on this page an hour's AQI is the NowCast of the model hours up to it (owner, 14 Dec 2026), never the AQI of
+// one hourly value; the µg/m³ unit shows the hourly model value itself
+function nowcast(vals) {
+  if (vals.slice(0, 3).filter(v => v != null).length < 2) return null;
+  const ok = []; vals.forEach((v, i) => { if (v != null) ok.push([v, i]); });
+  const mx = Math.max(...ok.map(x => x[0])), mn = Math.min(...ok.map(x => x[0])), w = mx > 0 ? Math.max(0.5, mn / mx) : 1;
+  let a = 0, b = 0; for (const [v, i] of ok) { const q = w ** i; a += q * v; b += q; } return a / b;
+}
+// the hourly series as shown in the unit chosen: NowCast for the AQI, the model value for µg/m³ (runs of 3-h means: as they are)
+const ncSeries = ser => ser.map((_, k) => nowcast(Array.from({ length: 12 }, (_, i) => (k - i >= 0 ? ser[k - i] : null))));
+const shown = ser => (AQ() && stepH() < 3 ? ncSeries(ser) : ser);
+// the maps of the 12 hours up to the step shown (for the NowCast of the city strip, ranking, My place and the probe)
+async function loadWin(k) {
+  if (!AQ() || stepH() >= 3) return;
+  const ks = Array.from({ length: 12 }, (_, i) => k - i).filter(x => x >= 0), ms = await Promise.all(ks.map(x => loadStep(x).then(m => m.codes).catch(() => null)));
+  if (S.step === k) S.win = { k, ms };
+}
+// the value in the unit chosen at the step shown, from the 55-km maps (no fetch)
+const atShown = (lat, lng) => {
+  if (!AQ() || stepH() >= 3) return curAt(lat, lng);
+  if (!S.win || S.win.k !== S.step) return null; const [j, i] = cellOf(lat, lng);
+  return nowcast(S.win.ms.map(m => (m ? decode(m[j * GRID.nx + i]) : null)).concat(Array(12).fill(null)).slice(0, 12));
+};
 // ---- detail (28 km: GEOS-FP's own cells; 9 km: the downscaling, a test): per 10° tile, the native cells of every step
 // (g/<run>/n/, with a margin of one cell) and, for 9 km, the sub-grid anomalies (ds/x/, static) and β of day and night
 // (ds/fit.json); loaded only for the tiles in view, at zoom 5 and closer, when 28 or 9 km is chosen
@@ -717,6 +743,7 @@ async function setStep(k) {
   try { const m = await loadStep(S.step); if (S.step !== k && k >= 0 && k < tm.length) return; grid.img = m.img; S.cur = m.codes; grid.draw(); }
   catch (e) { $('when').textContent = T('The map could not be loaded.', 'โหลดแผนที่ไม่สำเร็จ'); }
   loadStep(S.step + 1).catch(() => {});   // the next one ahead, for the next-step button and play
+  { const want = S.step; await loadWin(want); if (S.step !== want) return; }
   placePill(); cityStrip();
   if (!$('drawer').hidden) renderDrawer();
 }
@@ -743,24 +770,32 @@ function heroHTML(v, t) {
   const b = bandOf(v), now = nearestStep(S.L.model.times);
   return `<div class="hrow"><div class="ring" style="border-color:${b[2]}"><div><b class="tnum">${UN(v)}</b><small>${AQ() ? 'US AQI' : 'µg/m³'}</small></div></div>
     <div><span class="band" style="background:${b[2]};color:${inkOn(b)}">${T(b[3], b[4])}</span>
-    <p class="small muted tnum" style="margin:6px 0 4px">PM2.5 · ${stepH() < 3 ? (AQ() ? T('AQI of the model value at', 'AQI ของค่าแบบจำลอง ณ') : T('model value at', 'ค่าแบบจำลอง ณ')) : (AQ() ? T('AQI of the 3-h mean around', 'AQI ของค่าเฉลี่ย 3 ชม. รอบ') : T('3-h mean around', 'ค่าเฉลี่ย 3 ชม. รอบ'))} ${esc(fmtT(t))}</p>
+    <p class="small muted tnum" style="margin:6px 0 4px">PM2.5 · ${stepH() < 3 ? (AQ() ? T('NowCast AQI (last 12 h weighted, as AirNow) at', 'NowCast AQI (ถ่วงน้ำหนัก 12 ชม. ล่าสุด แบบ AirNow) ณ') : T('hourly model value at', 'ค่าแบบจำลองรายชั่วโมง ณ')) : (AQ() ? T('AQI of the 3-h mean around', 'AQI ของค่าเฉลี่ย 3 ชม. รอบ') : T('3-h mean around', 'ค่าเฉลี่ย 3 ชม. รอบ'))} ${esc(fmtT(t))}</p>
     ${S.step !== now ? `<button class="btn" type="button" id="dNow">${T('Back to now', 'กลับไปตอนนี้')}</button>` : ''}</div></div>
     <p style="margin:0">${T(...ADVICE[b[0]])}</p>`;
 }
-// the highest and the cleanest step (hour) from now to the end of the forecast (from the series already loaded)
-function insightsHTML(ser, tm) {
-  let hi = -1, lo = -1; for (let k = nearestStep(tm); k < ser.length; k++) { if (ser[k] == null) continue; if (hi < 0 || ser[k] > ser[hi]) hi = k; if (lo < 0 || ser[k] < ser[lo]) lo = k; }
-  if (hi < 0 || hi === lo) return '';
-  const card = (k, lab) => `<button class="hi" type="button" data-k="${k}" title="${T('Show this time on the map', 'แสดงเวลานี้บนแผนที่')}"><small>${lab}</small><span><i class="dot" style="background:${bandOf(ser[k])[2]};margin-right:5px"></i>${AQ() ? 'AQI ' : ''}<b>${UN(ser[k])}</b>${AQ() ? '' : ' µg/m³'}</span><small>${esc(fmtShort(tm[k]))}</small></button>`;
-  return `<div class="hi-grid" id="dHi">${card(hi, T('Highest ahead', 'สูงสุดในช่วงพยากรณ์'))}${card(lo, stepH() < 3 ? T('Cleanest hour', 'ชั่วโมงที่อากาศดีที่สุด') : T('Cleanest 3 hours', 'ช่วง 3 ชม. ที่อากาศดีที่สุด'))}</div>`;
+// daily means of the model (calendar days of the time zone shown, from today): the US EPA AQI is defined for 24-h means. A day
+// counts only with at least 18 of its 24 hours in the forecast (EPA's 75 % completeness); its peak is the highest hour as shown
+function dailyMeans(ser, disp, tm) {
+  const by = new Map(), today = dayKey(Date.now());
+  ser.forEach((v, k) => { if (v == null) return; const d = dayKey(tm[k]); if (d < today) return; if (!by.has(d)) by.set(d, { d, t: tm[k], vs: [], pk: null }); const x = by.get(d); x.vs.push(v); if (disp[k] != null && (x.pk == null || disp[k] > x.pk)) x.pk = disp[k]; });
+  return [...by.values()].filter(x => x.vs.length * stepH() >= 18).slice(0, 5).map(x => ({ ...x, m: x.vs.reduce((a, b) => a + b, 0) / x.vs.length }));
 }
-function daysHTML(ser, tm) {
-  const by = new Map(), today = dayKey(Date.now()); ser.forEach((v, k) => { if (v == null) return; const d = dayKey(tm[k]); if (d < today) return; if (!by.has(d)) by.set(d, { d, t: tm[k], vs: [] }); by.get(d).vs.push(v); });
-  const cur = dayKey(tm[S.step]);
-  return [...by.values()].filter(x => x.vs.length >= 4).slice(0, 5).map(x => { const m = x.vs.reduce((a, b) => a + b, 0) / x.vs.length, mx = Math.max(...x.vs), b = bandOf(m);
-    return `<button class="day" type="button" data-day="${x.d}" aria-pressed="${x.d === cur}"><b>${x.d === today ? T('Today', 'วันนี้') : esc(dayName(x.t))}</b><span class="dv tnum" style="background:${b[2]};color:${inkOn(b)}">${UN(m)}</span><small class="tnum">${T('max', 'สูงสุด')} ${UN(mx)}</small></button>`; }).join('');
+// the worst day ahead (highest 24-h mean) and the cleanest hour ahead (from the series already loaded)
+function insightsHTML(ser, disp, tm) {
+  const days = dailyMeans(ser, disp, tm); let hi = null; for (const x of days) if (!hi || x.m > hi.m) hi = x;
+  let lo = -1; for (let k = nearestStep(tm); k < disp.length; k++) { if (disp[k] == null) continue; if (lo < 0 || disp[k] < disp[lo]) lo = k; }
+  if (!hi || lo < 0) return '';
+  const val = v => `<span><i class="dot" style="background:${bandOf(v)[2]};margin-right:5px"></i>${AQ() ? 'AQI ' : ''}<b>${UN(v)}</b>${AQ() ? '' : ' µg/m³'}</span>`;
+  return `<div class="hi-grid" id="dHi"><button class="hi" type="button" data-day="${hi.d}" title="${T('Show this day on the map', 'แสดงวันนี้บนแผนที่')}"><small>${T('Worst day ahead (24-h mean)', 'วันที่แย่ที่สุด (เฉลี่ย 24 ชม.)')}</small>${val(hi.m)}<small>${hi.d === dayKey(Date.now()) ? T('Today', 'วันนี้') : esc(new Date(hi.t).toLocaleDateString(LOC(), { weekday: 'short', day: 'numeric', month: 'short', timeZone: TZ() }))}</small></button>` +
+    `<button class="hi" type="button" data-k="${lo}" title="${T('Show this time on the map', 'แสดงเวลานี้บนแผนที่')}"><small>${stepH() < 3 ? T('Cleanest hour', 'ชั่วโมงที่อากาศดีที่สุด') : T('Cleanest 3 hours', 'ช่วง 3 ชม. ที่อากาศดีที่สุด')}</small>${val(disp[lo])}<small>${esc(fmtShort(tm[lo]))}</small></button></div>`;
 }
-function chart(svg, ser, tm, lng) {
+function daysHTML(ser, disp, tm) {
+  const cur = dayKey(tm[S.step]), today = dayKey(Date.now());
+  return dailyMeans(ser, disp, tm).map(x => { const b = bandOf(x.m);
+    return `<button class="day" type="button" data-day="${x.d}" aria-pressed="${x.d === cur}"><b>${x.d === today ? T('Today', 'วันนี้') : esc(dayName(x.t))}</b><span class="dv tnum" style="background:${b[2]};color:${inkOn(b)}">${UN(x.m)}</span><small class="tnum">${AQ() && stepH() < 3 ? T('peak NowCast', 'NowCast สูงสุด') : T('peak hour', 'สูงสุดรายชม.')} ${UN(x.pk)}</small></button>`; }).join('');
+}
+function chart(svg, ser, tm, lng) {   // ser: the series as shown (NowCast for the AQI, see shown)
   const W = svg.clientWidth || 350, H = 150, Pd = { l: 30, r: 6, t: 8, b: 20 }, aq = AQ(), val = v => (aq ? aqiOf(v) : v), top = Math.max(aq ? 160 : 60, ...ser.filter(v => v != null).map(val)) * 1.1;
   const x = k => Pd.l + (W - Pd.l - Pd.r) * k / (ser.length - 1), y = u => H - Pd.b - (H - Pd.t - Pd.b) * u / top, w = Math.max(2, (W - Pd.l - Pd.r) / ser.length - 1);
   let s = ''; const stepW = (W - Pd.l - Pd.r) / (ser.length - 1);
@@ -768,11 +803,13 @@ function chart(svg, ser, tm, lng) {
   tm.forEach((t, k) => { if (!isDay(t, lng)) { const x0 = Math.max(Pd.l, x(k) - stepW / 2), x1 = Math.min(W - Pd.r, x(k) + stepW / 2); s += `<rect x="${x0}" y="${Pd.t}" width="${x1 - x0}" height="${H - Pd.t - Pd.b}" fill="var(--ink)" opacity=".07"/>`; } });
   // the upper edge of each category, in the unit shown
   BANDS.forEach((b, i) => { const e = aq ? [50, 100, 150, 200, 300][i] : b[1]; if (e < top) s += `<line x1="${Pd.l}" x2="${W - Pd.r}" y1="${y(e)}" y2="${y(e)}" stroke="${b[2]}" stroke-dasharray="3 3" stroke-width="1"/><text x="2" y="${y(e) + 4}">${e}</text>`; });
+  // WHO 2021 guideline for the 24-h mean (15 µg/m³), in the µg/m³ unit
+  if (!aq) s += `<line x1="${Pd.l}" x2="${W - Pd.r}" y1="${y(15)}" y2="${y(15)}" stroke="var(--accent)" stroke-width="1.2"/><text x="${W - Pd.r - 2}" y="${y(15) - 3}" text-anchor="end" fill="var(--accent)">WHO 15</text>`;
   ser.forEach((v, k) => { if (v == null) return; s += `<rect data-k="${k}" x="${x(k) - w / 2}" y="${y(val(v))}" width="${w}" height="${H - Pd.b - y(val(v))}" fill="${bandOf(v)[2]}" stroke="rgba(0,0,0,.35)" stroke-width=".5" opacity="${k === S.step ? 1 : 0.85}"/>`; });
   s += `<line x1="${x(S.step)}" x2="${x(S.step)}" y1="${Pd.t}" y2="${H - Pd.b}" stroke="var(--accent)" stroke-width="2"/>`;
-  tm.forEach((t, k) => { if (P(t)[3] < 3 && k > 0) s += `<text x="${x(k)}" y="${H - 5}" text-anchor="middle">${esc(new Date(t).toLocaleDateString(LOC(), { weekday: 'short', day: 'numeric', timeZone: TZ() }))}</text>`; });
+  tm.forEach((t, k) => { if (k > 0 && dayKey(t) !== dayKey(tm[k - 1])) s += `<text x="${x(k)}" y="${H - 5}" text-anchor="middle">${esc(new Date(t).toLocaleDateString(LOC(), { weekday: 'short', day: 'numeric', timeZone: TZ() }))}</text>`; });
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = s;
-  svg.setAttribute('aria-label', stepH() < 3 ? T('PM2.5 forecast, hourly, 5 days. Click a bar to show that time on the map.', 'พยากรณ์ PM2.5 รายชั่วโมง 5 วัน คลิกแท่งเพื่อแสดงเวลานั้นบนแผนที่') : T('PM2.5 forecast, 3-hour means, 5 days. Click a bar to show that time on the map.', 'พยากรณ์ PM2.5 ค่าเฉลี่ยทุก 3 ชม. 5 วัน คลิกแท่งเพื่อแสดงเวลานั้นบนแผนที่'));
+  svg.setAttribute('aria-label', stepH() < 3 ? (aq ? T('PM2.5 forecast as hourly NowCast AQI, 5 days. Click a bar to show that time on the map.', 'พยากรณ์ PM2.5 เป็น NowCast AQI รายชั่วโมง 5 วัน คลิกแท่งเพื่อแสดงเวลานั้นบนแผนที่') : T('PM2.5 forecast, hourly model values, 5 days, with the WHO 24-h guideline of 15 µg/m³. Click a bar to show that time on the map.', 'พยากรณ์ PM2.5 ค่าแบบจำลองรายชั่วโมง 5 วัน พร้อมเส้นค่าแนะนำ WHO 15 µg/m³ (เฉลี่ย 24 ชม.) คลิกแท่งเพื่อแสดงเวลานั้นบนแผนที่')) : T('PM2.5 forecast, 3-hour means, 5 days. Click a bar to show that time on the map.', 'พยากรณ์ PM2.5 ค่าเฉลี่ยทุก 3 ชม. 5 วัน คลิกแท่งเพื่อแสดงเวลานั้นบนแผนที่'));
   const kAt = e => { const r = svg.getBoundingClientRect(), px = (e.clientX - r.left) * W / r.width; return Math.max(0, Math.min(ser.length - 1, Math.round((px - Pd.l) / (W - Pd.l - Pd.r) * (ser.length - 1)))); };
   svg.onpointermove = e => { const k = kAt(e); $('dRead').textContent = `${fmtT(tm[k])}: ${UV(ser[k])}`; };
   svg.onpointerleave = () => { $('dRead').textContent = T('Point at a bar for its value; click to show that time on the map. Shaded: night at this place.', 'ชี้ที่แท่งเพื่อดูค่า คลิกเพื่อแสดงเวลานั้นบนแผนที่ แถบสีเทา: กลางคืนของจุดนี้'); };
@@ -804,15 +841,15 @@ function renderDrawer() {
   const body = $('dBody');
   if (S.serState === 'loading') { body.innerHTML = `<p class="muted" style="margin:0">${T('Loading the forecast…', 'กำลังโหลดพยากรณ์…')}</p>`; return; }
   if (S.serState === 'error') { body.innerHTML = `<p class="muted" style="margin:0">${T('The forecast for this place could not be loaded.', 'โหลดพยากรณ์ของจุดนี้ไม่สำเร็จ')}</p><div class="callout">${rawNote()}</div>`; return; }
-  const ser = S.ser;
-  body.innerHTML = heroHTML(ser[S.step], tm[S.step]) + insightsHTML(ser, tm) + `<div class="callout">${rawNote()}</div>
-    <div class="sec"><h4>${T('Next days (daily mean)', 'วันข้างหน้า (ค่าเฉลี่ยทั้งวัน)')}</h4><div class="days" id="dDays">${daysHTML(ser, tm)}</div>
-      <p class="small muted" style="margin:6px 0 0">${T('The colours are set for 24-h means, so the daily mean is the number to compare with them.', 'เกณฑ์สีกำหนดสำหรับค่าเฉลี่ย 24 ชม. จึงควรเทียบกับค่าเฉลี่ยทั้งวัน')}</p></div>
+  const ser = S.ser, disp = shown(ser);
+  body.innerHTML = heroHTML(disp[S.step], tm[S.step]) + insightsHTML(ser, disp, tm) + `<div class="callout">${rawNote()}</div>
+    <div class="sec"><h4>${T('Next days (daily mean)', 'วันข้างหน้า (ค่าเฉลี่ยทั้งวัน)')}</h4><div class="days" id="dDays">${daysHTML(ser, disp, tm)}</div>
+      <p class="small muted" style="margin:6px 0 0">${T('The US EPA categories are set for 24-h means: the big number of a day is its mean (days with at least 18 hours in the forecast). WHO 2021 guideline for the 24-h mean: 15 µg/m³.', 'เกณฑ์ของ US EPA กำหนดสำหรับค่าเฉลี่ย 24 ชม. ตัวเลขใหญ่ของแต่ละวันจึงเป็นค่าเฉลี่ยทั้งวัน (เฉพาะวันที่มีพยากรณ์อย่างน้อย 18 ชม.) ค่าแนะนำ WHO 2021 สำหรับค่าเฉลี่ย 24 ชม.: 15 µg/m³')}</p></div>
     <div class="sec"><h4>${stepH() < 3 ? T('Hourly', 'รายชั่วโมง') : T('Every 3 hours', 'ทุก 3 ชม.')}</h4><svg class="chart" id="dChart" role="img"></svg><div class="readout tnum" id="dRead"></div></div>
     <div class="sec"><h4>${T('Measured nearby (OpenAQ)', 'ค่าวัดใกล้เคียง (OpenAQ)')}</h4><div id="dSt"><p class="small muted" style="margin:0">…</p></div></div>
     <details><summary>${T('US EPA PM2.5 categories (2024)', 'ระดับ PM2.5 ของ US EPA (2024)')}</summary>${aqiTable()}</details>`;
-  chart($('dChart'), ser, tm, p.lng);
-  if ($('dHi')) for (const b of $('dHi').children) b.onclick = () => { play(false); setStep(+b.dataset.k); };
+  chart($('dChart'), disp, tm, p.lng);
+  if ($('dHi')) for (const b of $('dHi').children) b.onclick = () => { play(false); if (b.dataset.day) goDay(+b.dataset.day); else setStep(+b.dataset.k); };
   for (const b of $('dDays').children) b.onclick = () => { play(false); goDay(+b.dataset.day); };
   if ($('dNow')) $('dNow').onclick = () => { play(false); setStep(nearestStep(tm)); };
   const key = p.lat + ',' + p.lng; S.stKey = key;
@@ -842,7 +879,7 @@ map.on('click', e => { if (downAt && e.containerPoint.distanceTo(downAt) > 6) re
 // ---- My place pill (its colour from the map shown: no fetch)
 function placePill() {
   const h = S.here, el = $('placePill'); el.hidden = !h; if (!h) return;
-  const nm = h.name ? (LANG === 'th' && h.nameTh ? h.nameTh : h.name) : T('My place', 'ที่ของฉัน'), v = curAt(h.lat, h.lng);
+  const nm = h.name ? (LANG === 'th' && h.nameTh ? h.nameTh : h.name) : T('My place', 'ที่ของฉัน'), v = atShown(h.lat, h.lng);
   $('placeName').textContent = nm; $('placeDot').style.background = v == null ? 'transparent' : bandOf(v)[2];
   const a = T(`My place: ${nm}`, `ที่ของฉัน: ${nm}`) + (v == null ? '' : ` · ${UV(v)}`); el.title = a; el.setAttribute('aria-label', a);
 }
@@ -908,7 +945,7 @@ document.addEventListener('pointerdown', e => { if (!$('pop').hidden && !$('pop'
 // scale; a click opens the city
 function cityStrip() {
   if (!$('rank').hidden) rankList();
-  const rows = HOTSPOTS.map((c, k) => ({ c, k, v: curAt(c[3], c[4]) })).sort((a, b) => (b.v == null ? -1 : b.v) - (a.v == null ? -1 : a.v));
+  const rows = HOTSPOTS.map((c, k) => ({ c, k, v: atShown(c[3], c[4]) })).sort((a, b) => (b.v == null ? -1 : b.v) - (a.v == null ? -1 : a.v));
   $('cities').innerHTML = `<span class="lab">${AQ() ? T('AQI · major cities', 'AQI เมืองใหญ่') : T('PM2.5 · major cities (µg/m³)', 'PM2.5 เมืองใหญ่ (µg/m³)')}</span>` + rows.map(({ c, k, v }) => { const b = v == null ? null : bandOf(v);
     return `<button class="city hud" type="button" data-k="${k}" title="${esc(cityName(c))}: ${UV(v)}${b ? ' · ' + T(b[3], b[4]) : ''}">${esc(cityName(c))}<b style="${b ? `background:${b[2]};color:${inkOn(b)}` : ''}">${UN(v)}</b></button>`; }).join('');
   $('cities').setAttribute('aria-label', T('Large cities, highest first', 'เมืองใหญ่ เรียงจากค่าสูงสุด'));
@@ -917,10 +954,10 @@ function cityStrip() {
 // ranking: the cities of the search list by the map's value at the time shown (the raw model, no fetch), worst first
 const RANKN = 20;
 function rankList() {
-  const rows = CITIES.map((c, k) => ({ c, k, v: curAt(c[3], c[4]) })).filter(r => r.v != null).sort((a, b) => b.v - a.v).slice(0, RANKN);
+  const rows = CITIES.map((c, k) => ({ c, k, v: atShown(c[3], c[4]) })).filter(r => r.v != null).sort((a, b) => b.v - a.v).slice(0, RANKN);
   $('rankH').textContent = T(`Worst air · top ${rows.length} cities`, `อากาศแย่ที่สุด · ${rows.length} อันดับแรก`) + (AQ() ? ' (AQI)' : ' (µg/m³)');
   $('rankList').innerHTML = rows.map(({ c, k, v }, n) => { const b = bandOf(v); return `<li><button type="button" data-k="${k}" title="${esc(cityName(c))}: ${UV(v)} · ${T(b[3], b[4])}"><i>${n + 1}</i><span>${esc(cityName(c))}<small>${esc(c[2])}</small></span><b style="background:${b[2]};color:${inkOn(b)}">${UN(v)}</b></button></li>`; }).join('');
-  $('rankNote').textContent = T(`GEOS-FP model, not corrected, at the time shown on the map (${$('when').firstChild ? $('when').firstChild.textContent.trim() : ''}); among the ${CITIES.length} cities of the search list, not every city in the world. Not measurements.`,
+  $('rankNote').textContent = (AQ() && stepH() < 3 ? T('NowCast AQI (last 12 h). ', 'NowCast AQI (12 ชม. ล่าสุด) ') : '') + T(`GEOS-FP model, not corrected, at the time shown on the map (${$('when').firstChild ? $('when').firstChild.textContent.trim() : ''}); among the ${CITIES.length} cities of the search list, not every city in the world. Not measurements.`,
     `ค่าจากแบบจำลอง GEOS-FP ที่ยังไม่ปรับแก้ ณ เวลาที่แสดงบนแผนที่ (${$('when').firstChild ? $('when').firstChild.textContent.trim() : ''}) จัดอันดับเฉพาะ ${CITIES.length} เมืองในรายการค้นหา ไม่ใช่ทุกเมืองในโลก และไม่ใช่ค่าตรวจวัด`);
   for (const b of $('rankList').querySelectorAll('button')) b.onclick = () => { const c = CITIES[+b.dataset.k]; toggleRank(false); openPlace({ lat: c[3], lng: c[4], name: c[0], nameTh: c[1] }, 6); };
 }
@@ -939,12 +976,12 @@ function setDock(min, quiet) {
 }
 $('dockHide').onclick = () => setDock(!$('dock').classList.contains('min'));
 for (const b of $('unitSeg').children) b.onclick = () => setUnit(b.dataset.u);
-function setUnit(u) { if (u === S.unit) return; S.unit = u; store.set('gb.unit', u); cityStrip(); scaleTicks(); placePill(); drawStations(); if (!$('drawer').hidden) renderDrawer(); }
+async function setUnit(u) { if (u === S.unit) return; S.unit = u; store.set('gb.unit', u); await loadWin(S.step); cityStrip(); scaleTicks(); placePill(); drawStations(); if (!$('drawer').hidden) renderDrawer(); }
 // numbers under the colour scale, at the edges of the six categories: the US AQI breakpoints (0-500) or their PM2.5
 // concentrations (US EPA 2024: 9.0, 35.4, 55.4, 125.4, 225.4 µg/m³; the top category is open-ended there), whichever unit is chosen beside it
 function scaleTicks() { $('scaleTicks').innerHTML = (AQ() ? ['0', '50', '100', '150', '200', '300', '500'] : ['0', '9.0', '35.4', '55.4', '125.4', '225.4', '']).map((x, k) => `<span style="left:${(k * 100 / 6).toFixed(2)}%">${x}</span>`).join('');
-  const tip = T('Show the whole page as US AQI or as PM2.5 in µg/m³. Raw model values; the AQI (US EPA 2024) is defined for 24-h means, so the AQI of an hourly value only indicates it.',
-    'แสดงทั้งหน้าเป็น US AQI หรือเป็น PM2.5 หน่วย µg/m³ เป็นค่าแบบจำลองดิบ AQI (US EPA 2024) กำหนดสำหรับค่าเฉลี่ย 24 ชม. AQI ของค่ารายชั่วโมงจึงเป็นเพียงค่าบ่งชี้');
+  const tip = T('Show the whole page as US AQI or as PM2.5 in µg/m³ (raw model values). The AQI (US EPA 2024) is defined for 24-h means: a day shows the AQI of its mean, an hour the NowCast AQI (last 12 hours weighted, as AirNow). The map colours each hourly value by the same categories.',
+    'แสดงทั้งหน้าเป็น US AQI หรือเป็น PM2.5 หน่วย µg/m³ (ค่าแบบจำลองดิบ) AQI (US EPA 2024) กำหนดสำหรับค่าเฉลี่ย 24 ชม. รายวันจึงแสดง AQI ของค่าเฉลี่ยทั้งวัน รายชั่วโมงแสดง NowCast AQI (ถ่วงน้ำหนัก 12 ชม. ล่าสุด แบบ AirNow) แผนที่ลงสีค่ารายชั่วโมงตามระดับเดียวกัน');
   $('unitSeg').title = tip; $('unitSeg').setAttribute('aria-label', T('Unit', 'หน่วย')); for (const b of $('unitSeg').children) b.setAttribute('aria-pressed', String(b.dataset.u === S.unit)); }
 // foot of the layers panel: the run and the grid on the map now
 function popFoot() { const m = S.L && S.L.model, r = RES(), g = r === '55' ? '55 ' + T('km', 'กม.') + ' (0.5° × 0.625°)' : r === '28' ? '28 ' + T('km', 'กม.') + ' (0.25° × 0.3125°)' : T('9 km (test)', '9 กม. (ทดลอง)');
@@ -984,7 +1021,7 @@ $('stSw').onclick = () => { S.stOn = !S.stOn; store.set('gb.st', S.stOn ? '1' : 
 // ---- hover probe (mouse only; the 55-km map shown, no fetch)
 const fine = matchMedia('(hover: hover) and (pointer: fine)');
 map.on('mousemove', e => {
-  if (!fine.matches || !S.cur) return; const v = curAt(e.latlng.lat, e.latlng.lng), pr = $('probe'), b = v == null ? null : bandOf(v);
+  if (!fine.matches || !S.cur) return; const v = atShown(e.latlng.lat, e.latlng.lng), pr = $('probe'), b = v == null ? null : bandOf(v);
   pr.innerHTML = `<div><i class="dot" style="background:${b ? b[2] : 'transparent'}"></i>${b ? `${AQ() ? 'AQI ' : ''}<b>${UN(v)}</b>${AQ() ? '' : ' µg/m³'} · ${T(b[3], b[4])}` : T('No value', 'ไม่มีค่า')}</div><div>${coordName(e.latlng.lat, e.latlng.lng)} · 55 ${T('km', 'กม.')}</div>`;
   pr.hidden = false; const w = pr.offsetWidth, h = pr.offsetHeight, cx = e.originalEvent.clientX, cy = e.originalEvent.clientY;   // kept inside the window
   pr.style.left = Math.max(8, cx + 14 + w > innerWidth - 8 ? cx - w - 14 : cx + 14) + 'px'; pr.style.top = Math.max(8, cy + 14 + h > innerHeight - 8 ? cy - h - 14 : cy + 14) + 'px';
@@ -1005,9 +1042,9 @@ function aboutHTML() {
   <p>${T('<b>55 km</b>: the whole-world map (every second model point). <b>28 km</b>: GEOS-FP\'s own 0.25° × 0.3125° cells, at zoom 5 and closer. <b>9 km (test)</b>: each model cell split into 3 × 3; the value is the interpolated model × a factor from population density (GHS-POP), terrain (ETOPO) and satellite night lights (VIIRS), with satellite AOD (VIIRS, the last 10 days) as a candidate. The weights are fitted every day on the stations and used only while a test that leaves out one region at a time shows a lower error, at least as many high hours caught and no more false alarms; otherwise the 9-km layer is the interpolated model. The factor never shifts the model\'s mean level.',
     '<b>55 กม.</b>: แผนที่ทั้งโลก (ทุกจุดที่สองของแบบจำลอง) <b>28 กม.</b>: ช่องของ GEOS-FP เอง 0.25° × 0.3125° เมื่อซูมระดับ 5 ขึ้นไป <b>9 กม. (ทดลอง)</b>: แบ่งช่องแบบจำลองเป็น 3 × 3 ค่า = ค่าแบบจำลองที่ประมาณค่าระหว่างจุด × ตัวคูณจากความหนาแน่นประชากร (GHS-POP) ภูมิประเทศ (ETOPO) และแสงกลางคืนจากดาวเทียม (VIIRS) โดยมี AOD จากดาวเทียม (VIIRS 10 วันล่าสุด) เป็นตัวแปรที่กำลังทดสอบ น้ำหนัก fit ใหม่ทุกวันจากสถานี และใช้เฉพาะเมื่อการทดสอบแบบตัดทีละภูมิภาคแสดงว่าความคลาดเคลื่อนลดลง จับชั่วโมงค่าสูงได้ไม่น้อยลง และเตือนผิดไม่มากขึ้น มิฉะนั้นชั้น 9 กม. คือค่าแบบจำลองที่ประมาณค่าระหว่างจุด ตัวคูณไม่เปลี่ยนระดับเฉลี่ยของแบบจำลอง')}</p>
   <h3>${T('Colours: US EPA AQI breakpoints for PM2.5 (2024)', 'สี: เกณฑ์ US EPA AQI สำหรับ PM2.5 (2024)')}</h3>
-  <p class="small muted">${T('Set for 24-h means: an hourly value only indicates the band. Clean air is drawn faint so coasts and borders stay readable.', 'กำหนดสำหรับค่าเฉลี่ย 24 ชม. ค่ารายชั่วโมงจึงบอกได้เพียงช่วงโดยประมาณ อากาศดีแสดงด้วยสีจาง เพื่อให้เห็นชายฝั่งและพรมแดนชัด')}</p>
+  <p class="small muted">${T('Set for 24-h means. The map colours each hourly model value by these categories, so a single hour only indicates the band; the number for a day is its 24-h mean and the AQI of an hour is the NowCast. Clean air is drawn faint so coasts and borders stay readable.', 'กำหนดสำหรับค่าเฉลี่ย 24 ชม. แผนที่ลงสีค่าแบบจำลองรายชั่วโมงตามระดับเหล่านี้ ค่าชั่วโมงเดียวจึงบอกได้เพียงช่วงโดยประมาณ ตัวเลขของแต่ละวันเป็นค่าเฉลี่ย 24 ชม. และ AQI รายชั่วโมงเป็น NowCast อากาศดีแสดงด้วยสีจาง เพื่อให้เห็นชายฝั่งและพรมแดนชัด')}</p>
   ${aqiTable()}
-  <p class="small muted">${T('The city strip shows the US AQI (0–500) worked out from the raw model value of the time shown, with the same breakpoints.', 'แถบเมืองด้านบนแสดง US AQI (0–500) ที่คำนวณจากค่าแบบจำลองดิบ ณ เวลาที่แสดง ด้วยเกณฑ์เดียวกัน')}</p>
+  <p class="small muted">${T('In the AQI unit the city strip, the ranking and My place show the NowCast AQI (0–500) of the raw model hours up to the time shown, as AirNow does for its hourly AQI. WHO 2021 guideline for the 24-h mean: 15 µg/m³ (drawn in the chart of a place in the µg/m³ unit).', 'ในหน่วย AQI แถบเมือง อันดับเมือง และที่ของฉัน แสดง NowCast AQI (0–500) จากค่าแบบจำลองดิบของชั่วโมงก่อนหน้าจนถึงเวลาที่แสดง แบบเดียวกับ AQI รายชั่วโมงของ AirNow ค่าแนะนำ WHO 2021 สำหรับค่าเฉลี่ย 24 ชม.: 15 µg/m³ (มีเส้นในกราฟของแต่ละจุดเมื่อเลือกหน่วย µg/m³)')}</p>
   <p>${T('For mainland Southeast Asia, the corrected hourly forecast is on', 'สำหรับเอเชียตะวันออกเฉียงใต้ภาคพื้นทวีป พยากรณ์รายชั่วโมงที่ปรับแก้แล้วอยู่ที่')} <a href="https://sea-haf.pages.dev">SEA-HAF</a>.</p>
   <h3>${T('Sources', 'ที่มาของข้อมูล')}</h3>
   <p class="small muted">${T('PM2.5: NASA GMAO GEOS-FP. Stations: OpenAQ (values as reported by the providers, under their licences). 9-km inputs: GHS-POP R2023A (European Commission JRC, CC BY 4.0); ETOPO 2022 (NOAA NCEI); VIIRS Black Marble night lights (NASA, via GIBS); VIIRS aerosol optical depth JRR-AOD (NOAA, NOAA Open Data Dissemination on AWS). Base map © Esri, HERE, Garmin, © OpenStreetMap contributors. Coastlines and borders: Natural Earth (public domain), via world-atlas. Map library: Leaflet.',
