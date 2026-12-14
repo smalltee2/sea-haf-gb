@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>SEA-HAF Global</title>
+<meta name="build" content="dev">
 <meta name="description" content="PM2.5 forecast for the whole world: the NASA GEOS-FP model, 5 days, every 3 hours, with the latest measurements from OpenAQ.">
 <meta name="theme-color" content="#eef1f4">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
@@ -1074,9 +1075,18 @@ $('btnLang').onclick = () => { LANG = LANG === 'th' ? 'en' : 'th'; store.set('gb
 // and the map goes to the current time. Nothing else is fetched: the step shown (+ one), and the stations in view
 let toastT = 0; function toast(msg, ms = 5000) { const el = $('toast'); el.textContent = msg; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), ms); }
 const runTxt = m => `GEOS-FP ${m.run.slice(6)}/${m.run.slice(4, 6)} 00Z`;
+// page version: the workflow stamps a hash of this file into <meta name="build"> and build.txt; a different build.txt means the
+// page code changed, and Refresh then loads the new page (the query gets past the browser's stored copy)
+const BUILD = (document.querySelector('meta[name=build]') || {}).content || 'dev';
+async function newBuild() {
+  if (BUILD === 'dev' || location.protocol === 'file:') return null;
+  try { const r = await fetch('build.txt?ts=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return null; const b = (await r.text()).trim(); return /^[0-9a-f]{6,40}$/.test(b) && b !== BUILD ? b : null; } catch (e) { return null; }
+}
 async function refresh() {
   const b = $('btnRefresh'); if (b.classList.contains('busy')) return; b.classList.add('busy'); if (S.playing) play(false);
   try {
+    const nb = await newBuild();
+    if (nb) { toast(T('New version of the page — reloading…', 'มีหน้าเว็บเวอร์ชันใหม่ — กำลังโหลดใหม่…'), 6000); const u = new URL(location.href); u.searchParams.set('v', nb); location.replace(u.toString()); return; }
     const r = await fetch('latest.json?ts=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); const L = await r.json();
     if (!L.model) { toast(T('No forecast yet.', 'ยังไม่มีข้อมูลพยากรณ์')); return; }
     const old = S.L && S.L.model, newRun = !old || old.run !== L.model.run || old.built !== L.model.built, newSt = !S.L || !S.L.stations || !L.stations || S.L.stations.built !== L.stations.built;

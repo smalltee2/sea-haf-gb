@@ -125,9 +125,12 @@ jobs:
           node -e 'const L=require("./data/latest.json");process.exit(L.model&&require("fs").existsSync("data/"+L.model.dir)?0:1)' 2>/dev/null || { echo "::warning title=Build::no model run in data/: nothing published"; exit 1; }
           # only what the page reads: data/arch, data/state and data/newpairs are kept in the cache, not published
           rm -rf _site && mkdir -p _site && cp index.html data/latest.json _site/ && cp -r data/g data/st geo assets _site/ || exit 1
+          # page version for the Refresh button: a hash of index.html, so it changes only when the page code does
+          BUILD=$(sha256sum index.html | cut -c1-12); sed -i "s|<meta name=\"build\" content=\"dev\">|<meta name=\"build\" content=\"${BUILD}\">|" _site/index.html
+          echo "$BUILD" > _site/build.txt; grep -q "content=\"${BUILD}\"" _site/index.html || echo "::warning title=Build::the page version was not stamped"
           [ -f data/score.json ] && cp data/score.json _site/; [ -d data/ds ] && cp -r data/ds _site/; true
           # the run folders g/<run>/ never change once written: let browsers keep them; latest.json and stations stay fresh
-          printf '%s\n' '/g/*' '  Cache-Control: public, max-age=86400, immutable' '/latest.json' '  Cache-Control: no-cache' '/ds/x/*' '  Cache-Control: public, max-age=86400' '/assets/*' '  Cache-Control: public, max-age=604800' '/geo/*' '  Cache-Control: public, max-age=2592000' '/st/*' '  Cache-Control: public, max-age=300' > _site/_headers
+          printf '%s\n' '/g/*' '  Cache-Control: public, max-age=86400, immutable' '/latest.json' '  Cache-Control: no-cache' '/build.txt' '  Cache-Control: no-cache' '/ds/x/*' '  Cache-Control: public, max-age=86400' '/assets/*' '  Cache-Control: public, max-age=604800' '/geo/*' '  Cache-Control: public, max-age=2592000' '/st/*' '  Cache-Control: public, max-age=300' > _site/_headers
           du -sh _site; find _site -type f | wc -l
       # wrangler runs in a folder outside the repository; a Cloudflare failure never fails the run
       - name: Deploy to Cloudflare Pages
