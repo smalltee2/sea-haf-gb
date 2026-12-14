@@ -58,6 +58,11 @@ jobs:
         timeout-minutes: 20
         continue-on-error: true
         run: python3 scripts/ecmwf_global.py
+      # METAR reports of the world's airports beside the ECMWF layers (scripts/wxobs.mjs): logs for a measured correction, not used yet
+      - name: Weather observations
+        timeout-minutes: 5
+        continue-on-error: true
+        run: node scripts/wxobs.mjs
       - name: OpenAQ stations
         timeout-minutes: 5
         env:
@@ -87,14 +92,16 @@ jobs:
             git worktree add -q --detach "$H"; (cd "$H" && git checkout -q --orphan history && git rm -rq --cached . && find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +); NEW=1
           else echo "::warning title=History::cannot reach the repository; the logs wait for the next run"; exit 0; fi
           mkdir -p "$H/pairs"; [ -d data/newpairs ] && cp -a data/newpairs/. "$H/pairs/"
+          mkdir -p "$H/wx"; [ -d data/newwx ] && cp -a data/newwx/. "$H/wx/"
           CUT=$(date -u -d '35 days ago' +%Y%m%d)
           for f in "$H"/pairs/pairs-*.csv.gz; do [ -e "$f" ] || continue; d=$(basename "$f" | cut -c7-14); [ "$d" \< "$CUT" ] && rm -f "$f"; done
+          for f in "$H"/wx/wxpairs-*.csv.gz; do [ -e "$f" ] || continue; d=$(basename "$f" | cut -c9-16); [ "$d" \< "$CUT" ] && rm -f "$f"; done
           if node -e 'const s=JSON.parse(require("fs").readFileSync("data/score.json","utf8"));process.exit(Date.now()-s.built>6*3600e3?0:1)' 2>/dev/null || [ ! -f data/score.json ]; then
             node scripts/score.mjs "$H/pairs"; fi
           # the 9-km downscaling: β fitted once a day on the last 14 days, with the leave-one-region-out test (scripts/fit_downscale.mjs)
           node scripts/fit_downscale.mjs "$H/pairs"
           cd "$H" && git add -A
-          if git diff --cached --quiet; then rm -rf "$GITHUB_WORKSPACE/data/newpairs"; exit 0; fi
+          if git diff --cached --quiet; then rm -rf "$GITHUB_WORKSPACE/data/newpairs" "$GITHUB_WORKSPACE/data/newwx"; exit 0; fi
           LAST=$( [ "$NEW" = 0 ] && git log -1 --format=%cd --date=format:%Y-%m-%d HEAD || echo none )
           if [ "$LAST" != "$(date -u +%F)" ]; then
             git checkout -q --orphan snap-history && git commit -qm "history snapshot $(date -u +'%Y-%m-%d %H:%M UTC') (last 35 days)" && push3 -qf origin snap-history:history && ok=1 || ok=0
@@ -102,7 +109,7 @@ jobs:
             git commit -qm "history: $(date -u +'%Y-%m-%d %H:%M UTC')" && push3 -q origin HEAD:history && ok=1 || ok=0
           fi
           # pushed: the files are on the branch; not pushed: they stay in data/newpairs (cache) for the next run
-          if [ $ok = 1 ]; then rm -rf "$GITHUB_WORKSPACE/data/newpairs"; else echo "::warning title=History::push failed; the logs wait for the next run"; fi
+          if [ $ok = 1 ]; then rm -rf "$GITHUB_WORKSPACE/data/newpairs" "$GITHUB_WORKSPACE/data/newwx"; else echo "::warning title=History::push failed; the logs wait for the next run"; fi
       - name: Save data
         if: always()
         uses: actions/cache/save@v4

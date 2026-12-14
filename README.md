@@ -33,6 +33,11 @@ Southeast Asia with corrected forecasts.
   temperature in 0.5 °C, rain as 40·√(mm/h), 10-m wind components u, v in 0.5 m/s; the map colours the speed and draws arrows). The temperature is interpolated in time to the hour shown; the rain is the mean
   rate of the 3 h holding it. Raw model; the place panel keeps the hourly 9-km values from Open-Meteo.
 
+- **Weather observations, logging only (owner, 14 Dec 2026: correct everything with measurements):** each hour
+  `scripts/wxobs.mjs` reads the METAR reports of the world's airports (Aviation Weather Center cache, no key) and logs each new
+  report beside the ECMWF layer values at the airport (`wx/wxpairs-*.csv.gz` on the branch `history`: temperature, wind, rain
+  where reported). A correction of the weather is fitted and tested on these logs before it is proposed; nothing uses them yet.
+
 ## Limits
 
 - The model values are **raw**: no correction with measurements, no bias adjustment. In SEA-HAF's tests over Thailand GEOS-FP

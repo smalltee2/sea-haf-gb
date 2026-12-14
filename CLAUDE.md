@@ -21,7 +21,8 @@ Global PM2.5 map: vanilla JS + Leaflet page (`index.html`), Node 22 pipeline (`s
    owner-only for now, watch the results; use satellite data as well as stations) uses its β only while its leave-one-region-out
    test passes (`scripts/fit_downscale.mjs`); don't set β by hand or loosen the test. New covariates (e.g. daily AOD) go through the
    same test. The weather (ECMWF IFS: the rain, temperature and wind layers from open data, the place panel from Open-Meteo, owner
-   14 Dec 2026) is shown raw too.
+   14 Dec 2026) is shown raw too. Measured corrections of PM2.5 and the weather (owner, 14 Dec 2026: correct all of it) come only
+   from fits on the logs (`pairs/`, and the METAR logs `wx/` of `scripts/wxobs.mjs`) that pass a held-out test; until then raw.
 7. Scores (`pairs.mjs`, `score.mjs`): logs on the branch `history` (35 days). A change to the model, a correction or a threshold
    is judged on them (bias, RMSE, high days caught and false alarms) before it is made; report the test.
 8. `data/` is not committed (Actions cache). Don't change the cache path lists: the cache version depends on them, so the next
