@@ -66,7 +66,7 @@ a{color:var(--accent)}
   -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent)}
 .cities::-webkit-scrollbar{display:none}
 .cities>*{pointer-events:auto;flex:0 0 auto}
-.useg{height:30px;display:flex;border-radius:999px;padding:3px;gap:2px}
+.useg{height:28px;display:flex;border-radius:999px;padding:3px;gap:2px;background:var(--chip);flex:0 0 auto}
 .useg button{border:0;border-radius:999px;background:transparent;padding:0 10px;font-size:11.5px;font-weight:750;color:var(--muted)}
 .useg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
 .city{height:30px;display:flex;align-items:center;gap:7px;padding:0 4px 0 11px;border-radius:999px;font-size:12.5px;font-weight:600;white-space:nowrap}
@@ -150,9 +150,10 @@ table.aqi i{display:inline-block;width:12px;height:12px;border-radius:3px;vertic
 .tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;flex:1;min-width:0}
 .tab{flex:0 0 auto;height:28px;padding:0 10px;border-radius:999px;border:1px solid var(--line);background:var(--solid2);font-size:12.5px;font-weight:600}
 .tab[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
-.scale{display:block;width:250px;border:0;padding:0 34px 0 0;flex:0 0 auto;background:none;text-align:left;color:var(--muted)}
+.scale{display:block;width:252px;border:0;padding:0;flex:0 0 auto;background:none;text-align:left;color:var(--muted)}
 .sbar{display:flex;height:9px;border-radius:5px;overflow:hidden}.sbar i{flex:1}
-.sticks{display:flex;font-size:10px;line-height:1.2;margin-top:2px}.sticks span{flex:1;white-space:nowrap;width:0}
+.sticks{display:block;position:relative;height:13px;font-size:10px;line-height:1.2;margin-top:2px}
+.sticks span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}.sticks span:first-child{transform:none}.sticks span:last-child{transform:translateX(-100%)}
 /* about modal */
 .modal{position:fixed;inset:0;z-index:1400;display:grid;place-items:center;padding:16px;background:rgba(5,12,20,.45)}
 .mbox{width:min(640px,100%);max-height:calc(100dvh - 32px);overflow:auto;border-radius:var(--r);padding:18px 20px;position:relative}
@@ -179,7 +180,7 @@ table.aqi i{display:inline-block;width:12px;height:12px;border-radius:3px;vertic
   .topbar{gap:6px}
   .drow{flex-wrap:wrap}.when{order:-1;flex:0 0 100%;margin-bottom:4px}.drow #btnNow{margin-left:auto}
   .when b{font-size:13px}
-  .drow2{flex-wrap:wrap;row-gap:6px}.tabs{flex:0 0 100%}.scale{width:100%}
+  .drow2{flex-wrap:wrap;row-gap:6px}.tabs{flex:0 0 100%}.scale{flex:1;width:auto;min-width:0}
   .hint{max-width:calc(100vw - 30px);top:calc(var(--top) + 190px)}
 }
 </style>
@@ -258,7 +259,7 @@ table.aqi i{display:inline-block;width:12px;height:12px;border-radius:3px;vertic
     <button class="ib" id="btnNow" type="button"></button>
   </div>
   <input class="slider" id="slider" type="range" min="0" max="0" value="0">
-  <div class="drow2"><div class="tabs" id="tabs"></div><button class="scale" id="scale" type="button"><span class="sbar" id="scaleBar"></span><span class="sticks" id="scaleTicks"></span></button></div>
+  <div class="drow2"><div class="tabs" id="tabs"></div><span class="useg" id="unitSeg" role="group"><button type="button" data-u="aqi">AQI</button><button type="button" data-u="ug">µg/m³</button></span><button class="scale" id="scale" type="button"><span class="sbar" id="scaleBar"></span><span class="sticks" id="scaleTicks"></span></button></div>
 </div>
 
 <div class="modal" id="about" hidden><div class="mbox solid" role="dialog" aria-modal="true" aria-labelledby="aboutT"><button class="ib x" id="aboutX" type="button">×</button><div id="aboutBody"></div></div></div>
@@ -842,20 +843,23 @@ function togglePop(open) {
 }
 $('btnLayers').onclick = e => { e.stopPropagation(); togglePop(); };
 document.addEventListener('pointerdown', e => { if (!$('pop').hidden && !$('pop').contains(e.target) && !$('btnLayers').contains(e.target)) togglePop(false); });
-// city strip under the top bar: the map shown at each city (no fetch), highest first, as US AQI or µg/m³; a click opens the city
+// city strip under the top bar: the map shown at each city (no fetch), highest first, in the unit chosen beside the colour
+// scale; a click opens the city
 function cityStrip() {
-  const aq = AQ(), tip = T('Show the whole page as US AQI or as PM2.5 in µg/m³. Raw model values; the AQI (US EPA 2024) is defined for 24-h means, so the AQI of a 3-hour value only indicates it.',
-    'แสดงทั้งหน้าเป็น US AQI หรือเป็น PM2.5 หน่วย µg/m³ เป็นค่าแบบจำลองดิบ AQI (US EPA 2024) กำหนดสำหรับค่าเฉลี่ย 24 ชม. AQI ของค่า 3 ชม. จึงเป็นเพียงค่าบ่งชี้');
   const rows = HOTSPOTS.map((c, k) => ({ c, k, v: curAt(c[3], c[4]) })).sort((a, b) => (b.v == null ? -1 : b.v) - (a.v == null ? -1 : a.v));
-  $('cities').innerHTML = `<span class="useg hud" id="unitSeg" role="group" title="${esc(tip)}" aria-label="${T('Unit', 'หน่วย')}"><button type="button" data-u="aqi" aria-pressed="${aq}">AQI</button><button type="button" data-u="ug" aria-pressed="${!aq}">µg/m³</button></span>` + rows.map(({ c, k, v }) => { const b = v == null ? null : bandOf(v);
+  $('cities').innerHTML = rows.map(({ c, k, v }) => { const b = v == null ? null : bandOf(v);
     return `<button class="city hud" type="button" data-k="${k}" title="${esc(cityName(c))}: ${UV(v)}${b ? ' · ' + T(b[3], b[4]) : ''}">${esc(cityName(c))}<b style="${b ? `background:${b[2]};color:${inkOn(b)}` : ''}">${UN(v)}</b></button>`; }).join('');
   $('cities').setAttribute('aria-label', T('Large cities, highest first', 'เมืองใหญ่ เรียงจากค่าสูงสุด'));
-  for (const b of $('unitSeg').children) b.onclick = () => setUnit(b.dataset.u);
   for (const b of $('cities').querySelectorAll('.city')) b.onclick = () => { const c = HOTSPOTS[+b.dataset.k]; togglePop(false); openPlace({ lat: c[3], lng: c[4], name: c[0], nameTh: c[1] }, 6); };
 }
+for (const b of $('unitSeg').children) b.onclick = () => setUnit(b.dataset.u);
 function setUnit(u) { if (u === S.unit) return; S.unit = u; store.set('gb.unit', u); cityStrip(); scaleTicks(); placePill(); drawStations(); if (!$('drawer').hidden) renderDrawer(); }
-// numbers under the colour scale: the lower edge of each category, in the unit chosen
-function scaleTicks() { $('scaleTicks').innerHTML = (AQ() ? ['0', '50', '100', '150', '200', '300+ AQI'] : ['0', '9', '35', '55', '125', '225+ µg/m³']).map(x => `<span>${x}</span>`).join(''); }
+// numbers under the colour scale, at the edges of the six categories: the US AQI breakpoints (0-500) or their PM2.5
+// concentrations (US EPA 2024: 9.0, 35.4, 55.4, 125.4, 225.4 µg/m³; the top category is open-ended there), whichever unit is chosen beside it
+function scaleTicks() { $('scaleTicks').innerHTML = (AQ() ? ['0', '50', '100', '150', '200', '300', '500'] : ['0', '9.0', '35.4', '55.4', '125.4', '225.4', '']).map((x, k) => `<span style="left:${(k * 100 / 6).toFixed(2)}%">${x}</span>`).join('');
+  const tip = T('Show the whole page as US AQI or as PM2.5 in µg/m³. Raw model values; the AQI (US EPA 2024) is defined for 24-h means, so the AQI of a 3-hour value only indicates it.',
+    'แสดงทั้งหน้าเป็น US AQI หรือเป็น PM2.5 หน่วย µg/m³ เป็นค่าแบบจำลองดิบ AQI (US EPA 2024) กำหนดสำหรับค่าเฉลี่ย 24 ชม. AQI ของค่า 3 ชม. จึงเป็นเพียงค่าบ่งชี้');
+  $('unitSeg').title = tip; $('unitSeg').setAttribute('aria-label', T('Unit', 'หน่วย')); for (const b of $('unitSeg').children) b.setAttribute('aria-pressed', String(b.dataset.u === S.unit)); }
 // foot of the layers panel: the run and the grid on the map now
 function popFoot() { const m = S.L && S.L.model, r = RES(), g = r === '55' ? '55 ' + T('km', 'กม.') + ' (0.5° × 0.625°)' : r === '28' ? '28 ' + T('km', 'กม.') + ' (0.25° × 0.3125°)' : T('9 km (test)', '9 กม. (ทดลอง)');
   $('popFoot').textContent = (m ? T(`GEOS-FP run ${m.run.slice(6)}/${m.run.slice(4, 6)}/${m.run.slice(0, 4)} 00 UTC`, `GEOS-FP รอบ ${m.run.slice(6)}/${m.run.slice(4, 6)}/${m.run.slice(0, 4)} 00 UTC`) + ' · ' : '') + T('grid on the map: ', 'กริดบนแผนที่: ') + g; }
