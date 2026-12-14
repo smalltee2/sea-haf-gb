@@ -134,6 +134,31 @@ the temperature and wind detail can be tested here. The intercept (the model's
 mean bias) is never applied: the factor only spreads the model's value inside its cells. A daily satellite AOD pattern is the
 next input to test; it is kept only if the same test gains.
 
+## HELD shadow test (not published)
+
+Species-aware HELD (hybrid Eulerian-Lagrangian residual decomposition; owner request, 14 Dec 2026) corrects the GEOS-FP
+forecast with the newest station values: at each hourly issue time t0 the log innovations r = ln(obs + 2) − ln(model + 2) of
+the stations are spread by Gaussian kernels into a local part (σ 100 km, fading as exp(−L/24 h)) and a transported part read
+at the point a back-trajectory in the forecast 10-m wind reaches at t0 (σ 120 km, fading as exp(−L/36 h) and with the rain
+along the path, exp(−0.08 mm)), blended with more weight on transport for longer leads and for dust, sea salt and sulphate
+(fTrans from the run's dusmass25, sssmass25 and so4smass); the adjustment is bounded to ±1.8 in log and ends at 72 h
+(`scripts/held.mjs`). It runs only as a shadow test, so the page and its load do not change:
+
+- `scripts/geos_global.mjs` also reads dusmass25, sssmass25 and so4smass of each run (0.5° × 0.625°, every 3 h, 5 days) into
+  `data/arch/<run>/ftrans.bin` (one byte, not published; the pm25 files are untouched).
+- `scripts/held_shadow.mjs` (step "HELD shadow test", after the pairs) writes the forecast at the stations for leads 1–72 h
+  (`data/held/shadow-*.json.gz`, 7 days), with every station ("op") and leaving the station itself out ("lso"), using the
+  ECMWF winds and rain the page already has (`data/w/`). It scores each new station value against the earlier snapshots it
+  verifies (lead 1–72 h, made before the value): hourly and 24-h means (the 00 UTC issues), by region and lead day, RMSE,
+  MAE, bias, r, and hours or days above 35.4 µg/m³ (hits, false-alarm ratio, CSI) beside the raw model. The day sums go to
+  `held/` on the history branch (35 days) and their total to `data/held_score.json` (not published), with the gate of rule
+  6 (lower RMSE, no fewer hits, no larger false-alarm share).
+- `scripts/hindcast_held.mjs` is an offline hindcast (never touches `data/`): archived GEOS-FP 00 UTC runs (the server keeps
+  about 16 days) and OpenAQ archive values (S3, no key), lead days 1–5, raw, HELD (op and lso), and a speciated base fitted
+  on the earlier runs only and used only when its leave-one-region-out test passes.
+
+The raw model stays the forecast on the page until the logged leave-station-out scores pass over weeks and the owner decides.
+
 ## Sources and credits
 
 - GEOS-FP: NASA Global Modeling and Assimilation Office (GMAO), https://gmao.gsfc.nasa.gov/GMAO_products/

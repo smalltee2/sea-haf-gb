@@ -74,6 +74,12 @@ jobs:
       - name: Model-station pairs
         timeout-minutes: 5
         run: node scripts/pairs.mjs
+      # HELD shadow test (scripts/held_shadow.mjs, owner request 14 Dec 2026): the species-aware HELD forecast at the stations,
+      # logged and scored causally against the values that arrive later (data/held/, data/held_score.json); nothing is published
+      - name: HELD shadow test
+        timeout-minutes: 5
+        continue-on-error: true
+        run: node scripts/held_shadow.mjs
       - name: Pair logs (branch "history") and scores
         id: hist
         timeout-minutes: 10
@@ -93,9 +99,12 @@ jobs:
           else echo "::warning title=History::cannot reach the repository; the logs wait for the next run"; exit 0; fi
           mkdir -p "$H/pairs"; [ -d data/newpairs ] && cp -a data/newpairs/. "$H/pairs/"
           mkdir -p "$H/wx"; [ -d data/newwx ] && cp -a data/newwx/. "$H/wx/"
+          # the day sums of the HELD shadow scores (rewritten each hour while the day fills; scripts/held_shadow.mjs)
+          mkdir -p "$H/held"; [ -d data/held/stats ] && cp -a data/held/stats/. "$H/held/"
           CUT=$(date -u -d '35 days ago' +%Y%m%d)
           for f in "$H"/pairs/pairs-*.csv.gz; do [ -e "$f" ] || continue; d=$(basename "$f" | cut -c7-14); [ "$d" \< "$CUT" ] && rm -f "$f"; done
           for f in "$H"/wx/wxpairs-*.csv.gz; do [ -e "$f" ] || continue; d=$(basename "$f" | cut -c9-16); [ "$d" \< "$CUT" ] && rm -f "$f"; done
+          for f in "$H"/held/held-*.json; do [ -e "$f" ] || continue; d=$(basename "$f" | cut -c6-13); [ "$d" \< "$CUT" ] && rm -f "$f"; done
           if node -e 'const s=JSON.parse(require("fs").readFileSync("data/score.json","utf8"));process.exit(Date.now()-s.built>6*3600e3?0:1)' 2>/dev/null || [ ! -f data/score.json ]; then
             node scripts/score.mjs "$H/pairs"; fi
           # the 9-km downscaling: β fitted once a day on the last 14 days, with the leave-one-region-out test (scripts/fit_downscale.mjs)

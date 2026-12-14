@@ -16,7 +16,8 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { GRID, NGRID, buildFilesCodes, encode, ntileRange } from './grid.mjs';
+import { readFileSync as require_ } from 'node:fs';
+import { GRID, NGRID, buildFilesCodes, decode, encode, ntileRange } from './grid.mjs';
 
 export const KEEP_RUNS = 11;   // runs kept in data/arch for the scores (today's and the 10 before)
 export const COLL = 'inst1_2d_hwl_Nx';
@@ -117,6 +118,48 @@ export async function writeRun(dataDir, run, times, nat) {
   return { steps: steps.length, tiles: tiles.size, mb: bytes / 1e6, nmb: nbytes / 1e6, avgStepKb: avg / 1e3 };
 }
 
+// ---- transport fraction for the HELD shadow test (scripts/held.mjs; owner request 14 Dec 2026): from the same run, the surface
+// dust and sea salt PM2.5 (dusmass25, sssmass25) and sulphate (so4smass) at 0.5° × 0.625° (every second native point) every 3 h to
+// the end of the page's 5 days, combined with the run's own pm25 into fTrans = (dust + sea salt + 0.5 × 1.375 × SO4) / PM2.5,
+// one byte (0-254 = 0-1, 255 missing). Written to <DATA>/arch/<run>/ftrans.bin (deflated [step][row][column]) and ftrans.json,
+// kept with the archive for the scores, never published (the page does not change). pm25 itself is untouched. A failure only
+// leaves the file out (the shadow test then takes fTrans = 0.35).
+const T_START = Date.now();
+export const FT = { maxStartMin: 25, budgetMin: 12, retryH: 6, stride: 3, chunk: 14, grid: { lat0: -90, dlat: 0.5, ny: 361, lon0: -180, dlon: 0.625, nx: 576 }, vars: ['dusmass25', 'sssmass25', 'so4smass'] };
+/** fTrans code of one point from µg/m³ values (255: missing) */
+export function ftCode(du, ss, so4, pm) {
+  if (!(pm > 0) || ![du, ss, so4].every(Number.isFinite)) return 255;
+  return Math.round(254 * Math.min(1, Math.max(0, (du + ss + 0.5 * 1.375 * so4) / pm)));
+}
+export async function writeFtrans(dataDir, run, natAt, times, nSteps = STEPS) {
+  const idx = []; for (let k = 0; k < Math.min(nSteps, times.length); k += FT.stride) idx.push(k);
+  const { ny, nx } = FT.grid, chunks = []; for (let a = 0; a < idx.length; a += FT.chunk) chunks.push([a, Math.min(idx.length, a + FT.chunk) - 1]);
+  const got = new Map(), deadline = Date.now() + FT.budgetMin * 60e3; let next = 0;
+  const jobs = chunks.flatMap(c => FT.vars.map(v => [c, v]));
+  // within a time budget, so that a slow server never holds up the hourly run (each request gets at most the time left)
+  const left = () => { const s = (deadline - Date.now()) / 1e3; if (s < 10) throw new Error(`over the ${FT.budgetMin}-min budget`); return Math.min(300, s); };
+  await Promise.all(Array.from({ length: PAR }, async () => { while (next < jobs.length) { const [[a, b], v] = jobs[next++];
+    const P = parseDods(await get(`${BASE}/${COLL}.${run}_00.dods?${v}[${idx[a]}:${FT.stride}:${idx[b]}][0:2:720][0:2:1151]`, left(), 1, true), v);
+    if (P.ny !== ny || P.nx !== nx || P.nt !== b - a + 1) throw new Error(`${v}: answer ${P.nt} × ${P.ny} × ${P.nx}`);
+    for (let t = 0; t < P.nt; t++) got.set(`${v}|${a + t}`, P.data.subarray(t * ny * nx, (t + 1) * ny * nx)); } }));
+  const out = new Uint8Array(idx.length * ny * nx);
+  for (let s = 0; s < idx.length; s++) {
+    const nat = natAt(idx[s]); if (!nat) { out.fill(255, s * ny * nx, (s + 1) * ny * nx); continue; }
+    const [du, ss, so] = FT.vars.map(v => got.get(`${v}|${s}`));
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const q = j * nx + i, pm = decode(nat[2 * j * NGRID.nx + 2 * i]);
+      out[s * ny * nx + q] = ftCode(du[q] * 1e9, ss[q] * 1e9, so[q] * 1e9, pm); }
+  }
+  const ad = path.join(dataDir, 'arch', run); await fs.mkdir(ad, { recursive: true });
+  await fs.writeFile(path.join(ad, 'ftrans.bin'), zlib.deflateSync(out, { level: 6 }));
+  await fs.writeFile(path.join(ad, 'ftrans.json'), JSON.stringify({ grid: FT.grid, times: idx.map(k => times[k]), code: 'fTrans = code / 254; 255 missing', vars: FT.vars }));
+  return idx.length;
+}
+const ftransOf = async (dataDir, run, natAt, times) => {
+  const t0 = Date.now();
+  try { const n = await writeFtrans(dataDir, run, natAt, times); console.log(`GEOS-FP global: run ${run}: transport fraction for the HELD shadow test, ${n} steps, ${((Date.now() - t0) / 1e3).toFixed(0)} s`); return true; }
+  catch (e) { warn(`run ${run}: transport fraction not built (the HELD shadow test takes 0.35): ${e.message}`); return false; }
+};
+
 async function main() {
   const force = process.argv.includes('--force');
   let runs; try { runs = runsIn(await get(`${BASE}/`, 60)); } catch (e) { return warn(`cannot list the runs: ${e.message}`); }
@@ -126,7 +169,18 @@ async function main() {
     // built already: skipped, unless the native detail files are missing (runs built before they were added) or the run was
     // built from another collection (the 3-h means before 14 Dec 2026)
     const have = L.model?.run && L.model.run >= d && L.model.coll === COLL && await fs.access(path.join(DATA, 'g', L.model.run, 'n')).then(() => true, () => false);
-    if (!force && have) return console.log(`GEOS-FP global: run ${L.model.run} is the newest complete one already built`);
+    if (!force && have) {
+      // a run built before the transport fraction was added: build it from the archived maps (once)
+      const ad = path.join(DATA, 'arch', L.model.run), times = JSON.parse(await fs.readFile(path.join(ad, 'times.json'), 'utf8').catch(() => 'null'));
+      // tried at most every FT.retryH hours (the mark is in data/state, which the data cache keeps every hour)
+      const tp = path.join(DATA, 'state', 'ftrans-try.json'), tries = JSON.parse(await fs.readFile(tp, 'utf8').catch(() => '{}'));
+      if (times && Date.now() - (tries[L.model.run] || 0) > FT.retryH * 3600e3 && !(await fs.access(path.join(ad, 'ftrans.json')).then(() => true, () => false))) {
+        await fs.mkdir(path.dirname(tp), { recursive: true }); await fs.writeFile(tp, JSON.stringify({ [L.model.run]: Date.now() }));
+        const natAt = k => { try { return zlib.inflateSync(require_(path.join(ad, `n${String(k).padStart(2, '0')}.bin`))); } catch (e) { return null; } };
+        if (await ftransOf(DATA, L.model.run, natAt, times) && process.env.GITHUB_OUTPUT) await fs.appendFile(process.env.GITHUB_OUTPUT, 'built=1\n');
+      }
+      return console.log(`GEOS-FP global: run ${L.model.run} is the newest complete one already built`);
+    }
     const t0 = Date.now();
     try {
       const info = await get(`${BASE}/${COLL}.${d}_00.ascii?time`, 60), nt = +(/^time, \[(\d+)\]/m.exec(info)?.[1] || 0);
@@ -145,6 +199,9 @@ async function main() {
       times.splice(0, times.length, ...ok.times);
       const s = await writeRun(DATA, d, times, nat);
       if (process.env.GITHUB_OUTPUT) await fs.appendFile(process.env.GITHUB_OUTPUT, 'built=1\n');   // the workflow saves the archive cache
+      // the transport fraction only while the step has time left; otherwise the next hourly run builds it from the archive
+      if (Date.now() - T_START < FT.maxStartMin * 60e3) await ftransOf(DATA, d, k => nat[k], times);
+      else console.log(`GEOS-FP global: run ${d}: transport fraction left to the next run (step already ${((Date.now() - T_START) / 60e3).toFixed(0)} min)`);
       console.log(`GEOS-FP global: run ${d}: ${times.length} hours read (${s.steps} on the page) ${new Date(times[0]).toISOString().slice(0, 13)}Z – ${new Date(times.at(-1)).toISOString().slice(0, 13)}Z, ` +
         `world ${s.tiles} tiles ${s.mb.toFixed(1)} MB (a map ${s.avgStepKb.toFixed(0)} kB), native detail ${s.nmb.toFixed(1)} MB, highest ${mx.toFixed(0)} µg/m³, ${((Date.now() - t0) / 1e3).toFixed(0)} s`);
       return;

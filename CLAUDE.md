@@ -23,6 +23,10 @@ Global PM2.5 map: vanilla JS + Leaflet page (`index.html`), Node 22 pipeline (`s
    same test. The weather (ECMWF IFS: the rain, temperature and wind layers from open data, the place panel from Open-Meteo, owner
    14 Dec 2026) is shown raw too. Measured corrections of PM2.5 and the weather (owner, 14 Dec 2026: correct all of it) come only
    from fits on the logs (`pairs/`, and the METAR logs `wx/` of `scripts/wxobs.mjs`) that pass a held-out test; until then raw.
+   The species-aware HELD (`scripts/held.mjs`, owner request 14 Dec 2026) runs as a shadow test only (`scripts/held_shadow.mjs`,
+   `data/held_score.json`, day sums in `held/` on the history branch; offline `scripts/hindcast_held.mjs`): nothing on the page
+   changes until its causal leave-station-out scores show lower RMSE, no fewer high hours caught and no larger false-alarm share
+   over weeks, and the owner approves.
 7. Scores (`pairs.mjs`, `score.mjs`): logs on the branch `history` (35 days). A change to the model, a correction or a threshold
    is judged on them (bias, RMSE, high days caught and false alarms) before it is made; report the test.
 8. `data/` is not committed (Actions cache). Don't change the cache path lists: the cache version depends on them, so the next
