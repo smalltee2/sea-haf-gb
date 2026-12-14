@@ -115,6 +115,8 @@ jobs:
       # sub-grid anomalies of the 9-km layer from data/static (rebuilt only when the covariates change)
       - name: Downscaling tiles
         timeout-minutes: 5
+        env:
+          GB_AOD: ${{ runner.temp }}/hist/aod
         run: node scripts/downscale.mjs
       - name: Build site
         id: build

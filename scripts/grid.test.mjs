@@ -41,7 +41,7 @@ test('page copies of the grid code are identical to scripts/grid.mjs', () => {
   const grab = (txt, start) => { const a = txt.indexOf(start); assert.ok(a >= 0, start); let d = 0, k = a;
     for (; k < txt.length; k++) { const ch = txt[k]; if (ch === '{' || ch === '[' || ch === '(') d++; else if (ch === '}' || ch === ']' || ch === ')') d--; else if (ch === '\n' && d === 0) break; }
     return txt.slice(a, k).replace(/^export /, '').trim(); };
-  for (const s of ['const GRID =', 'const TILE =', 'const MISSING', 'const decode', 'const tileOf', 'function tileCells', 'const cellOf', 'const BANDS', 'const bandOf', 'const encode', 'const NGRID', 'const FSUB', 'function ntileRange', 'function bilinear', 'const FGRID', 'const XSCALE', 'const DSCLIP', 'function dsFactor', 'const isDay', 'const fineOf', 'const fineCentre', 'function ftileRange'])
+  for (const s of ['const GRID =', 'const TILE =', 'const MISSING', 'const decode', 'const tileOf', 'function tileCells', 'const cellOf', 'const BANDS', 'const bandOf', 'const encode', 'const NGRID', 'const FSUB', 'function ntileRange', 'function bilinear', 'const FGRID', 'const XNAMES', 'const XSCALE', 'const DSCLIP', 'function dsFactor', 'const isDay', 'const fineOf', 'const fineCentre', 'function ftileRange'])
     assert.equal(grab(page, s), grab(src, 'export ' + s).replace(/^export /, '').replace(/ +\/\/.*$/gm, '').trim().replace(/;\s*\/\/.*$/, ';'), s);
 });
 test('GEOS-FP binary answer: parsed, checked against the grid, coded; world map = every second point', () => {

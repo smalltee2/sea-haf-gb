@@ -1,0 +1,56 @@
+name: VIIRS AOD (daily)
+
+# The daily VIIRS aerosol optical depth on the fine grid (scripts/viirs_aod.py), a candidate input of the 9-km downscaling:
+# one file per UTC day, aod/aod-YYYYMMDD.bin on the branch "history" (kept 35 days). The hourly update reads the 10 days before
+# each day from there; scripts/fit_downscale.mjs keeps the AOD only if its leave-one-region-out test gains.
+on:
+  schedule:
+    - cron: '41 4 * * *'   # yesterday's granules are complete by then; away from 00:23, when the hourly run renews the branch
+  workflow_dispatch:
+    inputs:
+      days:
+        description: 'number of days back to build (1 = yesterday; up to 14 to fill the 10-day mean)'
+        default: '1'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: aod
+  cancel-in-progress: false
+
+jobs:
+  aod:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Python packages
+        run: pip install --quiet numpy h5py
+      - name: Daily AOD
+        run: |
+          N="${{ inputs.days || '1' }}"; [ "$N" -ge 1 ] && [ "$N" -le 14 ] || N=1
+          git fetch -q --depth=1 origin history 2>/dev/null && HAVE=$(git ls-tree --name-only FETCH_HEAD aod/ 2>/dev/null) || HAVE=""
+          for k in $(seq "$N" -1 1); do
+            D=$(date -u -d "$k days ago" +%F); F="aod/aod-$(date -u -d "$k days ago" +%Y%m%d).bin"
+            if echo "$HAVE" | grep -qx "$F"; then echo "$F is on the branch already"; continue; fi
+            python3 scripts/viirs_aod.py "$RUNNER_TEMP/aod" "$D" || echo "::warning title=AOD::$D could not be built"
+          done
+      - name: Push to the branch "history"
+        run: |
+          ls "$RUNNER_TEMP/aod"/*.bin >/dev/null 2>&1 || { echo "nothing new"; exit 0; }
+          git config user.name "sea-haf-gb-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          W="$RUNNER_TEMP/hist"; CUT=$(date -u -d '35 days ago' +%Y%m%d)
+          for i in 1 2 3 4 5; do
+            rm -rf "$W"; git worktree prune
+            git fetch -q --depth=1 origin history && git worktree add -q -B history "$W" FETCH_HEAD || { sleep 20; continue; }
+            mkdir -p "$W/aod" && cp "$RUNNER_TEMP/aod"/*.bin "$W/aod/"
+            for f in "$W"/aod/aod-*.bin; do d=$(basename "$f" | cut -c5-12); [ "$d" \< "$CUT" ] && rm -f "$f"; done
+            (cd "$W" && git add -A aod && { git diff --cached --quiet || git commit -qm "aod: $(date -u +'%Y-%m-%d %H:%M UTC')"; } && git push -q origin HEAD:history) && exit 0
+            sleep 30
+          done
+          echo "::warning title=AOD::could not push to the history branch"; exit 1

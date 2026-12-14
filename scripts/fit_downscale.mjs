@@ -16,8 +16,8 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { XNAMES, XSCALE, dsFactor, isDay } from './grid.mjs';
-import { loadCov, anomalyCodes, xAt } from './downscale.mjs';
+import { FGRID, XNAMES, XSCALE, dsFactor, fineOf, isDay } from './grid.mjs';
+import { loadCov, anomalyCodes, aodComposite, aodCodes, xAt } from './downscale.mjs';
 import { HIGH, REGIONS, regionName } from './score.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'), DATA = process.env.GB_DATA || path.join(ROOT, 'data');
@@ -66,7 +66,9 @@ function stationMeans(rows) {
   for (const s of M.values()) { s.y /= s.n; out[s.day ? 'day' : 'night'].push(s); }
   return out;
 }
-const fitSet = S => { const f = ridge(S.map(s => s.x.map((v, k) => v / XSCALE[k])), S.map(s => s.y)); return { a: f.a, beta: f.beta.map(v => Math.round(v * 1000) / 1000) }; };
+// m: the number of leading inputs fitted (3: population, elevation, lights; 4: with the AOD); the others keep β = 0
+const fitSet = (S, m) => { const f = ridge(S.map(s => s.x.slice(0, m).map((v, k) => v / XSCALE[k])), S.map(s => s.y));
+  return { a: f.a, beta: XNAMES.map((_, k) => (k < m ? Math.round(f.beta[k] * 1000) / 1000 : 0)) }; };
 
 const acc = () => ({ n: 0, se0: 0, se1: 0, hit0: 0, miss0: 0, fa0: 0, hit1: 0, miss1: 0, fa1: 0, st: new Set() });
 function addRow(s, r, ds) {
@@ -82,13 +84,13 @@ function finCv(s) {
 }
 
 /** rows with x (anomaly codes), reg and day -> { beta: {day, night}, a: {day, night}, cv, used, reason } */
-export function fitAndTest(rows) {
+export function fitAndTest(rows, m = 3) {
   const S = stationMeans(rows), nd = S.day.length, nn = S.night.length;
-  const full = { day: fitSet(S.day), night: fitSet(S.night) };
+  const full = { day: fitSet(S.day, m), night: fitSet(S.night, m) };
   const regs = REGIONS.map(([r]) => r).filter(r => new Set(S.day.concat(S.night).filter(s => s.reg === r).map(s => s.loc)).size >= MIN_REG);
   const cv = {}, pool = acc();
   for (const reg of regs) {
-    const f = { day: fitSet(S.day.filter(s => s.reg !== reg)), night: fitSet(S.night.filter(s => s.reg !== reg)) }, a = acc();
+    const f = { day: fitSet(S.day.filter(s => s.reg !== reg), m), night: fitSet(S.night.filter(s => s.reg !== reg), m) }, a = acc();
     for (const r of rows) if (r.reg === reg) { const ds = r.m * dsFactor(r.x, f[r.day ? 'day' : 'night'].beta); addRow(a, r, ds); addRow(pool, r, ds); }
     cv[reg] = finCv(a);
   }
@@ -111,15 +113,27 @@ async function main() {
   const files = (await fs.readdir(dir).catch(() => [])).filter(f => /^pairs-\d{8}-\d{2}\.csv\.gz$/.test(f) && f.slice(6, 14) >= cut).sort();
   const texts = []; for (const f of files) texts.push(zlib.gunzipSync(await fs.readFile(path.join(dir, f))).toString());
   const rows = readPairs(texts); if (!rows.length) return console.log('fit_downscale: no native pair logs yet');
-  const X = anomalyCodes(await loadCov());
-  for (const r of rows) { r.x = xAt(X, r.lat, r.lon); r.reg = regionName(r.lat, r.lon); r.day = isDay(r.t, r.lon); }
-  const res = fitAndTest(rows), times = rows.map(r => r.t);
+  const X = anomalyCodes(await loadCov()), ka = XNAMES.indexOf('aod');
+  // the AOD input of a station-hour is the anomaly of the 10-day VIIRS mean before its UTC day (as a forecast would have it)
+  const aodDir = process.env.GB_AOD || path.join(dir, '..', 'aod'), A = new Map(); let aodRows = 0;
+  for (const day of [...new Set(rows.map(r => Math.floor(r.t / 864e5)))]) A.set(day, aodCodes(await aodComposite(aodDir, day * 864e5)));
+  for (const r of rows) { r.x = xAt(X, r.lat, r.lon); r.reg = regionName(r.lat, r.lon); r.day = isDay(r.t, r.lon);
+    const c = A.get(Math.floor(r.t / 864e5)); if (c) { const [J, I] = fineOf(r.lat, r.lon); r.x[ka] = c[J * FGRID.nx + I]; aodRows++; } }
+  // the static inputs, and the same with the AOD: the AOD is kept only if it does better in the same leave-one-region-out test
+  const base = fitAndTest(rows, 3), withAod = aodRows ? fitAndTest(rows, 4) : null, B = base.cv.pooled, W = withAod && withAod.cv.pooled;
+  let aodGain = false, aodReason = aodRows ? '' : 'no VIIRS AOD files yet';
+  if (W && B) { if (!(W.rmse9km < B.rmse9km)) aodReason = `RMSE not lower with AOD (${W.rmse9km} vs ${B.rmse9km})`;
+    else if (W.km9.hit < B.km9.hit) aodReason = `fewer high hours caught with AOD (${W.km9.hit} vs ${B.km9.hit})`;
+    else if ((W.km9.far ?? 0) > (B.km9.far ?? 0)) aodReason = `larger false-alarm share with AOD (${W.km9.far} vs ${B.km9.far})`;
+    else { aodGain = true; aodReason = 'AOD lowers the left-out RMSE'; } }
+  const res = aodGain ? withAod : base, times = rows.map(r => r.t);
+  res.aod = { rows: aodRows, gain: aodGain, reason: aodReason, fitted: withAod ? withAod.fitted : null, cv: W };
   const json = { built: Date.now(), from: new Date(Math.min(...times)).toISOString().slice(0, 13), to: new Date(Math.max(...times)).toISOString().slice(0, 13),
     pairs: rows.length, names: XNAMES, high: HIGH, ...res };
   await fs.mkdir(path.dirname(out), { recursive: true }); await fs.writeFile(out, JSON.stringify(json));
   const P = res.cv.pooled;
   console.log(`fit_downscale: ${rows.length} pairs, stations day ${res.stations.day} night ${res.stations.night}; fitted β day ${res.fitted.day} night ${res.fitted.night}; ` +
-    `${res.used ? 'USED' : 'not used'}: ${res.reason}` + (P ? `; left-out RMSE ${P.rmse9km} vs model ${P.rmseModel}, high hours ${P.km9.hit}/${P.model.hit}, FAR ${P.km9.far}/${P.model.far}` : ''));
+    `${res.used ? 'USED' : 'not used'}: ${res.reason}; AOD (${aodRows} rows): ${aodGain ? 'kept' : 'not kept'}, ${aodReason}` + (P ? `; left-out RMSE ${P.rmse9km} vs model ${P.rmseModel}, high hours ${P.km9.hit}/${P.model.hit}, FAR ${P.km9.far}/${P.model.far}` : ''));
   for (const [reg, c] of Object.entries(res.cv.regions)) console.log(`  ${reg}: n ${c.n} (${c.stations} st) RMSE ${c.rmse9km} vs ${c.rmseModel}; high ${c.km9.hit}/${c.model.hit}, fa ${c.km9.fa}/${c.model.fa}`);
 }
 if (import.meta.url === `file://${process.argv[1]}`) main().catch(e => { console.log(`fit_downscale: failed: ${e.message}`); if (process.env.GITHUB_ACTIONS) console.log(`::warning title=Downscale fit::${e.message}`); });

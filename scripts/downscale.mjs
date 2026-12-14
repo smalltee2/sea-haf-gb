@@ -1,7 +1,8 @@
 // Sub-grid anomalies of the 9-km downscaling (see the downscaling block of scripts/grid.mjs): reads the static covariates of
 // data/static (scripts/build_cov.py) and writes, for each 10° tile with land, the anomaly codes of its fine cells to
 // <DATA>/ds/x/<ty>_<tx>.bin (deflated Int8 [k][row][col], the layout of ftileRange) and <DATA>/ds/x.json (the list of tiles).
-// The files depend only on the covariates, so they are rebuilt only when data/static/cov.json changes. The page multiplies the
+// The static layers depend only on data/static; the AOD layer (VIIRS, the 10 days before today, from the folder GB_AOD) changes
+// once a day, so the tiles are rebuilt when either changes. The page multiplies the
 // bilinear GEOS-FP value by exp(Σ β x) with the β of data/downscale.json (scripts/fit_downscale.mjs); a tile without a file has
 // factor 1 (sea, ice).
 // Run: node scripts/downscale.mjs [--force]
@@ -46,10 +47,39 @@ export function anomaly(a, ny = FGRID.ny, nx = FGRID.nx, box = BOX) {
   return out;
 }
 
-/** anomaly codes on the whole fine grid: array of Int8Array (one per XNAMES) */
+/** the same for a field with gaps (NaN): the mean is over the cells with a value, and a cell without one, or with fewer than
+ *  a fifth of its box covered, has anomaly 0 */
+export function anomalyGaps(a, ny = FGRID.ny, nx = FGRID.nx) {
+  const n = a.length, v = new Float32Array(n), w = new Float32Array(n);
+  for (let q = 0; q < n; q++) if (a[q] === a[q]) { v[q] = a[q]; w[q] = 1; }
+  const av = anomaly(v, ny, nx), aw = anomaly(w, ny, nx), out = new Float32Array(n);
+  for (let q = 0; q < n; q++) { if (!w[q]) continue; const mw = w[q] - aw[q]; if (mw < 0.2) continue; out[q] = a[q] - (v[q] - av[q]) / mw; }
+  return out;
+}
+const codes = (x, k) => { const c = new Int8Array(x.length); for (let q = 0; q < x.length; q++) c[q] = Math.max(-127, Math.min(127, Math.round(x[q] * XSCALE[k]))); return c; };
+/** anomaly codes on the whole fine grid: array of Int8Array (one per XNAMES); cov.aod (with gaps) may be missing: zeros */
 export function anomalyCodes(cov) {
-  return XNAMES.map((name, k) => { const x = anomaly(cov[name]), c = new Int8Array(x.length);
-    for (let q = 0; q < x.length; q++) c[q] = Math.max(-127, Math.min(127, Math.round(x[q] * XSCALE[k]))); return c; });
+  return XNAMES.map((name, k) => (name === 'aod' ? (cov.aod ? codes(anomalyGaps(cov.aod), k) : new Int8Array(FGRID.ny * FGRID.nx)) : codes(anomaly(cov[name]), k)));
+}
+/** codes of the AOD layer only (the static layers do not change from day to day) */
+export const aodCodes = aod => (aod ? codes(anomalyGaps(aod), XNAMES.indexOf('aod')) : null);
+
+// ---- VIIRS AOD (scripts/viirs_aod.py, files aod-YYYYMMDD.bin on the branch "history"): the mean of the AOD_DAYS days before a
+// day, so that a forecast can use it (the day itself is not complete when the forecast is made)
+export const AOD_DAYS = 10;
+const ymd = t => new Date(t).toISOString().slice(0, 10).replace(/-/g, '');
+/** mean AOD of the AOD_DAYS days before `day` (ms of any time in that UTC day), NaN where no day had a value; null without files */
+export async function aodComposite(dir, day) {
+  if (!dir) return null; const n = FGRID.ny * FGRID.nx, s = new Float32Array(n), c = new Uint8Array(n); let used = 0;
+  const d0 = Math.floor(day / 864e5) * 864e5;
+  for (let d = 1; d <= AOD_DAYS; d++) {
+    const b = await fs.readFile(path.join(dir, `aod-${ymd(d0 - d * 864e5)}.bin`)).catch(() => null); if (!b) continue;
+    const u = zlib.inflateSync(b); if (u.length !== n) continue; used++;
+    for (let q = 0; q < n; q++) if (u[q] !== 255) { s[q] += u[q] / 50; c[q]++; }
+  }
+  if (!used) return null;
+  for (let q = 0; q < n; q++) s[q] = c[q] ? s[q] / c[q] : NaN;
+  s.days = used; return s;
 }
 /** anomaly codes at a point */
 export const xAt = (X, lat, lon) => { const [J, I] = fineOf(lat, lon), q = J * FGRID.nx + I; return X.map(c => c[q]); };
@@ -65,16 +95,17 @@ async function main() {
   const meta = JSON.parse(await fs.readFile(path.join(STATIC, 'cov.json'), 'utf8').catch(() => 'null'));
   if (!meta) return console.log('downscale: no covariates in data/static yet (run the "Static covariates" workflow)');
   const dir = path.join(DATA, 'ds'), old = JSON.parse(await fs.readFile(path.join(dir, 'x.json'), 'utf8').catch(() => 'null'));
-  const stamp = meta.built || JSON.stringify(meta).length;
+  const aodDir = process.env.GB_AOD || '', aodFiles = (await fs.readdir(aodDir || '.').catch(() => [])).filter(f => /^aod-\d{8}\.bin$/.test(f)).sort();
+  const stamp = (meta.built || JSON.stringify(meta).length) + '|' + (aodDir && aodFiles.length ? aodFiles.at(-1) + '|' + ymd(Date.now()) : 'no aod');
   if (old && old.cov === stamp && !process.argv.includes('--force')) return console.log('downscale: anomaly tiles up to date');
-  const t0 = Date.now(), X = anomalyCodes(await loadCov());
+  const t0 = Date.now(), cov = await loadCov(); cov.aod = await aodComposite(aodDir, Date.now()); const X = anomalyCodes(cov);
   await fs.rm(path.join(dir, 'x'), { recursive: true, force: true }); await fs.mkdir(path.join(dir, 'x'), { recursive: true });
   const tiles = []; let bytes = 0;
   for (let ty = 0; ty < 18; ty++) for (let tx = 0; tx < 36; tx++) {
     const b = tileFile(X, ty, tx); if (!b) continue;
     await fs.writeFile(path.join(dir, 'x', `${ty}_${tx}.bin`), b); tiles.push(`${ty}_${tx}`); bytes += b.length;
   }
-  await fs.writeFile(path.join(dir, 'x.json'), JSON.stringify({ cov: stamp, built: Date.now(), box: BOX, names: XNAMES, scale: XSCALE, tiles }));
-  console.log(`downscale: ${tiles.length} anomaly tiles, ${(bytes / 1e6).toFixed(1)} MB, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+  await fs.writeFile(path.join(dir, 'x.json'), JSON.stringify({ cov: stamp, built: Date.now(), box: BOX, names: XNAMES, scale: XSCALE, aodDays: cov.aod ? cov.aod.days : 0, tiles }));
+  console.log(`downscale: ${tiles.length} anomaly tiles (AOD of ${cov.aod ? cov.aod.days : 0} days), ${(bytes / 1e6).toFixed(1)} MB, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
 }
 if (import.meta.url === `file://${process.argv[1]}`) main().catch(e => { console.log(`downscale: failed: ${e.message}`); if (process.env.GITHUB_ACTIONS) console.log(`::warning title=Downscale::${e.message}`); });

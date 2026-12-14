@@ -84,15 +84,16 @@ export function bilinear(get, lat, lon) {
 // ---- downscaling to the fine grid (scripts/downscale.mjs, scripts/fit_downscale.mjs; the page has a copy of this block)
 // value of a fine cell = bilinear(native field at the cell centre) × factor, factor = exp(Σ β_k x_k) kept within 0.5–2, where
 // x_k are the cell's sub-grid anomalies (the cell minus the mean of the 7 × 7 fine cells around it) of ln(1 + people per km²),
-// surface elevation in km (sea taken as 0) and night-light brightness (0–1). β has one set for local day (06–18 h solar time)
-// and one for night, fitted on the station pairs. Anomalies are stored as signed bytes: code = round(x × XSCALE[k]).
+// surface elevation in km (sea taken as 0), night-light brightness (0–1) and the satellite AOD of the last 10 days (VIIRS;
+// a candidate, its β stays 0 unless the fit's test keeps it). β has one set for local day (06–18 h solar time) and one for
+// night, fitted on the station pairs. Anomalies are stored as signed bytes: code = round(x × XSCALE[k]).
 export const FGRID = { ny: NGRID.ny * FSUB, nx: NGRID.nx * FSUB, dlat: NGRID.dlat / FSUB, dlon: NGRID.dlon / FSUB };
-export const XNAMES = ['pop', 'elev', 'light'];
-export const XSCALE = [16, 100, 127];
+export const XNAMES = ['pop', 'elev', 'light', 'aod'];
+export const XSCALE = [16, 100, 127, 100];
 export const DSCLIP = [0.5, 2];
 /** factor of a fine cell from its anomaly codes x (array of XNAMES.length) and one set of β */
 export function dsFactor(x, beta) {
-  let s = 0; for (let k = 0; k < XSCALE.length; k++) s += (beta[k] || 0) * x[k] / XSCALE[k];
+  let s = 0; for (let k = 0; k < XSCALE.length; k++) s += (beta[k] || 0) * (x[k] || 0) / XSCALE[k];
   return Math.min(DSCLIP[1], Math.max(DSCLIP[0], Math.exp(s)));
 }
 /** local solar day (06–18 h) at time tMs (ms) and longitude lon */

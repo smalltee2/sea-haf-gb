@@ -196,10 +196,11 @@ function bilinear(get, lat, lon) {
   return (a * (1 - wx) + b * wx) * (1 - wy) + (c * (1 - wx) + d * wx) * wy;
 }
 const FGRID = { ny: NGRID.ny * FSUB, nx: NGRID.nx * FSUB, dlat: NGRID.dlat / FSUB, dlon: NGRID.dlon / FSUB };
-const XSCALE = [16, 100, 127];
+const XNAMES = ['pop', 'elev', 'light', 'aod'];
+const XSCALE = [16, 100, 127, 100];
 const DSCLIP = [0.5, 2];
 function dsFactor(x, beta) {
-  let s = 0; for (let k = 0; k < XSCALE.length; k++) s += (beta[k] || 0) * x[k] / XSCALE[k];
+  let s = 0; for (let k = 0; k < XSCALE.length; k++) s += (beta[k] || 0) * (x[k] || 0) / XSCALE[k];
   return Math.min(DSCLIP[1], Math.max(DSCLIP[0], Math.exp(s)));
 }
 const isDay = (tMs, lon) => { const h = (((tMs / 3600e3 + lon / 15) % 24) + 24) % 24; return h >= 6 && h < 18; };
@@ -279,7 +280,7 @@ function tileGet(u, ty, tx, k) {
 function fineVal(get, X, fit, ty, tx, J, I, t) {
   const [la, lo] = fineCentre(J, I), b = bilinear(get, la, lo); if (b == null) return null;
   if (!X) return b; const F = ftileRange(ty, tx), r = J - F.J0, q = I - F.I0, n = F.nr * F.nc, p = r * F.nc + q;
-  return b * dsFactor([X[p], X[n + p], X[2 * n + p]], betaOf(fit, isDay(t, lo)));
+  return b * dsFactor(XSCALE.map((_, k) => (k * n < X.length ? X[k * n + p] : 0)), betaOf(fit, isDay(t, lo)));
 }
 // image of one tile at step k: rows south to north (28 km: the tile's own native rows × 32 columns; 9 km: fine rows × 96)
 async function detailImage(ty, tx, k, res) {
