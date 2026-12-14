@@ -12,15 +12,18 @@ import { FGRID, XNAMES, XSCALE, ftileRange, fineOf } from './grid.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'), DATA = process.env.GB_DATA || path.join(ROOT, 'data');
 const STATIC = process.env.GB_STATIC || path.join(ROOT, 'data', 'static');
+// the Black Marble picture shows the ground too (deserts about 40, ice about 50 of 255, dark sea about 6): brightness up to
+// LIGHT0 is taken as ground, not lights, so that coasts, deserts and ice do not read as towns
+export const LIGHT0 = 60;
 export const BOX = 7;   // fine cells (about 60 × 75 km at the equator): about the area GEOS-FP's own cells and interpolation smooth over
 
-/** covariates in physical units on the fine grid: { pop: ln(1 + people/km²), elev: km (sea 0), light: 0–1 } (Float32Array) */
+/** covariates in physical units on the fine grid: { pop: ln(1 + people/km²), elev: km (sea 0), light: 0–1 above the ground's own brightness } (Float32Array) */
 export async function loadCov(dir = STATIC) {
   const n = FGRID.ny * FGRID.nx, rd = async f => zlib.inflateSync(await fs.readFile(path.join(dir, `cov-${f}.bin`)));
   const p = await rd('pop'), e = await rd('elev'), l = await rd('light');
   if (p.length !== n || e.length !== 2 * n || l.length !== n) throw new Error('covariate files do not match the fine grid');
   const pop = new Float32Array(n), elev = new Float32Array(n), light = new Float32Array(n);
-  for (let k = 0; k < n; k++) { pop[k] = p[k] / 25; elev[k] = Math.max(0, e.readUInt16LE(2 * k) - 500) / 1000; light[k] = l[k] / 255; }
+  for (let k = 0; k < n; k++) { pop[k] = p[k] / 25; elev[k] = Math.max(0, e.readUInt16LE(2 * k) - 500) / 1000; light[k] = Math.max(0, l[k] - LIGHT0) / (255 - LIGHT0); }
   return { pop, elev, light };
 }
 

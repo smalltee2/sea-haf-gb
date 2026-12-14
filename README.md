@@ -70,7 +70,8 @@ cell's sub-grid anomalies (the cell minus the mean of the 7 × 7 cells around it
 
 - population density, ln(1 + people per km²): GHS-POP R2023A, epoch 2020, 30″ (European Commission JRC, CC BY 4.0);
 - surface elevation in km (sea 0): ETOPO 2022, 60″ (NOAA NCEI);
-- night lights: VIIRS Black Marble from NASA GIBS (satellite).
+- night lights: VIIRS Black Marble from NASA GIBS (satellite; brightness up to 60 of 255 is the ground itself, deserts and ice, and is
+  taken as no light).
 
 `scripts/build_cov.py` (workflow "Static covariates", run once) puts them on the fine grid in `data/static/`;
 `scripts/downscale.mjs` writes the anomaly tiles (`ds/x/`). `scripts/fit_downscale.mjs` fits β once a day, for local day and
