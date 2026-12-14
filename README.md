@@ -55,4 +55,4 @@ Tests: `node --test scripts/*.test.mjs`.
 
 - GEOS-FP: NASA Global Modeling and Assimilation Office (GMAO), https://gmao.gsfc.nasa.gov/GMAO_products/
 - OpenAQ: https://openaq.org (data under the licences of the original providers)
-- Map: © OpenStreetMap contributors, © CARTO; Leaflet
+- Base map: Esri World Light/Dark Gray Canvas (© Esri, HERE, Garmin, © OpenStreetMap contributors); Leaflet

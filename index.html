@@ -123,8 +123,13 @@ async function loadStep(k) {
 const map = L.map('map', { worldCopyJump: true, minZoom: 2, maxZoom: 10, zoomControl: false, attributionControl: true }).setView([15, 100], 3);
 L.control.zoom({ position: 'bottomleft' }).addTo(map);
 const dark = () => document.documentElement.dataset.theme === 'dark' || (document.documentElement.dataset.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
-const base = L.tileLayer(`https://{s}.basemaps.cartocdn.com/${dark() ? 'dark_all' : 'light_all'}/{z}/{x}/{y}{r}.png`, { subdomains: 'abcd', maxZoom: 19,
-  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a> · PM2.5: <a href="https://gmao.gsfc.nasa.gov/GMAO_products/NRT_products.php">NASA GMAO GEOS-FP</a> · <a href="https://openaq.org">OpenAQ</a>' }).addTo(map);
+// base map: Esri's grey canvas (no key; CARTO's basemaps now answer "API key required"), with its place names in a pane above the
+// PM2.5 layer so towns and borders stay readable through the colours
+const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/', shade = dark() ? 'Dark' : 'Light';
+map.createPane('labels').style.zIndex = 450; map.getPane('labels').style.pointerEvents = 'none';
+const base = L.tileLayer(`${ESRI}World_${shade}_Gray_Base/MapServer/tile/{z}/{y}/{x}`, { maxZoom: 16,
+  attribution: 'Base map &copy; <a href="https://www.esri.com">Esri</a>, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · PM2.5: <a href="https://gmao.gsfc.nasa.gov/GMAO_products/NRT_products.php">NASA GMAO GEOS-FP</a> · <a href="https://openaq.org">OpenAQ</a>' }).addTo(map);
+L.tileLayer(`${ESRI}World_${shade}_Gray_Reference/MapServer/tile/{z}/{y}/{x}`, { maxZoom: 16, pane: 'labels' }).addTo(map);
 // the model layer: the one-pixel-per-cell image drawn row by row onto a canvas over the map, so each row lands on its own
 // Mercator latitude (an image overlay would stretch it linearly)
 const GridLayer = L.Layer.extend({
