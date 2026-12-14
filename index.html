@@ -449,7 +449,7 @@ const LOC = () => (LANG === 'th' ? 'th-TH' : 'en-GB');
 // Home view state (owner, 14 Dec 2026): the place shown ('loc' = my location, 'mine' = My place) and my location, kept in
 // this browser only (rounded to 0.001°)
 const H = { view: null, place: store.get('gb.hplace') === 'mine' ? 'mine' : 'loc', loc: (() => { try { const o = JSON.parse(store.get('gb.loc') || 'null'); return o && Number.isFinite(o.lat) && Number.isFinite(o.lng) ? o : null; } catch (e) { return null; } })(), key: '', pr: null, gen: 0, locBusy: false, locErr: false };
-const S = { L: null, step: 0, maps: new Map(), tiles: new Map(), stRegions: new Map(), res: ['auto', '55', '28', '9'].includes(store.get('gb.grid')) ? store.get('gb.grid') : 'auto', dsOK: false, ntiles: new Map(), xtiles: new Map(), dimg: new Map(), ds: null,
+const S = { L: null, step: 0, maps: new Map(), tiles: new Map(), stRegions: new Map(), res: ['auto', '55', '28', '9'].includes(store.get('gb.grid')) ? store.get('gb.grid') : 'auto', dsOK: false, ntiles: new Map(), xtiles: new Map(), dimg: new Map(), ds: null, ztiles: new Map(), zm: null, wkey: 0, wxd: null,
   cur: null, sel: null, here: null, playing: null, speed: 1, tz: store.get('gb.tz') === 'utc' ? 'utc' : 'local', stOn: store.get('gb.st') !== '0',
   op: Math.min(95, Math.max(30, +(store.get('gb.op') || 68))), lay: ['rain', 'temp', 'wind'].includes(store.get('gb.lay')) ? store.get('gb.lay') : 'pm', bm: store.get('gb.bm') === 'sat' ? 'sat' : 'map', wmaps: new Map(), wimg: new Map(), wcur: null, ser: null, serState: 'none', unit: store.get('gb.unit') === 'ug' ? 'ug' : 'aqi' };
 const TZ = () => (S.tz === 'utc' ? 'UTC' : undefined);
@@ -598,6 +598,7 @@ async function wxMap(t) {
 }
 // the weather value at a point from the map shown (no fetch)
 const wxAtMap = (lat, lng) => { const w = WX0(); if (!w || !S.wcur) return null; const G = w.grid, L0 = ((((lng + 180) % 360) + 360) % 360) - 180;
+  if (S.wxd) { const a = sampleAcc(S.wxd, lat, L0); if (a === a) { if (!S.wxd.wind) return a; const b = sampleAcc({ ...S.wxd, get: S.wxd.get2 }, lat, L0); if (b === b) return [a, b]; } }
   const j = Math.min(G.ny - 1, Math.max(0, Math.round((lat - G.lat0) / G.dlat))), i = ((Math.round((L0 - G.lon0) / G.dlon) % G.nx) + G.nx) % G.nx;
   if (S.lay === 'wind') { const u = uDec(S.wcur.u[j * G.nx + i]), v = uDec(S.wcur.v[j * G.nx + i]); return u == null || v == null ? null : [u, v]; }
   const c = S.wcur[j * G.nx + i]; return S.lay === 'temp' ? tDec(c) : rDec(c); };
@@ -660,6 +661,33 @@ function fineVal(get, X, fit, ty, tx, J, I, t) {
   const [la, lo] = fineCentre(J, I), b = bilinear(get, la, lo); if (b == null) return null;
   if (!X) return b; const F = ftileRange(ty, tx), r = J - F.J0, q = I - F.I0, n = F.nr * F.nc, p = r * F.nc + q;
   return b * dsFactor(XSCALE.map((_, k) => (k * n < X.length ? X[k * n + p] : 0)), betaOf(fit, isDay(t, lo)));
+}
+// ---- 9-km weather (owner, 14 Dec 2026): temperature, rain and wind at 9 km by the terrain (scripts/terrain.mjs, MicroMet:
+// Liston & Elder 2006). Each fine cell takes the ECMWF 0.25° value interpolated to it and adjusts it by the terrain of ds/z/:
+// the lapse rate for temperature, the MicroMet elevation factor for rain, the slope along the wind and the curvature for wind
+// speed. The detail of the 9-km grid; not checked against measurements yet (a test, said beside the layer)
+const WXT = { lapse: 6.5e-3, chi: [0.35, 0.35, 0.35, 0.30, 0.25, 0.20, 0.20, 0.20, 0.20, 0.25, 0.30, 0.35], dzMax: 1800, gs: 0.5, gc: 0.5 };
+async function zMeta() { if (!S.zm) S.zm = fetch('ds/z.json').then(r => (r.ok ? r.json() : null)).then(j => j && Object.assign(j, { set: new Set(j.tiles) })).catch(() => null); return S.zm; }
+async function ztile(ty, tx) {
+  const key = ty + '_' + tx, m = await zMeta(); if (!m || !m.set.has(key)) return null;
+  if (!S.ztiles.has(key)) S.ztiles.set(key, inflate('ds/z/' + key + '.bin?v=' + m.built).then(u => new Int8Array(u.buffer, u.byteOffset, u.length)).catch(() => null)); return S.ztiles.get(key);
+}
+// the weather of the layer shown on one tile's fine cells (temp, rain: Float32Array; wind: { u, v }), or null (sea, no terrain)
+async function wxDetailVals(ty, tx, acc) {
+  const key = `w|${S.lay}|${(WX0() || {}).dir}|${S.wkey}|${ty}_${tx}`; if (S.dimg.has(key)) return S.dimg.get(key);
+  const Z = await ztile(ty, tx); if (!Z) return null; const m = await zMeta(), F = ftileRange(ty, tx), n = F.nr * F.nc, mon = new Date(S.wkey || Date.now()).getUTCMonth();
+  const vacc = acc.wind ? { ...acc, get: acc.get2 } : null, a = new Float32Array(n).fill(NaN), b = acc.wind ? new Float32Array(n).fill(NaN) : null;
+  for (let r = 0; r < F.nr; r++) for (let q = 0; q < F.nc; q++) {
+    const p = r * F.nc + q, [la, lo] = fineCentre(F.J0 + r, F.I0 + q), v = sampleAcc(acc, la, lo); if (v !== v) continue;
+    const dz = Math.max(-WXT.dzMax, Math.min(WXT.dzMax, Z[p] * m.dzStep));
+    if (S.lay === 'temp') a[p] = v - WXT.lapse * dz;
+    else if (S.lay === 'rain') { const c = WXT.chi[la < 0 ? (mon + 6) % 12 : mon] * dz / 1000; a[p] = v * (1 + c) / (1 - c); }
+    else { const w = sampleAcc(vacc, la, lo); if (w !== w) continue; const sp = Math.hypot(v, w);
+      // slope along the flow (going up the slope > 0) and curvature, each within −0.5..0.5
+      const os = sp > 0.1 ? Math.max(-0.5, Math.min(0.5, 0.5 * (v * Z[n + p] + w * Z[2 * n + p]) / 127 / sp)) : 0, oc = 0.5 * Z[3 * n + p] / 127;
+      const f = 1 + WXT.gs * os + WXT.gc * oc; a[p] = v * f; b[p] = w * f; }
+  }
+  const out = b ? { u: a, v: b } : a; if (S.dimg.size > 400) S.dimg.clear(); S.dimg.set(key, out); return out;
 }
 // values of one tile at step k (NaN where missing): rows south to north (28 km: the tile's own native rows × 32 columns; 9 km:
 // fine rows × 96)
@@ -772,10 +800,11 @@ function paintSmooth(m, ctx, sz, acc, detail) {
   const lats = new Float64Array(H), lngs = new Float64Array(W);
   for (let y = 0; y < H; y++) lats[y] = m.containerPointToLatLng([0, (y + 0.5) * s]).lat;
   for (let x = 0; x < W; x++) lngs[x] = m.containerPointToLatLng([(x + 0.5) * s, 0]).lng;
-  const vv = acc.wind ? { ...acc, get: acc.get2 } : null;
+  const vv = acc.wind ? { ...acc, get: acc.get2 } : null, dv = detail && detail.wind ? { ...detail, get: detail.get2 } : null;
   for (let y = 0; y < H; y++) { const la = lats[y]; if (la > 85.06 || la < -85.06) continue;
-    for (let x = 0; x < W; x++) { const lo = lngs[x]; let v = detail ? sampleAcc(detail, la, lo) : NaN; if (v !== v) v = sampleAcc(acc, la, lo);
-      if (vv && v === v) { const b = sampleAcc(vv, la, lo); v = b === b ? Math.hypot(v, b) : NaN; }
+    for (let x = 0; x < W; x++) { const lo = lngs[x]; let v = detail ? sampleAcc(detail, la, lo) : NaN;
+      if (v === v && dv) { const b = sampleAcc(dv, la, lo); v = b === b ? Math.hypot(v, b) : NaN; }
+      else if (v !== v) { v = sampleAcc(acc, la, lo); if (vv && v === v) { const b = sampleAcc(vv, la, lo); v = b === b ? Math.hypot(v, b) : NaN; } }
       if (v !== v) continue; const o = ix(v) * 4, p = (y * W + x) * 4;
       d[p] = LU[o]; d[p + 1] = LU[o + 1]; d[p + 2] = LU[o + 2]; d[p + 3] = LU[o + 3]; } }
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H; cv.getContext('2d').putImageData(im, 0, 0);
@@ -788,9 +817,10 @@ const GridLayer = L.Layer.extend({
     const m = this._map, c = this._c; if (!c) return; const sz = m.getSize(); this._gen = (this._gen || 0) + 1;
     L.DomUtil.setPosition(c, m.containerPointToLayerPoint([0, 0])); c.width = sz.x; c.height = sz.y; c.style.width = sz.x + 'px'; c.style.height = sz.y + 'px';
     const ctx = c.getContext('2d'); ctx.clearRect(0, 0, sz.x, sz.y); if (!this.img) return; const acc = baseAcc(); if (!acc) return;
-    paintSmooth(m, ctx, sz, acc, null);
+    paintSmooth(m, ctx, sz, acc, null); S.wxd = null;
     if (S.lay === 'pm') this.drawDetail(m, ctx, sz, acc);
-    else if (S.lay === 'wind' && reduceMotion.matches) drawArrows(m, ctx, sz);   // still arrows for those who ask for less motion
+    else { if (S.lay === 'wind' && reduceMotion.matches) drawArrows(m, ctx, sz);   // still arrows for those who ask for less motion
+      if (RES() === '9') this.drawWxDetail(m, ctx, sz, acc); }
   },
   // 28 / 9 km at zoom 5 and closer: the tiles in view are loaded, then the window is painted again from them (the 55-km map
   // where a tile has no value)
@@ -800,6 +830,16 @@ const GridLayer = L.Layer.extend({
     await Promise.all(tiles.map(async ([ty, tx]) => { try { vals.set(ty + '_' + tx, await detailVals(ty, tx, step, res)); } catch (e) { /* this tile stays at 55 km */ } }));
     if (gen !== this._gen || !vals.size || S.lay !== 'pm') return;   // the map moved, or the step or layer changed meanwhile
     paintSmooth(m, ctx, sz, acc, detailAcc(res, vals));
+  },
+  // 9-km weather at zoom 5 and closer: the terrain tiles in view, then the window painted again (0.25° where a tile has none)
+  async drawWxDetail(m, ctx, sz, acc) {
+    const tiles = tilesInView(m), gen = this._gen, lay = S.lay; if (!tiles) return;
+    const vals = new Map(), v2 = new Map();
+    await Promise.all(tiles.map(async ([ty, tx]) => { try { const a = await wxDetailVals(ty, tx, acc); if (!a) return; if (a.u) { vals.set(ty + '_' + tx, a.u); v2.set(ty + '_' + tx, a.v); } else vals.set(ty + '_' + tx, a); } catch (e) { /* this tile stays at 0.25° */ } }));
+    if (gen !== this._gen || !vals.size || S.lay !== lay) return;
+    const d = detailAcc('9', vals); if (lay === 'wind') { d.wind = true; d.get2 = detailAcc('9', v2).get; }
+    paintSmooth(m, ctx, sz, acc, d); S.wxd = d;
+    if (lay === 'wind') { if (reduceMotion.matches) drawArrows(m, ctx, sz); else windParticles(); }
   },
 });
 const grid = new GridLayer().addTo(map);
@@ -943,7 +983,7 @@ async function setStep(k) {
   $('slider').setAttribute('aria-valuetext', fmtT(t));
   for (const b of $('tabs').children) b.setAttribute('aria-pressed', String(+b.dataset.day === dayKey(t)));
   try { const m = await loadStep(S.step); if (S.step !== k && k >= 0 && k < tm.length) return; S.cur = m.codes;
-    if (S.lay === 'pm') { grid.g = GRID; grid.img = m.img; S.wcur = null; } else { const w = await wxMap(t).catch(() => null); if (S.step !== k && k >= 0 && k < tm.length) return; grid.g = WX0() ? WX0().grid : GRID; grid.img = w ? w.img : null; S.wcur = w ? w.codes : null; }
+    if (S.lay === 'pm') { grid.g = GRID; grid.img = m.img; S.wcur = null; } else { const w = await wxMap(t).catch(() => null); if (S.step !== k && k >= 0 && k < tm.length) return; grid.g = WX0() ? WX0().grid : GRID; grid.img = w ? w.img : null; S.wcur = w ? w.codes : null; S.wkey = t; }
     scaleTicks(); grid.draw(); windParticles(); }
   catch (e) { $('when').textContent = T('The map could not be loaded.', 'โหลดแผนที่ไม่สำเร็จ'); }
   loadStep(S.step + 1).catch(() => {});   // the next one ahead, for the next-step button and play
@@ -1259,7 +1299,7 @@ function layNote() {
 }
 function setLay(l) {
   S.lay = l; store.set('gb.lay', l); for (const b of $('layRow').children) b.setAttribute('aria-pressed', String(b.dataset.lay === l));
-  layNote(); resBadge(); $('probe').hidden = true; setStep(S.step);
+  layNote(); resBadge(); resNote(); $('probe').hidden = true; setStep(S.step);
 }
 for (const b of $('layRow').children) b.onclick = () => setLay(b.dataset.lay);
 function setBm(v) {
@@ -1276,7 +1316,7 @@ function setRes(r) {
   resNote(); if (r === '9' && (map.getZoom() >= 5 || !$('pop').hidden)) dsMeta().then(resNote); grid.draw();
   if (S.sel && !$('drawer').hidden) openPlace(S.sel);
 }
-const resBadge = () => { const r = RES(); $('resBadge').textContent = S.lay === 'rain' ? T('Rain', 'ฝน') : S.lay === 'temp' ? T('Temp.', 'อุณหภูมิ') : S.lay === 'wind' ? T('Wind', 'ลม') : r === '9' ? (S.dsOK ? T('9 km', '9 กม.') : T('9 km*', '9 กม.*')) : r + T(' km', ' กม.'); popFoot(); };
+const resBadge = () => { const r = RES(), w9 = r === '9' ? T(' 9 km*', ' 9 กม.*') : ''; $('resBadge').textContent = S.lay === 'rain' ? T('Rain', 'ฝน') + w9 : S.lay === 'temp' ? T('Temp.', 'อุณหภูมิ') + w9 : S.lay === 'wind' ? T('Wind', 'ลม') + w9 : r === '9' ? (S.dsOK ? T('9 km', '9 กม.') : T('9 km*', '9 กม.*')) : r + T(' km', ' กม.'); popFoot(); };
 map.on('zoomend', resBadge);
 for (const b of $('resRow').children) b.onclick = () => setRes(b.dataset.res);
 map.on('moveend', resNote);
@@ -1286,7 +1326,11 @@ async function resNote() {
     : T('Auto: 55 km for the world, GEOS-FP\'s own 28-km cells at zoom 5 and closer; 9 km comes in by itself once its test passes.', 'อัตโนมัติ: 55 กม. เมื่อดูทั้งโลก และช่อง 28 กม. ของ GEOS-FP เองเมื่อซูมระดับ 5 ขึ้นไป จะเปลี่ยนเป็น 9 กม. เองเมื่อผ่านการทดสอบ');
   else if (S.res !== '55' && z < 5) t = T('Zoom in (level 5 or closer) to see the finer grid.', 'ซูมเข้า (ระดับ 5 ขึ้นไป) เพื่อดูกริดละเอียด');
   else if (S.res !== '55' && !tilesInView(map)) t = T('Zoom in a little more to see the finer grid.', 'ซูมเข้าอีกเล็กน้อยเพื่อดูกริดละเอียด');
-  if (S.res === '9' || S.res === 'auto') {
+  if (S.lay !== 'pm') {   // the weather layers: ECMWF 0.25°, and at 9 km the terrain adjustment
+    t += (t ? ' ' : '') + (RES() === '9' || S.res === '9' ? T('Weather at 9 km: the ECMWF 0.25° value adjusted to the terrain (MicroMet: lapse rate 6.5 °C/km for temperature, the elevation factor for rain, slope along the wind and ridges for wind speed). A test, not checked against measurements yet.',
+      'อากาศที่ 9 กม.: ค่า ECMWF 0.25° ปรับตามภูมิประเทศ (MicroMet: อุณหภูมิลดลง 6.5 °C ต่อ กม. ฝนตามตัวคูณความสูง ความเร็วลมตามความลาดตามทิศลมและสันเขา) เป็นการทดลอง ยังไม่ได้ตรวจกับค่าตรวจวัด')
+      : T('Weather: ECMWF 0.25° (about 28 km); choose 9 km for the terrain detail.', 'อากาศ: ECMWF 0.25° (ประมาณ 28 กม.) เลือก 9 กม. เพื่อดูรายละเอียดตามภูมิประเทศ'));
+  } else if (S.res === '9' || S.res === 'auto') {
     const m = S.ds ? await S.ds : null, f = m && m.fit, a = f && f.aod;
     t += (t ? ' ' : '') + (!f ? (S.res === 'auto' ? '' : T('9 km: no fit yet, so it equals the 28-km cells interpolated.', '9 กม.: ยังไม่มีผล fit จึงเท่ากับค่า 28 กม. ที่ประมาณค่าระหว่างจุด'))
       : f.used ? T(`9 km: population, terrain and night lights${a && a.gain ? ' and satellite AOD' : ''}, fitted on ${f.stations.day} stations; tested region by region: RMSE ${f.cv.pooled.rmse9km} vs ${f.cv.pooled.rmseModel} µg/m³.`,
@@ -1322,8 +1366,8 @@ function aboutHTML() {
   ${m ? T(` Run shown: ${m.run.slice(6)}/${m.run.slice(4, 6)} 00 UTC.`, ` รอบที่แสดง: ${m.run.slice(6)}/${m.run.slice(4, 6)} 00 UTC`) : ''}${st ? T(` Stations: ${st.n}.`, ` สถานี: ${st.n} แห่ง`) : ''}</p>
   <div class="callout">${T('<b>The model values are raw</b>: not corrected with measurements and not bias-adjusted. In tests over Southeast Asia GEOS-FP read higher than the reference monitors; other regions are being scored against the OpenAQ stations, and the scores will decide any correction.', '<b>ค่าแบบจำลองเป็นค่าดิบ</b> ยังไม่ปรับด้วยค่าตรวจวัดและยังไม่แก้ค่าเอนเอียง จากการทดสอบในเอเชียตะวันออกเฉียงใต้ GEOS-FP ให้ค่าสูงกว่าสถานีมาตรฐาน ภูมิภาคอื่นกำลังถูกให้คะแนนเทียบกับสถานี OpenAQ และคะแนนนี้จะใช้ตัดสินการปรับแก้')}</div>
   <h3>${T('Grids', 'ขนาดกริด')}</h3>
-  <p>${T('<b>55 km</b>: the whole-world map (every second model point). <b>28 km</b>: GEOS-FP\'s own 0.25° × 0.3125° cells, at zoom 5 and closer. <b>9 km (test)</b>: each model cell split into 3 × 3; the value is the interpolated model × a factor from population density (GHS-POP), terrain (ETOPO) and satellite night lights (VIIRS), with satellite AOD (VIIRS, the last 10 days) as a candidate. The weights are fitted every day on the stations and always applied on the 9-km grid; a test that leaves out one region at a time (lower error, at least as many high hours caught, no more false alarms) is shown beside it and decides only whether Auto uses 9 km. The factor never shifts the model\'s mean level.',
-    '<b>55 กม.</b>: แผนที่ทั้งโลก (ทุกจุดที่สองของแบบจำลอง) <b>28 กม.</b>: ช่องของ GEOS-FP เอง 0.25° × 0.3125° เมื่อซูมระดับ 5 ขึ้นไป <b>9 กม. (ทดลอง)</b>: แบ่งช่องแบบจำลองเป็น 3 × 3 ค่า = ค่าแบบจำลองที่ประมาณค่าระหว่างจุด × ตัวคูณจากความหนาแน่นประชากร (GHS-POP) ภูมิประเทศ (ETOPO) และแสงกลางคืนจากดาวเทียม (VIIRS) โดยมี AOD จากดาวเทียม (VIIRS 10 วันล่าสุด) เป็นตัวแปรที่กำลังทดสอบ น้ำหนัก fit ใหม่ทุกวันจากสถานี และใช้กับกริด 9 กม. เสมอ ผลทดสอบแบบตัดทีละภูมิภาค (ความคลาดเคลื่อนลดลง จับชั่วโมงค่าสูงได้ไม่น้อยลง เตือนผิดไม่มากขึ้น) แสดงไว้ข้างกัน และใช้ตัดสินเพียงว่าโหมดอัตโนมัติจะใช้ 9 กม. หรือไม่ ตัวคูณไม่เปลี่ยนระดับเฉลี่ยของแบบจำลอง')}</p>
+  <p>${T('<b>55 km</b>: the whole-world map (every second model point). <b>28 km</b>: GEOS-FP\'s own 0.25° × 0.3125° cells, at zoom 5 and closer. <b>9 km (test)</b>: each model cell split into 3 × 3; the value is the interpolated model × a factor from population density (GHS-POP), terrain (ETOPO) and satellite night lights (VIIRS), with satellite AOD (VIIRS, the last 10 days) as a candidate. The weights are fitted every day on the stations and always applied on the 9-km grid; a test that leaves out one region at a time (lower error, at least as many high hours caught, no more false alarms) is shown beside it and decides only whether Auto uses 9 km. The factor never shifts the model\'s mean level. <b>Weather at 9 km (test)</b>: the ECMWF 0.25° value interpolated to each 9-km cell and adjusted to the terrain with the MicroMet relations (Liston &amp; Elder 2006): temperature by a lapse rate of 6.5 °C/km over the cell\'s height above what the 0.25° grid sees, rain by the MicroMet elevation factor (monthly factors of Thornton et al. 1997, made for mountains outside the tropics), wind speed by the slope along the wind and the curvature (ridges faster, valleys slower). Not checked against measurements yet.',
+    '<b>55 กม.</b>: แผนที่ทั้งโลก (ทุกจุดที่สองของแบบจำลอง) <b>28 กม.</b>: ช่องของ GEOS-FP เอง 0.25° × 0.3125° เมื่อซูมระดับ 5 ขึ้นไป <b>9 กม. (ทดลอง)</b>: แบ่งช่องแบบจำลองเป็น 3 × 3 ค่า = ค่าแบบจำลองที่ประมาณค่าระหว่างจุด × ตัวคูณจากความหนาแน่นประชากร (GHS-POP) ภูมิประเทศ (ETOPO) และแสงกลางคืนจากดาวเทียม (VIIRS) โดยมี AOD จากดาวเทียม (VIIRS 10 วันล่าสุด) เป็นตัวแปรที่กำลังทดสอบ น้ำหนัก fit ใหม่ทุกวันจากสถานี และใช้กับกริด 9 กม. เสมอ ผลทดสอบแบบตัดทีละภูมิภาค (ความคลาดเคลื่อนลดลง จับชั่วโมงค่าสูงได้ไม่น้อยลง เตือนผิดไม่มากขึ้น) แสดงไว้ข้างกัน และใช้ตัดสินเพียงว่าโหมดอัตโนมัติจะใช้ 9 กม. หรือไม่ ตัวคูณไม่เปลี่ยนระดับเฉลี่ยของแบบจำลอง <b>อากาศที่ 9 กม. (ทดลอง)</b>: ค่า ECMWF 0.25° ที่ประมาณค่าไปยังแต่ละช่อง 9 กม. แล้วปรับตามภูมิประเทศด้วยความสัมพันธ์ของ MicroMet (Liston &amp; Elder 2006): อุณหภูมิลดลง 6.5 °C ต่อ กม. ตามความสูงของช่องเทียบกับที่กริด 0.25° เห็น ฝนตามตัวคูณความสูงของ MicroMet (ค่ารายเดือนของ Thornton et al. 1997 ซึ่งได้จากภูเขานอกเขตร้อน) ความเร็วลมตามความลาดตามทิศลมและความโค้งของพื้นที่ (สันเขาลมแรงขึ้น หุบเขาลมเบาลง) ยังไม่ได้ตรวจกับค่าตรวจวัด')}</p>
   <h3>${T('Colours: US EPA AQI breakpoints for PM2.5 (2024)', 'สี: เกณฑ์ US EPA AQI สำหรับ PM2.5 (2024)')}</h3>
   <p class="small muted">${T('Set for 24-h means. The map colours each hourly model value by these categories, so a single hour only indicates the band; the number for a day is its 24-h mean and the AQI of an hour is the NowCast. Clean air is drawn faint so coasts and borders stay readable.', 'กำหนดสำหรับค่าเฉลี่ย 24 ชม. แผนที่ลงสีค่าแบบจำลองรายชั่วโมงตามระดับเหล่านี้ ค่าชั่วโมงเดียวจึงบอกได้เพียงช่วงโดยประมาณ ตัวเลขของแต่ละวันเป็นค่าเฉลี่ย 24 ชม. และ AQI รายชั่วโมงเป็น NowCast อากาศดีแสดงด้วยสีจาง เพื่อให้เห็นชายฝั่งและพรมแดนชัด')}</p>
   ${aqiTable()}

@@ -143,7 +143,7 @@ jobs:
           echo "$BUILD" > _site/build.txt; grep -q "content=\"${BUILD}\"" _site/index.html || echo "::warning title=Build::the page version was not stamped"
           [ -f data/score.json ] && cp data/score.json _site/; [ -d data/ds ] && cp -r data/ds _site/; [ -d data/w ] && cp -r data/w _site/; true
           # the run folders g/<run>/ never change once written: let browsers keep them; latest.json and stations stay fresh
-          printf '%s\n' '/g/*' '  Cache-Control: public, max-age=86400, immutable' '/latest.json' '  Cache-Control: no-cache' '/build.txt' '  Cache-Control: no-cache' '/ds/x/*' '  Cache-Control: public, max-age=86400' '/w/*' '  Cache-Control: public, max-age=86400, immutable' '/assets/*' '  Cache-Control: public, max-age=604800' '/geo/*' '  Cache-Control: public, max-age=2592000' '/st/*' '  Cache-Control: public, max-age=300' > _site/_headers
+          printf '%s\n' '/g/*' '  Cache-Control: public, max-age=86400, immutable' '/latest.json' '  Cache-Control: no-cache' '/build.txt' '  Cache-Control: no-cache' '/ds/x/*' '  Cache-Control: public, max-age=86400' '/ds/z/*' '  Cache-Control: public, max-age=86400' '/w/*' '  Cache-Control: public, max-age=86400, immutable' '/assets/*' '  Cache-Control: public, max-age=604800' '/geo/*' '  Cache-Control: public, max-age=2592000' '/st/*' '  Cache-Control: public, max-age=300' > _site/_headers
           du -sh _site; find _site -type f | wc -l
       # wrangler runs in a folder outside the repository; a Cloudflare failure never fails the run
       - name: Deploy to Cloudflare Pages

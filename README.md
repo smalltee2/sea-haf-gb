@@ -118,7 +118,19 @@ night apart, by ridge regression of ln(obs + 1) − ln(model + 1) on the anomali
 pairs), and tests it by leaving out one region at a time (over the left-out regions: a lower RMSE than the interpolated model,
 at least as many hours above 35.4 µg/m³ caught and no larger false-alarm share). Downscaling and accuracy are two parts (owner,
 14 Dec 2026): the 9-km grid always shows the fitted β, so it carries the sub-grid detail; the test result is shown beside it
-(`ds/fit.json`, `used`) and decides only whether "Auto" uses 9 km. The intercept (the model's
+(`ds/fit.json`, `used`) and decides only whether "Auto" uses 9 km.
+
+Weather at 9 km (owner, 14 Dec 2026; a test, not checked against measurements yet): with the 9-km grid chosen, temperature,
+rain and wind take the ECMWF 0.25° value interpolated to each 9-km cell and adjust it to the terrain with the MicroMet
+relations (Liston & Elder 2006, J. Hydrometeorol. 7, 217–234). Δz is the cell's ETOPO height minus the 0.25° cell means
+interpolated to it (standing in for the model's orography): temperature − 6.5 °C/km × Δz (the lapse rate SEA-HAF uses);
+rain × (1 + χΔz)/(1 − χΔz) with the monthly χ of Thornton et al. (1997), |Δz| ≤ 1.8 km (derived for mountains outside the
+tropics, so the rain detail is the weakest of the three); wind speed × (1 + 0.5 Ωs + 0.5 Ωc), Ωs the slope along the wind
+(up the slope > 0) and Ωc the curvature (ridges > 0), each scaled to −0.5..0.5 by their 99.9th percentiles; the direction is
+kept. `scripts/terrain.mjs` (called by `scripts/downscale.mjs`, rebuilt only when `data/static` changes) writes the tiles
+`ds/z/` (Δz, slope east and north, curvature) and `ds/z.json`; the page loads only the tiles in view at zoom 5 and closer.
+SEA-HAF found the MicroMet wind adjustment changed nothing measurable at its SYNOP stations; the METAR logs (`wx/`) are where
+the temperature and wind detail can be tested here. The intercept (the model's
 mean bias) is never applied: the factor only spreads the model's value inside its cells. A daily satellite AOD pattern is the
 next input to test; it is kept only if the same test gains.
 

@@ -92,6 +92,8 @@ export function tileFile(X, ty, tx) {
 }
 
 async function main() {
+  // the terrain of the 9-km weather layers (scripts/terrain.mjs; static, rebuilt only when data/static changes)
+  await (await import('./terrain.mjs')).buildTerrain().catch(e => console.log(`terrain: failed: ${e.message}`));
   const meta = JSON.parse(await fs.readFile(path.join(STATIC, 'cov.json'), 'utf8').catch(() => 'null'));
   if (!meta) return console.log('downscale: no covariates in data/static yet (run the "Static covariates" workflow)');
   const dir = path.join(DATA, 'ds'), old = JSON.parse(await fs.readFile(path.join(dir, 'x.json'), 'utf8').catch(() => 'null'));
