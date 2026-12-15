@@ -126,6 +126,16 @@ days above 35.4 µg/m³ caught and missed and the false alarms. Rerun any time w
 the branch. The station values are taken as reported (low-cost sensors and reference monitors mixed), so the scores describe
 the model against what the page shows beside it, not against reference monitors only.
 
+### Multi-level experts (silent test)
+
+`scripts/experts.mjs` (owner, 16 Dec 2026) replays, from the same pair logs, an ensemble of bias experts at seven levels: the
+station Kalman filter, the station's mean log error of the last 7 days, the same by local time of day, the 1° and 5° squares
+(3 days), the region and the world (7 days); each mean shrunk toward 0 by n/(n + 20). They are combined with SEA-HAF's
+fixed-share exponential weights (eta 2, share 0.05; one set per region and lead day, updated daily on the forecasts verified
+the day before) and the combined correction is limited to a factor of 2. Causal like the Kalman replay; the first 7 days of
+logs only train. Every 6 h it writes `data/experts.json` (not published) and the day sums of complete days to `experts/` on the
+branch `history`. Nothing on the page uses it; it is judged on high hours caught, false alarms and RMSE before any use.
+
 ## Finer grids: 28 km and 9 km (test)
 
 The grid buttons (Auto, 55, 28, 9 km) stay; "Auto" is the default (owner, 14 Dec 2026): 55 km for the world; at zoom 5 and

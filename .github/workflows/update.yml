@@ -121,7 +121,10 @@ jobs:
           for f in "$H"/wx/wxpairs-*.csv.gz; do [ -e "$f" ] || continue; d=$(basename "$f" | cut -c9-16); [ "$d" \< "$CUT" ] && rm -f "$f"; done
           for f in "$H"/held/held-*.json; do [ -e "$f" ] || continue; d=$(basename "$f" | cut -c6-13); [ "$d" \< "$CUT" ] && rm -f "$f"; done
           if node -e 'const s=JSON.parse(require("fs").readFileSync("data/score.json","utf8"));process.exit(Date.now()-s.built>6*3600e3?0:1)' 2>/dev/null || [ ! -f data/score.json ]; then
-            node scripts/score.mjs "$H/pairs"; fi
+            node scripts/score.mjs "$H/pairs"
+            # multi-level expert ensemble, silent test (scripts/experts.mjs, owner 16 Dec 2026): replayed from the pair logs into
+            # data/experts.json (not published); day sums of complete days to experts/ on this branch, kept beyond the 35 days
+            node scripts/experts.mjs "$H/pairs" --json data/experts.json --days "$H/experts" || true; fi
           # the 9-km downscaling: β fitted once a day on the last 14 days, with the leave-one-region-out test (scripts/fit_downscale.mjs)
           node scripts/fit_downscale.mjs "$H/pairs"
           cd "$H" && git add -A
