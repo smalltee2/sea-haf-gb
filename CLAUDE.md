@@ -28,6 +28,10 @@ Global PM2.5 map: vanilla JS + Leaflet page (`index.html`), Node 22 pipeline (`s
    `data/held_score.json`, day sums in `held/` on the history branch; offline `scripts/hindcast_held.mjs`): nothing on the page
    changes until its causal leave-station-out scores show lower RMSE, no fewer high hours caught, no larger false-alarm share and
    no lower CSI over weeks, and the owner approves. Don't set the species weights or the HELD constants by hand.
+   Global hindcast 29 Nov–9 Dec 2026 (owner agreed, 15 Dec 2026): Layer 1 failed its test in every run (stays [1, 1, 1, 1]);
+   HELD leaving the station out passed worldwide on days 1–2 but failed in most regions (Europe more false alarms; East Asia,
+   Southeast Asia and Africa fewer high hours caught). Decision: keep collecting the shadow scores for several weeks, then judge
+   per region and lead day; any use would start with days 1–2 in the regions that pass, and goes to the owner first.
 7. Scores (`pairs.mjs`, `score.mjs`): logs on the branch `history` (35 days). A change to the model, a correction or a threshold
    is judged on them (bias, RMSE, high days caught and false alarms) before it is made; report the test.
 8. `data/` is not committed (Actions cache). Don't change the cache path lists: the cache version depends on them, so the next
