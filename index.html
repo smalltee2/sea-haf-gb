@@ -670,7 +670,10 @@ function fineVal(get, X, fit, ty, tx, J, I, t) {
 // Liston & Elder 2006). Each fine cell takes the ECMWF 0.25° value interpolated to it and adjusts it by the terrain of ds/z/:
 // the lapse rate for temperature, the MicroMet elevation factor for rain, the slope along the wind and the curvature for wind
 // speed. The detail of the 9-km grid; not checked against measurements yet (a test, said beside the layer)
-const WXT = { lapse: 6.5e-3, chi: [0.35, 0.35, 0.35, 0.30, 0.25, 0.20, 0.20, 0.20, 0.20, 0.25, 0.30, 0.35], dzMax: 1800, gs: 0.5, gc: 0.5 };
+// rain: off (owner, 15 Dec 2026) after the SYNOP test of 20 Nov–12 Dec 2026 (2,235 stations, 6/12-h amounts): the elevation factor
+// made the ln error significantly larger and caught no more rain (more false alarms where the station is above the 0.25° cell);
+// the 9-km rain is the ECMWF value interpolated, as at 28 km. chi is kept for a retest in a rainy season
+const WXT = { rain: false, lapse: 6.5e-3, chi: [0.35, 0.35, 0.35, 0.30, 0.25, 0.20, 0.20, 0.20, 0.20, 0.25, 0.30, 0.35], dzMax: 1800, gs: 0.5, gc: 0.5 };
 async function zMeta() { if (!S.zm) S.zm = fetch('ds/z.json').then(r => (r.ok ? r.json() : null)).then(j => j && Object.assign(j, { set: new Set(j.tiles) })).catch(() => null); return S.zm; }
 async function ztile(ty, tx) {
   const key = ty + '_' + tx, m = await zMeta(); if (!m || !m.set.has(key)) return null;
@@ -678,6 +681,7 @@ async function ztile(ty, tx) {
 }
 // the weather of the layer shown on one tile's fine cells (temp, rain: Float32Array; wind: { u, v }), or null (sea, no terrain)
 async function wxDetailVals(ty, tx, acc) {
+  if (S.lay === 'rain' && !WXT.rain) return null;   // no terrain adjustment of rain (above): the 0.25° layer, no ds/z tiles
   const key = `w|${S.lay}|${(WX0() || {}).dir}|${S.wkey}|${ty}_${tx}`; if (S.dimg.has(key)) return S.dimg.get(key);
   const Z = await ztile(ty, tx); if (!Z) return null; const m = await zMeta(), F = ftileRange(ty, tx), n = F.nr * F.nc, mon = new Date(S.wkey || Date.now()).getUTCMonth();
   const vacc = acc.wind ? { ...acc, get: acc.get2 } : null, a = new Float32Array(n).fill(NaN), b = acc.wind ? new Float32Array(n).fill(NaN) : null;
@@ -1385,8 +1389,8 @@ async function resNote() {
   else if (S.res !== '55' && z < 5) t = T('Zoom in (level 5 or closer) to see the finer grid.', 'ซูมเข้า (ระดับ 5 ขึ้นไป) เพื่อดูกริดละเอียด');
   else if (S.res !== '55' && !tilesInView(map)) t = T('Zoom in a little more to see the finer grid.', 'ซูมเข้าอีกเล็กน้อยเพื่อดูกริดละเอียด');
   if (S.lay !== 'pm') {   // the weather layers: ECMWF 0.25°, and at 9 km the terrain adjustment
-    t += (t ? ' ' : '') + (RES() === '9' || S.res === '9' ? T('Weather at 9 km: the ECMWF 0.25° value adjusted to the terrain (MicroMet: lapse rate 6.5 °C/km for temperature, the elevation factor for rain, slope along the wind and ridges for wind speed). A test, not checked against measurements yet.',
-      'อากาศที่ 9 กม.: ค่า ECMWF 0.25° ปรับตามภูมิประเทศ (MicroMet: อุณหภูมิลดลง 6.5 °C ต่อ กม. ฝนตามตัวคูณความสูง ความเร็วลมตามความลาดตามทิศลมและสันเขา) เป็นการทดลอง ยังไม่ได้ตรวจกับค่าตรวจวัด')
+    t += (t ? ' ' : '') + (RES() === '9' || S.res === '9' ? T('Weather at 9 km: the ECMWF 0.25° value adjusted to the terrain (MicroMet: lapse rate 6.5 °C/km for temperature, slope along the wind and ridges for wind speed). A test, not checked against measurements yet. Rain stays the ECMWF value: the terrain factor did worse against rain gauges (Nov–Dec 2026).',
+      'อากาศที่ 9 กม.: ค่า ECMWF 0.25° ปรับตามภูมิประเทศ (MicroMet: อุณหภูมิลดลง 6.5 °C ต่อ กม. ความเร็วลมตามความลาดตามทิศลมและสันเขา) เป็นการทดลอง ยังไม่ได้ตรวจกับค่าตรวจวัด ส่วนฝนใช้ค่า ECMWF ตรง ๆ เพราะการปรับตามความสูงแย่กว่าเมื่อเทียบกับมาตรวัดฝน (พ.ย.–ธ.ค. 2026)')
       : T('Weather: ECMWF 0.25° (about 28 km); choose 9 km for the terrain detail.', 'อากาศ: ECMWF 0.25° (ประมาณ 28 กม.) เลือก 9 กม. เพื่อดูรายละเอียดตามภูมิประเทศ'));
   } else if (S.res === '9' || S.res === 'auto') {
     const m = S.ds ? await S.ds : null, f = m && m.fit, a = f && f.aod;

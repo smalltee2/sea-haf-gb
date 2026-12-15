@@ -137,7 +137,12 @@ interpolated to it (standing in for the model's orography): temperature − 6.5 
 rain × (1 + χΔz)/(1 − χΔz) with the monthly χ of Thornton et al. (1997), |Δz| ≤ 1.8 km (derived for mountains outside the
 tropics, so the rain detail is the weakest of the three); wind speed × (1 + 0.5 Ωs + 0.5 Ωc), Ωs the slope along the wind
 (up the slope > 0) and Ωc the curvature (ridges > 0), each scaled to −0.5..0.5 by their 99.9th percentiles; the direction is
-kept. `scripts/terrain.mjs` (called by `scripts/downscale.mjs`, rebuilt only when `data/static` changes) writes the tiles
+kept. **Rain: off since 15 Dec 2026 (owner)**, after a test against the 6- and 12-h rain amounts of the SYNOP reports
+(2,235 stations, mostly Europe and East and Southeast Asia, 00 UTC runs of 20 Nov–12 Dec 2026, lead days 1–2, 316 thousand pairs):
+the elevation factor made the error on ln(R + 0.2) significantly larger (station bootstrap, 95 % +0.0004..+0.010) and the CSI
+no better; where the station stands above the 0.25° cell ECMWF was already too wet (sum ratio 1.2) and the factor took it to
+1.6 with more false alarms. The 9-km rain is the ECMWF value interpolated, as at 28 km; retest in a rainy season before any use.
+`scripts/terrain.mjs` (called by `scripts/downscale.mjs`, rebuilt only when `data/static` changes) writes the tiles
 `ds/z/` (Δz, slope east and north, curvature) and `ds/z.json`; the page loads only the tiles in view at zoom 5 and closer.
 SEA-HAF found the MicroMet wind adjustment changed nothing measurable at its SYNOP stations; the METAR logs (`wx/`) are where
 the temperature and wind detail can be tested here. The intercept (the model's

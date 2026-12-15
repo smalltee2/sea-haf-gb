@@ -23,6 +23,8 @@ Global PM2.5 map: vanilla JS + Leaflet page (`index.html`), Node 22 pipeline (`s
    same test. The weather (ECMWF IFS: the rain, temperature and wind layers from open data, the place panel from Open-Meteo, owner
    14 Dec 2026) is shown raw too. Measured corrections of PM2.5 and the weather (owner, 14 Dec 2026: correct all of it) come only
    from fits on the logs (`pairs/`, and the METAR logs `wx/` of `scripts/wxobs.mjs`) that pass a held-out test; until then raw.
+   The 9-km rain terrain factor is off (owner, 15 Dec 2026: SYNOP test 20 Nov–12 Dec, ln error significantly worse, CSI no
+   better; `WXT.rain` in index.html): switch it on only after a rainy-season retest passes and the owner agrees.
    The two-layer method (`scripts/held.mjs`, owner requests 14 Dec 2026: Layer 1 the speciated base, weights only from its
    leave-one-region-out test; Layer 2 species-aware HELD) runs as a shadow test only (`scripts/held_shadow.mjs`,
    `data/held_score.json`, day sums in `held/` on the history branch; offline `scripts/hindcast_held.mjs`): nothing on the page
