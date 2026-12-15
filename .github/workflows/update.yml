@@ -63,6 +63,11 @@ jobs:
         timeout-minutes: 5
         continue-on-error: true
         run: node scripts/wxobs.mjs
+      # official tropical-cyclone forecast tracks of JTWC and NHC (scripts/storms.mjs, owner 15 Dec 2026), as issued, into latest.json "storms"
+      - name: Storm tracks
+        timeout-minutes: 4
+        continue-on-error: true
+        run: node scripts/storms.mjs
       - name: OpenAQ stations
         timeout-minutes: 5
         env:

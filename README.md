@@ -73,12 +73,22 @@ new ECMWF run are loaded in place, keeping the hour chosen, the place panel and 
 Each cell is one byte, `round(8·√PM)` (255 = missing), deflated. The error is at most half a step: ±0.06 µg/m³ at 1 µg/m³,
 ±0.6 at 100.
 
+- **Storm tracks (owner, 15 Dec 2026: the official forecast tracks):** Layers → Storm tracks (on by default). Each hour
+  `scripts/storms.mjs` reads the warnings of the Joint Typhoon Warning Center (JTWC: western North Pacific, North Indian Ocean,
+  southern hemisphere; the RSS feed and each warning's `.tcw` file) and of the National Hurricane Center (NHC with the Central
+  Pacific Hurricane Center: Atlantic, eastern and central Pacific; `CurrentStorms.json` and the forecast/advisory text); NHC is
+  used where both have a storm. The map draws them as issued: the past track (JTWC's own; for NHC the positions of its
+  advisories, kept 14 days), the forecast positions to 5 days (dashed), each point coloured by its 1-min sustained wind on the
+  Saffir–Simpson scale, and the largest radius of 34-kt winds at the warning position. Nothing is computed or changed by us;
+  national services (in Thailand the TMD, which follows the 10-min winds of RSMC Tokyo) may differ in wind and category. A
+  source that fails keeps its last warnings while they are under 24 h old. The tracks ride in `latest.json` (a few kB).
+
 ## Pipeline
 
 `.github/workflows/update.yml` runs every hour (Node 22, no dependencies):
 
 1. `scripts/geos_global.mjs` builds the newest complete 00 UTC run once (it is skipped while that run is already built);
-2. `scripts/stations.mjs` fetches the OpenAQ latest values (secret `OPENAQ_API_KEY`), and `scripts/pairs.mjs` logs them beside the model (below);
+2. `scripts/storms.mjs` reads the official storm tracks (JTWC, NHC) into `latest.json`; `scripts/stations.mjs` fetches the OpenAQ latest values (secret `OPENAQ_API_KEY`), and `scripts/pairs.mjs` logs them beside the model (below);
 3. the site (`index.html` + `data/`) is deployed to the Cloudflare Pages project `sea-haf-gb` (secrets `CLOUDFLARE_API_TOKEN`,
    `CLOUDFLARE_ACCOUNT_ID`). `data/` is carried between runs in the Actions cache and is not committed.
 
@@ -181,6 +191,8 @@ The raw model stays the forecast on the page until the logged leave-station-out 
 
 - GEOS-FP: NASA Global Modeling and Assimilation Office (GMAO), https://gmao.gsfc.nasa.gov/GMAO_products/
 - OpenAQ: https://openaq.org (data under the licences of the original providers)
+- Storm tracks: Joint Typhoon Warning Center (US Navy / US Air Force) and NOAA National Hurricane Center / Central Pacific
+  Hurricane Center (US government works, public domain)
 - GHS-POP R2023A: European Commission, Joint Research Centre (CC BY 4.0); ETOPO 2022: NOAA NCEI; VIIRS Black Marble: NASA (GIBS)
 - Base map: Esri World Light/Dark Gray Canvas (© Esri, HERE, Garmin, © OpenStreetMap contributors); "Satellite": Esri World Imagery
   (© Esri, Maxar, Earthstar Geographics) with Esri World Boundaries and Places; Leaflet

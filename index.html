@@ -33,6 +33,8 @@ a{color:var(--accent)}
 .leaflet-control-attribution{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100vw;font-size:10.5px;background:var(--surface)!important;color:var(--muted)}
 .leaflet-control-attribution a{color:var(--accent)}
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--solid);color:var(--ink)}
+.tcLbl{background:var(--solid);color:var(--ink);border:1px solid var(--line);font-weight:600;font-size:12px;padding:1px 6px;box-shadow:none}
+.tcLbl::before{display:none}
 .st{width:14px;height:14px;border-radius:50%;border:2px solid #0f1b2a;box-shadow:0 0 0 1px #fff}
 /* frosted surfaces */
 .hud{background:var(--surface);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);border:1px solid var(--line);box-shadow:var(--shadow),inset 0 1px 0 var(--hl)}
@@ -317,6 +319,8 @@ table.aqi i{display:inline-block;width:12px;height:12px;border-radius:3px;vertic
   <div class="row"><input type="range" id="op" min="30" max="95" step="1" style="flex:1"><span class="tnum small" id="opV" style="width:38px;text-align:right"></span></div>
   <h3 id="stH"></h3>
   <div class="row"><span class="small" id="stLbl"></span><button class="switch" id="stSw" role="switch" type="button" aria-checked="true"></button></div>
+  <h3 id="tcH"></h3>
+  <div class="row"><span class="small" id="tcLbl"></span><button class="switch" id="tcSw" role="switch" type="button" aria-checked="true"></button></div>
   <div class="m-only">
     <h3 id="dispT"></h3>
     <div class="row"><button class="btn tnum" id="btnTz2" type="button"></button><button class="btn" id="btnTheme2" type="button"></button></div>
@@ -450,7 +454,7 @@ const LOC = () => (LANG === 'th' ? 'th-TH' : 'en-GB');
 // this browser only (rounded to 0.001°)
 const H = { view: null, place: store.get('gb.hplace') === 'mine' ? 'mine' : 'loc', loc: (() => { try { const o = JSON.parse(store.get('gb.loc') || 'null'); return o && Number.isFinite(o.lat) && Number.isFinite(o.lng) ? o : null; } catch (e) { return null; } })(), key: '', pr: null, gen: 0, locBusy: false, locErr: false };
 const S = { L: null, step: 0, maps: new Map(), tiles: new Map(), stRegions: new Map(), res: ['auto', '55', '28', '9'].includes(store.get('gb.grid')) ? store.get('gb.grid') : 'auto', dsOK: false, ntiles: new Map(), xtiles: new Map(), dimg: new Map(), ds: null, ztiles: new Map(), zm: null, wkey: 0, wxd: null,
-  cur: null, sel: null, here: null, playing: null, speed: 1, tz: store.get('gb.tz') === 'utc' ? 'utc' : 'local', stOn: store.get('gb.st') !== '0',
+  cur: null, sel: null, here: null, playing: null, speed: 1, tz: store.get('gb.tz') === 'utc' ? 'utc' : 'local', stOn: store.get('gb.st') !== '0', tcOn: store.get('gb.tc') !== '0',
   op: Math.min(95, Math.max(30, +(store.get('gb.op') || 68))), lay: ['rain', 'temp', 'wind'].includes(store.get('gb.lay')) ? store.get('gb.lay') : 'pm', bm: store.get('gb.bm') === 'sat' ? 'sat' : 'map', wmaps: new Map(), wimg: new Map(), wcur: null, ser: null, serState: 'none', unit: store.get('gb.unit') === 'ug' ? 'ug' : 'aqi' };
 const TZ = () => (S.tz === 'utc' ? 'UTC' : undefined);
 const browserUTC = new Date().getTimezoneOffset() === 0 && new Date(2026, 6, 1).getTimezoneOffset() === 0;
@@ -908,6 +912,58 @@ async function drawLines() {
 }
 map.on('zoomend', drawLines); drawLines();
 let pin = null;
+// ---- official tropical-cyclone tracks (owner, 15 Dec 2026: the official forecast tracks; scripts/storms.mjs): JTWC (western
+// Pacific, Indian Ocean, southern hemisphere) and NHC (Atlantic, eastern and central Pacific), drawn as issued, never changed.
+// Past track solid, forecast dashed, points coloured by the 1-min sustained wind (Saffir–Simpson), the circle of 34-kt winds
+// (its largest quadrant radius) at the warning position. Part of latest.json: no extra request
+map.createPane('storms').style.zIndex = 440;
+const tcLayer = L.layerGroup().addTo(map);
+const TC_CAT = [[137, 5, '#ff6060'], [113, 4, '#ff8f20'], [96, 3, '#ffc140'], [83, 2, '#ffe775'], [64, 1, '#ffffcc'], [34, 0, '#00faf4'], [-1, -1, '#5ebaff']];
+const tcCat = kt => TC_CAT.find(c => (kt == null ? -1 : kt) > c[0] - (c[1] === -1 ? 0 : 1)) || TC_CAT[TC_CAT.length - 1];
+const tcKind = kt => { const c = tcCat(kt)[1]; return kt == null ? T('Position', 'ตำแหน่ง') : c >= 1 ? T(`Category ${c}`, `ระดับ ${c}`) + (c >= 3 ? T(' (major)', ' (รุนแรง)') : '')
+  : c === 0 ? T('Tropical storm', 'พายุโซนร้อน') : T('Tropical depression', 'พายุดีเปรสชัน'); };
+const TC_NOTE = { 'EXTRATROPICAL': ['extratropical', 'กลายเป็นพายุนอกเขตร้อน'], 'BECOMING EXTRATROPICAL': ['becoming extratropical', 'กำลังกลายเป็นพายุนอกเขตร้อน'],
+  'POST-TROP/EXTRATROP': ['post-tropical / extratropical', 'หลังพายุเขตร้อน / นอกเขตร้อน'], 'SUBTROPICAL': ['subtropical', 'กลายเป็นพายุกึ่งเขตร้อน'],
+  'BECOMING SUBTROPICAL': ['becoming subtropical', 'กำลังกลายเป็นพายุกึ่งเขตร้อน'], 'INLAND': ['inland', 'อยู่บนบก'], 'OVER WATER': ['over water', 'อยู่เหนือทะเล'],
+  'DISSIPATED': ['dissipated', 'สลายตัว'], 'DISSIPATING': ['dissipating', 'กำลังสลายตัว'], 'DISSIPATED AS A SIGNIFICANT TROPICAL CYCLONE OVER WATER': ['dissipated over water', 'สลายตัวเหนือทะเล'],
+  'DISSIPATED AS A SIGNIFICANT TROPICAL CYCLONE OVER LAND': ['dissipated over land', 'สลายตัวบนบก'], 'POST-TROP/REMNT LOW': ['remnant low', 'เหลือเป็นหย่อมความกดอากาศต่ำ'] };
+const tcNote = n => (!n ? '' : TC_NOTE[n] ? T(...TC_NOTE[n]) : n.toLowerCase());
+function tcPopup(s, p, past) {
+  const kt = p[3], lead = Math.round((p[0] - s.fc[0][0]) / 3600e3);
+  return `<b>${s.name || s.num} (${s.num})</b> · ${tcKind(kt)}<br>` +
+    (past ? T('Observed', 'ตำแหน่งที่ผ่านมา') : lead === 0 ? T('Position at the warning', 'ตำแหน่ง ณ เวลาออกคำเตือน') : T(`Forecast +${lead} h`, `พยากรณ์ +${lead} ชม.`)) + ` · ${fmtT(p[0])}<br>` +
+    (kt != null ? T(`Max sustained wind (1-min) ${kt} kt (${Math.round(kt * 1.852)} km/h)`, `ลมแรงสูงสุดใกล้ศูนย์กลาง (เฉลี่ย 1 นาที) ${kt} นอต (${Math.round(kt * 1.852)} กม./ชม.)`) + '<br>' : '') +
+    (!past && p[4] ? T(`Gale-force winds (34 kt) up to ${Math.round(p[4] * 1.852)} km from the centre`, `ลมแรงตั้งแต่ 34 นอต ไกลจากศูนย์กลางได้ถึง ${Math.round(p[4] * 1.852)} กม.`) + '<br>' : '') +
+    (!past && p[5] ? tcNote(p[5]) + '<br>' : '') +
+    `<small>${s.agency} ${T(`warning ${s.adv}, issued`, `คำเตือนฉบับที่ ${s.adv} ออกเมื่อ`)} ${fmtT(s.issued)}. ` +
+    T('The official forecast as issued; for warnings where you are, follow your national weather service.', 'เส้นทางพยากรณ์ทางการตามที่ออก สำหรับคำเตือนในพื้นที่ของคุณ ให้ติดตามหน่วยงานอุตุนิยมวิทยาของประเทศ (ประเทศไทย: กรมอุตุนิยมวิทยา)') + '</small>';
+}
+function drawStorms() {
+  tcLayer.clearLayers(); const tc = S.L && S.L.storms, list = (tc && tc.list) || [];
+  if (S.tcAttr) { map.attributionControl.removeAttribution(S.tcAttr); S.tcAttr = null; }
+  if (!S.tcOn || !list.length) return;
+  S.tcAttr = 'Storms: <a href="https://www.metoc.navy.mil/jtwc/jtwc.html">JTWC</a>, <a href="https://www.nhc.noaa.gov">NHC</a>'; map.attributionControl.addAttribution(S.tcAttr);
+  const dark = isDark() || SAT(), pastC = dark ? '#dfe7ef' : '#4a5a6b', fcC = dark ? '#ffd0d0' : '#b3261e', o = { pane: 'storms' };
+  for (const s of list) {
+    // longitudes made continuous along the track (a storm may cross the date line), then drawn on three copies of the world
+    const all = [...s.past.map(p => [p, true]), ...s.fc.map(p => [p, false])]; let prev = null;
+    for (const a of all) { let lon = a[0][2]; if (prev != null) while (lon - prev > 180) lon -= 360; while (prev != null && prev - lon > 180) lon += 360; a[2] = lon; prev = lon; }
+    const pp = all.filter(a => a[1]), ff = all.filter(a => !a[1]);
+    for (const off of [-360, 0, 360]) {
+      const ll = a => [a[0][1], a[2] + off];
+      if (pp.length) L.polyline([...pp.map(ll), ll(ff[0])], { ...o, color: pastC, weight: 2, opacity: 0.85, interactive: false }).addTo(tcLayer);
+      L.polyline(ff.map(ll), { ...o, color: fcC, weight: 2.5, dashArray: '6 5', opacity: 0.95, interactive: false }).addTo(tcLayer);
+      const c0 = ff[0][0]; if (c0[4]) L.circle(ll(ff[0]), { ...o, radius: c0[4] * 1852, color: fcC, weight: 1, opacity: 0.6, fillColor: fcC, fillOpacity: 0.08, interactive: false }).addTo(tcLayer);
+      for (const a of all) { const p = a[0], first = a === ff[0];
+        if (a[1] && map.getZoom() < 4 && p !== pp[pp.length - 1] && pp.indexOf(a) % 4) continue;   // the past track thinned at world view
+        L.circleMarker(ll(a), { ...o, radius: first ? 7 : a[1] ? 3 : 5, color: '#0f1b2a', weight: first ? 2 : 1, fillColor: tcCat(p[3])[2], fillOpacity: 1 })
+          .bindPopup(() => tcPopup(s, p, a[1])).addTo(tcLayer); }
+      L.tooltip({ permanent: true, direction: 'right', offset: [10, 0], className: 'tcLbl', pane: 'storms', interactive: false })
+        .setLatLng(ll(ff[0])).setContent(`${s.name || s.num} · ${ff[0][0][3]} kt`).addTo(tcLayer);
+    }
+  }
+}
+map.on('zoomend', () => { if (S.L && S.L.storms && S.L.storms.list.length) drawStorms(); });
 // ---- stations: region files of 30°, loaded once each; on the map at zoom 5 and closer
 const stLayer = L.layerGroup().addTo(map);
 const stRegion = k => { if (!S.stRegions.has(k)) S.stRegions.set(k, fetch('st/' + k + '.json').then(r => (r.ok ? r.json() : [])).catch(() => [])); return S.stRegions.get(k); };
@@ -953,7 +1009,7 @@ function applyTheme() {
   // the colours of the layer depend on the theme: redraw the maps held, drop the detail images
   buildLUT(); S.dimg.clear(); if (grid._c) grid._c.style.opacity = opNow();
   for (const [k, pr] of S.maps) pr.then(o => { o.img = imageOf(o.codes); if (k === S.step) { grid.img = o.img; grid.draw(); } }).catch(() => {});
-  LINES.on = null; drawLines();
+  LINES.on = null; drawLines(); drawStorms();
   document.querySelector('meta[name=theme-color]').content = isDark() ? '#0b1017' : '#eef1f4';
   utilTexts(); if (!$('drawer').hidden) renderDrawer();
 }
@@ -1308,7 +1364,7 @@ function setBm(v) {
   const was = S.bm; S.bm = v; store.set('gb.bm', v); for (const b of $('bmRow').children) b.setAttribute('aria-pressed', String(b.dataset.bm === v));
   if (was === v) return; base.setUrl(esriUrl('Base')); ref.setUrl(esriUrl('Reference'));
   if (v === 'sat') map.attributionControl.addAttribution(SAT_CREDIT); else map.attributionControl.removeAttribution(SAT_CREDIT);
-  LINES.on = null; drawLines();
+  LINES.on = null; drawLines(); drawStorms();
 }
 for (const b of $('bmRow').children) b.onclick = () => setBm(b.dataset.bm);
 // grid: 55 km (the whole map), 28 km (GEOS-FP's own cells) or 9 km (downscaling, test); the detail shows at zoom 5 and closer
@@ -1344,6 +1400,7 @@ async function resNote() {
   el.textContent = t; el.hidden = !t;
 }
 $('op').oninput = e => { S.op = +e.target.value; store.set('gb.op', S.op); $('opV').textContent = S.op + '%'; if (grid._c) grid._c.style.opacity = opNow(); };
+$('tcSw').onclick = () => { S.tcOn = !S.tcOn; store.set('gb.tc', S.tcOn ? '1' : '0'); $('tcSw').setAttribute('aria-checked', String(S.tcOn)); drawStorms(); };
 $('stSw').onclick = () => { S.stOn = !S.stOn; store.set('gb.st', S.stOn ? '1' : '0'); $('stSw').setAttribute('aria-checked', String(S.stOn)); drawStations(); };
 // ---- hover probe (mouse only; the 55-km map shown, no fetch)
 const fine = matchMedia('(hover: hover) and (pointer: fine)');
@@ -1427,6 +1484,8 @@ function texts() {
   $('stH').textContent = T('OpenAQ stations', 'สถานี OpenAQ');
   const st = S.L && S.L.stations; $('stLbl').textContent = (st ? T(`${st.n} stations`, `${st.n} สถานี`) + ' · ' : '') + T('at zoom 5 and closer; one per cluster until zoom 9', 'แสดงเมื่อซูมระดับ 5 ขึ้นไป จุดที่อยู่ชิดกันรวมเป็นจุดเดียวจนถึงระดับ 9');
   $('stSw').setAttribute('aria-label', T('Show OpenAQ stations', 'แสดงสถานี OpenAQ'));
+  $('tcH').textContent = T('Storm tracks', 'เส้นทางพายุ'); $('tcSw').setAttribute('aria-label', T('Show official storm tracks', 'แสดงเส้นทางพายุทางการ'));
+  { const tl = (S.L && S.L.storms && S.L.storms.list) || []; $('tcLbl').textContent = (tl.length ? T(`${tl.length} active: `, `มีพายุ ${tl.length} ลูก: `) + tl.map(s => s.name || s.num).join(', ') : T('No active tropical cyclone', 'ขณะนี้ไม่มีพายุหมุนเขตร้อน')) + ' · ' + T('official forecasts of JTWC and NHC', 'พยากรณ์ทางการของ JTWC และ NHC'); }
   $('dispT').textContent = T('Display', 'การแสดงผล');
   const sh = stepH(); $('prev').textContent = T(`‹ ${sh}h`, `‹ ${sh} ชม.`); $('next').textContent = T(`${sh}h ›`, `${sh} ชม. ›`);
   $('prev').setAttribute('aria-label', T(`${sh} hour${sh > 1 ? 's' : ''} earlier`, `ย้อน ${sh} ชม.`)); $('next').setAttribute('aria-label', T(`${sh} hour${sh > 1 ? 's' : ''} later`, `ถัดไป ${sh} ชม.`));
@@ -1591,7 +1650,8 @@ async function refresh(auto = false) {
     const r = await fetch('latest.json?ts=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); const L = await r.json();
     if (!L.model) { if (!auto) toast(T('No forecast yet.', 'ยังไม่มีข้อมูลพยากรณ์')); return; }
     const old = S.L && S.L.model, newRun = !old || old.run !== L.model.run || old.built !== L.model.built, newSt = !S.L || !S.L.stations || !L.stations || S.L.stations.built !== L.stations.built;
-    S.L = L;
+    const newTc = !S.L || !S.L.storms || !L.storms || S.L.storms.built !== L.storms.built;
+    S.L = L; if (newTc) { drawStorms(); texts(); }
     if (newRun) { for (const k of ['maps', 'tiles', 'ntiles', 'xtiles', 'dimg']) S[k].clear(); S.ds = null; checkDs(); $('slider').max = L.model.times.length - 1; dayTabs(); }
     if (newSt) S.stRegions.clear();
     if (!L.wx || !S.wxRun || S.wxRun !== L.wx.run) { S.wmaps.clear(); S.wimg.clear(); } S.wxRun = L.wx && L.wx.run;
@@ -1631,7 +1691,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 window.addEventListener('online', () => autoCheck());
 // ---- start: latest.json (a few kB) and the map of the hour shown (+ the next one); nothing else until asked
 (async () => {
-  $('op').value = S.op; $('opV').textContent = S.op + '%'; $('stSw').setAttribute('aria-checked', String(S.stOn));
+  $('op').value = S.op; $('opV').textContent = S.op + '%'; $('stSw').setAttribute('aria-checked', String(S.stOn)); $('tcSw').setAttribute('aria-checked', String(S.tcOn));
   for (const b of $('resRow').children) b.setAttribute('aria-pressed', String(b.dataset.res === S.res));
   $('btnWorld').hidden = atWorld(); $('speed').textContent = '1×';
   if (!store.get('gb.hint')) $('hint').hidden = false;
@@ -1639,7 +1699,7 @@ window.addEventListener('online', () => autoCheck());
   try { const r = await fetch('latest.json?ts=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); S.L = await r.json(); S.wxRun = S.wxShown = S.L.wx && S.L.wx.run; }
   catch (e) { S.loadFailed = true; $('when').textContent = T('The forecast could not be loaded.', 'โหลดข้อมูลพยากรณ์ไม่สำเร็จ'); renderHome(); return; }
   if (!S.L.model) { $('when').textContent = T('No forecast yet.', 'ยังไม่มีข้อมูลพยากรณ์'); texts(); return; }
-  $('slider').max = S.L.model.times.length - 1; texts(); dayTabs(); await setStep(nearestStep(S.L.model.times)); drawStations(); setRes(S.res); checkDs(); dockH(); lockWorld(); renderHome();
+  $('slider').max = S.L.model.times.length - 1; texts(); dayTabs(); await setStep(nearestStep(S.L.model.times)); drawStations(); drawStorms(); setRes(S.res); checkDs(); dockH(); lockWorld(); renderHome();
 })();
 </script>
 </body>
