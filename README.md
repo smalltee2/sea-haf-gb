@@ -194,6 +194,11 @@ The pieces:
   total to `data/held_score.json` (not published), with the gate of rule 6. It also logs the Layer-1 training rows (the
   station values at 00/06/12/18 UTC with the run and its group fractions, `data/held/sprows-*.json.gz`, 21 days) and refits
   Layer 1 once a day on the last 14 whole days (`data/held/species.json`, also copied to `held/` on the history branch).
+- `scripts/kalman_replay.mjs` (offline, owner 15 Dec 2026) replays SEA-HAF's station Kalman bias (log-ratio bias, Q 0.02,
+  R 0.15, P0 0.5, restart after 48 h, fade with lead e-folding 48 h; constants copied, not fitted) from the pair logs, causally
+  (a run counts as issued at 12 UTC of its day; only later hours are scored), and scores raw against corrected by lead day and
+  region (bias, RMSE, hours above 37.5 caught, false-alarm ratio). The pair logs are all it needs, so nothing new is logged and
+  nothing on the page changes. Run: `node scripts/kalman_replay.mjs <folder of pairs-*.csv.gz>`.
 - `scripts/hindcast_held.mjs` is an offline hindcast (never touches `data/`): archived GEOS-FP 00 UTC 5-day runs (the server
   keeps about 16 days) and OpenAQ archive values (S3, no key), cached in `--work`, a box or `--global` (0.5° × 0.625°, every
   3 h). Causal lead days 1–5, hourly and 24-h, per region, for M0 (raw), P1_Nat, P1_Floor (Layer 1), P3_Eul, P3_Lag, P3_HELD,

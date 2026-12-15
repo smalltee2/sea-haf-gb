@@ -39,6 +39,9 @@ Global PM2.5 map: vanilla JS + Leaflet page (`index.html`), Node 22 pipeline (`s
    HELD leaving the station out passed worldwide on days 1–2 but failed in most regions (Europe more false alarms; East Asia,
    Southeast Asia and Africa fewer high hours caught). Decision: keep collecting the shadow scores for several weeks, then judge
    per region and lead day; any use would start with days 1–2 in the regions that pass, and goes to the owner first.
+   A station Kalman bias like SEA-HAF's (owner, 15 Dec 2026: collect the logs for it) is replayed offline from the pair logs
+   (`scripts/kalman_replay.mjs`, causal); backtest after about 2 weeks of logs (28 Dec 2026), nothing on the page until then and
+   the owner approves.
 6b. **Storm tracks are the official ones, shown as issued** (owner, 15 Dec 2026: "ใช้เส้นทางพยากรณ์ทางการ" rather than a tracker of
    our own on the ECMWF pressure): `scripts/storms.mjs` reads JTWC and NHC (public domain, no key) into `latest.json` "storms";
    the page draws them (`drawStorms`). Don't move, smooth, extend or re-rate them; a track of our own or another agency (JMA,
