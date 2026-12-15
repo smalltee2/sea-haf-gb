@@ -858,14 +858,16 @@ function windParticles() {
   const fw = Math.ceil(sz.x / d) + 1, fh = Math.ceil(sz.y / d) + 1, f = new Float32Array(fw * fh * 2).fill(NaN);
   for (let j = 0; j < fh; j++) for (let i = 0; i < fw; i++) { const ll = map.containerPointToLatLng([i * d, j * d]); if (Math.abs(ll.lat) > 85) continue; const w = wxAtMap(ll.lat, ll.lng); if (!w) continue; f[(j * fw + i) * 2] = w[0] * K; f[(j * fw + i) * 2 + 1] = -w[1] * K; }
   WP.f = f; WP.fw = fw;
-  const n = Math.min(4000, Math.round(sz.x * sz.y / 380)), spawn = p => { p.x = Math.random() * sz.x; p.y = Math.random() * sz.y; p.age = Math.floor(Math.random() * 80); p.max = 50 + Math.floor(Math.random() * 60); return p; };
+  const n = Math.min(2500, Math.round(sz.x * sz.y / 700)), spawn = p => { p.x = Math.random() * sz.x; p.y = Math.random() * sz.y; p.age = Math.floor(Math.random() * 80); p.max = 50 + Math.floor(Math.random() * 60); return p; };
   WP.parts = Array.from({ length: n }, () => spawn({}));
   const at = (x, y) => { const i = Math.floor(x / d), j = Math.floor(y / d); if (i < 0 || j < 0 || i >= fw - 1 || j >= fh - 1) return null; const fx = x / d - i, fy = y / d - j, o = (j * fw + i) * 2, o2 = o + fw * 2;
     const g = k => (f[o + k] * (1 - fx) + f[o + 2 + k] * fx) * (1 - fy) + (f[o2 + k] * (1 - fx) + f[o2 + 2 + k] * fx) * fy, u = g(0), v = g(1); return Number.isFinite(u) && Number.isFinite(v) ? [u, v] : null; };
   const ctx = c.getContext('2d');
   const frame = () => {
-    ctx.globalCompositeOperation = 'destination-in'; ctx.fillStyle = 'rgba(0,0,0,0.9)'; ctx.fillRect(0, 0, sz.x, sz.y); ctx.globalCompositeOperation = 'source-over';
-    ctx.strokeStyle = isDark() || SAT() ? 'rgba(255,255,255,.8)' : 'rgba(20,32,44,.3)'; ctx.lineWidth = 1;   // dark lines on the pale light-theme colours, white on the dark theme ctx.beginPath();
+    ctx.globalCompositeOperation = 'destination-in'; ctx.fillStyle = 'rgba(0,0,0,0.96)'; ctx.fillRect(0, 0, sz.x, sz.y); ctx.globalCompositeOperation = 'source-over';
+    // dark lines on the pale light-theme colours, white on the dark theme; a new path every frame (only this frame's steps are drawn,
+    // the fading canvas keeps the trails)
+    ctx.strokeStyle = isDark() || SAT() ? 'rgba(255,255,255,.85)' : 'rgba(20,32,44,.6)'; ctx.lineWidth = 1.2; ctx.beginPath();
     for (const p of WP.parts) { const v = at(p.x, p.y); if (!v || ++p.age > p.max) { spawn(p); p.age = 0; continue; } ctx.moveTo(p.x, p.y); p.x += v[0]; p.y += v[1]; ctx.lineTo(p.x, p.y); }
     ctx.stroke(); WP.raf = requestAnimationFrame(frame);
   };
