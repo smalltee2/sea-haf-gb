@@ -1,4 +1,4 @@
-// The global grid of SEA-HAF GB and its compact files. Shared by the builder (scripts/geos_global.mjs) and the tests; the page
+// The global grid of FAH Global and its compact files. Shared by the builder (scripts/geos_global.mjs) and the tests; the page
 // (index.html) has its own copy of decode(), tileOf() and tileCells(), checked against this file by scripts/grid.test.mjs.
 //
 // Grid: GEOS-FP's 0.25° × 0.3125° grid read with a stride of 2 in both directions (opendap hyperslab [0:2:720][0:2:1151]):

@@ -1,4 +1,4 @@
-// NASA GEOS-FP aerosol forecast over the whole globe, surface PM2.5, for SEA-HAF GB (phase 1: the raw model, no correction).
+// NASA GEOS-FP aerosol forecast over the whole globe, surface PM2.5, for FAH Global (phase 1: the raw model, no correction).
 // Source: the public OPeNDAP (GrADS Data Server) of NASA NCCS, no key:
 //   https://opendap.nccs.nasa.gov/dods/GEOS-5/fp/0.25_deg/fcast/inst1_2d_hwl_Nx/inst1_2d_hwl_Nx.<YYYYMMDD>_00
 // Hourly values (owner, 14 Dec 2026: hourly instead of the 3-h means of tavg3_2d_aer_Nx, the same model and grid): the

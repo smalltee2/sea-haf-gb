@@ -1,4 +1,9 @@
-# SEA-HAF Global (sea-haf-gb)
+# FAH Global (sea-haf-gb)
+
+**FAH** (Thai ฟ้า, sky): **F**orecast of **A**ir quality, **H**ourly, a global hourly PM2.5 forecast (named by the owner on
+15 Dec 2026; until then "SEA-HAF Global"). "SEA" (Southeast Asia) did not fit a world map, and "HAF" (Hybrid Air-quality
+Forecast) would claim corrections this system does not make yet: its values are the raw model. The repository, the
+Cloudflare Pages project and the address (https://sea-haf-gb.pages.dev) keep the old name for now.
 
 A light global PM2.5 map: the newest **NASA GEOS-FP** 5-day forecast of surface PM2.5 on one page, plus the latest
 **OpenAQ** station values. It is the world-wide companion of [SEA-HAF](https://sea-haf.pages.dev), which covers mainland

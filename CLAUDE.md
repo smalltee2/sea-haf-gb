@@ -1,4 +1,7 @@
-# SEA-HAF Global (sea-haf-gb) — project rules
+# FAH Global (sea-haf-gb) — project rules
+
+Name (owner, 15 Dec 2026): **FAH Global**, "Forecast of Air quality, Hourly" (ฟ้า), formerly SEA-HAF Global. Don't call it
+hybrid while its values are the raw model. Repository, Pages project and address stay `sea-haf-gb` for now.
 
 Global PM2.5 map: vanilla JS + Leaflet page (`index.html`), Node 22 pipeline (`scripts/*.mjs`, no dependencies; one Python step,
 `scripts/ecmwf_global.py`, for the ECMWF GRIB of the rain, temperature and wind layers) run hourly by

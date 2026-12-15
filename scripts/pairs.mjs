@@ -1,4 +1,4 @@
-// Model-station pairs for the scores of SEA-HAF GB: every new OpenAQ value of the hour beside the GEOS-FP value of the same
+// Model-station pairs for the scores of FAH Global: every new OpenAQ value of the hour beside the GEOS-FP value of the same
 // cell and time in each kept run (data/arch/<run>/, written by geos_global.mjs), by lead day.
 //
 // Matching: an OpenAQ time is taken as the end of its hour, so the value stands for t - 30 min. Hourly runs (from 14 Dec 2026,

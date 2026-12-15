@@ -1,4 +1,4 @@
-// The latest PM2.5 of every OpenAQ location in the world, in 30° × 30° region files, for SEA-HAF GB.
+// The latest PM2.5 of every OpenAQ location in the world, in 30° × 30° region files, for FAH Global.
 // One paged request (OpenAQ v3 /parameters/2/latest, key in the GitHub secret OPENAQ_API_KEY, never in a file). Values are as the
 // providers report them, not checked by us beyond a range and an age: the page says so. Some providers report 24-h means
 // (e.g. OpenAQ's copies of Thailand's Air4Thai) rather than hourly values.
