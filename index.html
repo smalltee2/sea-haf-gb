@@ -340,7 +340,7 @@ table.aqi i{display:inline-block;width:11px;height:11px;border-radius:3px;vertic
   <div class="rctrl">
     <div class="zoom hud"><button id="zIn" type="button">+</button><button id="zOut" type="button">−</button></div>
     <button class="ib pill" id="btnWorld" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 4 6 4 9s-1 6-4 9M12 3c-3 3-4 6-4 9s1 6 4 9"/></svg><span id="worldT"></span></button>
-    <button class="ib pill" id="btnLayers" type="button" aria-expanded="false" aria-controls="pop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5"/></svg><span id="layersT"></span><span class="badge tnum" id="resBadge"></span></button>
+    <button class="ib pill" id="btnLayers" type="button" aria-expanded="false" aria-controls="pop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.2" fill="var(--bg)"/><circle cx="15" cy="17" r="2.2" fill="var(--bg)"/></svg><span id="layersT"></span><span class="badge tnum" id="resBadge"></span></button>
   </div>
 </div>
 
@@ -350,10 +350,7 @@ table.aqi i{display:inline-block;width:11px;height:11px;border-radius:3px;vertic
   <p class="small muted" id="rankNote" style="margin:8px 0 0"></p>
 </div>
 
-<div class="pop solid" id="pop" hidden role="dialog" aria-labelledby="popT">
-  <h3 id="layT"></h3>
-  <div class="seg" id="layRow" role="group"><button type="button" data-lay="pm" aria-pressed="false"></button><button type="button" data-lay="rain" aria-pressed="false"></button><button type="button" data-lay="temp" aria-pressed="false"></button><button type="button" data-lay="wind" aria-pressed="false"></button></div>
-  <p class="small muted" id="layNote" style="margin:6px 0 0"></p>
+<div class="pop solid" id="pop" hidden role="dialog" aria-labelledby="bmT">
   <h3 id="bmT"></h3>
   <div class="seg" id="bmRow" role="group"><button type="button" data-bm="map" aria-pressed="false"></button><button type="button" data-bm="sat" aria-pressed="false"></button></div>
   <h3 id="popT"></h3>
@@ -365,17 +362,13 @@ table.aqi i{display:inline-block;width:11px;height:11px;border-radius:3px;vertic
   <p class="small muted" id="resNote" style="margin:6px 0 0"></p>
   <h3 id="opT"></h3>
   <div class="row"><input type="range" id="op" min="30" max="95" step="1" style="flex:1"><span class="tnum small" id="opV" style="width:38px;text-align:right"></span></div>
-  <h3 id="stH"></h3>
-  <div class="row"><span class="small" id="stLbl"></span><button class="switch" id="stSw" role="switch" type="button" aria-checked="true"></button></div>
-  <h3 id="tcH"></h3>
-  <div class="row"><span class="small" id="tcLbl"></span><button class="switch" id="tcSw" role="switch" type="button" aria-checked="true"></button></div>
-  <h3 id="fiH"></h3>
-  <div class="row"><span class="small" id="fiLbl"></span><button class="switch" id="fiSw" role="switch" type="button" aria-checked="false"></button></div>
   <div class="m-only">
     <h3 id="dispT"></h3>
     <div class="row"><button class="btn tnum" id="btnTz2" type="button"></button><button class="btn" id="btnTheme2" type="button"></button></div>
   </div>
-  <p class="small muted" id="popFoot" style="margin:12px 0 0;padding-top:8px;border-top:1px solid var(--line)"></p>
+  <p class="small muted" id="layNote" hidden style="margin:10px 0 0"></p>
+  <p class="small muted" id="ovNote" style="margin:8px 0 0"></p>
+  <p class="small muted" id="popFoot" style="margin:10px 0 0;padding-top:8px;border-top:1px solid var(--line)"></p>
 </div>
 
 <div class="toast solid" id="toast" role="status" aria-live="polite"></div>
@@ -1584,9 +1577,11 @@ function regList() {
 }
 // layer: PM2.5 (GEOS-FP), rain or temperature (ECMWF IFS)
 function layNote() {
-  const w = WX0(); $('layNote').textContent = S.lay === 'pm' ? '' : !w ? T('No ECMWF run yet.', 'ยังไม่มีข้อมูลรอบ ECMWF') :
+  const w = WX0(), el = $('layNote');
+  const txt = S.lay === 'pm' ? '' : !w ? T('No ECMWF run yet.', 'ยังไม่มีข้อมูลรอบ ECMWF') :
     T(`ECMWF IFS HRES open data, run ${w.run.slice(6, 8)}/${w.run.slice(4, 6)} ${w.run.slice(8)} UTC, 0.25° (about 28 km), every 3 h to 6 days: ${S.lay === 'wind' ? (w.wind ? 'wind at 10 m, interpolated to the hour shown; the moving lines are carried by it' : 'no wind in this run yet') : S.lay === 'temp' ? 'temperature at 2 m, interpolated to the hour shown' : 'rain, the mean rate of the 3 hours holding the hour shown'}. Raw model. The place panel has the hourly 9-km values.`,
       `ECMWF IFS HRES open data รอบ ${w.run.slice(6, 8)}/${w.run.slice(4, 6)} ${w.run.slice(8)} UTC กริด 0.25° (ราว 28 กม.) ทุก 3 ชม. ถึง 6 วัน: ${S.lay === 'wind' ? (w.wind ? 'ลมที่ 10 ม. ประมาณค่าเป็นรายชั่วโมงที่แสดง เส้นที่เคลื่อนไหวไหลไปตามลม' : 'รอบนี้ยังไม่มีข้อมูลลม') : S.lay === 'temp' ? 'อุณหภูมิที่ 2 ม. ประมาณค่าเป็นรายชั่วโมงที่แสดง' : 'ฝน อัตราเฉลี่ยของช่วง 3 ชม. ที่มีชั่วโมงที่แสดง'} เป็นค่าแบบจำลองดิบ ค่ารายชั่วโมง 9 กม. ดูได้ในแผงข้อมูลของแต่ละจุด`);
+  el.textContent = txt; el.hidden = !txt;
 }
 function syncRail() {
   for (const b of $('qRail').querySelectorAll('[data-qlay]')) b.setAttribute('aria-pressed', String(b.dataset.qlay === S.lay));
@@ -1595,10 +1590,9 @@ function syncRail() {
   $('qSt').setAttribute('aria-pressed', String(S.stOn));
 }
 function setLay(l) {
-  S.lay = l; store.set('gb.lay', l); for (const b of $('layRow').children) b.setAttribute('aria-pressed', String(b.dataset.lay === l));
+  S.lay = l; store.set('gb.lay', l);
   syncRail(); layNote(); resBadge(); resNote(); $('probe').hidden = true; setStep(S.step);
 }
-for (const b of $('layRow').children) b.onclick = () => setLay(b.dataset.lay);
 for (const b of $('qRail').querySelectorAll('[data-qlay]')) b.onclick = () => setLay(b.dataset.qlay);
 function setBm(v) {
   const was = S.bm; S.bm = v; store.set('gb.bm', v); for (const b of $('bmRow').children) b.setAttribute('aria-pressed', String(b.dataset.bm === v));
@@ -1614,7 +1608,7 @@ function setRes(r) {
   resNote(); if (r === '9' && (map.getZoom() >= 5 || !$('pop').hidden)) dsMeta().then(resNote); grid.draw();
   if (S.sel && !$('drawer').hidden) openPlace(S.sel);
 }
-const resBadge = () => { const r = RES(), w9 = r === '9' ? T(' 9 km*', ' 9 กม.*') : ''; $('resBadge').textContent = S.lay === 'rain' ? T('Rain', 'ฝน') + w9 : S.lay === 'temp' ? T('Temp.', 'อุณหภูมิ') + w9 : S.lay === 'wind' ? T('Wind', 'ลม') + w9 : r === '9' ? (S.dsOK ? T('9 km', '9 กม.') : T('9 km*', '9 กม.*')) : r + T(' km', ' กม.'); popFoot(); };
+const resBadge = () => { const r = RES(); $('resBadge').textContent = r === '9' ? (S.dsOK && S.lay === 'pm' ? T('9 km', '9 กม.') : T('9 km*', '9 กม.*')) : r + T(' km', ' กม.'); popFoot(); };
 map.on('zoomend', resBadge);
 for (const b of $('resRow').children) b.onclick = () => setRes(b.dataset.res);
 map.on('moveend', resNote);
@@ -1640,12 +1634,9 @@ async function resNote() {
   el.textContent = t; el.hidden = !t;
 }
 $('op').oninput = e => { S.op = +e.target.value; store.set('gb.op', S.op); $('opV').textContent = S.op + '%'; if (grid._c) grid._c.style.opacity = opNow(); };
-$('fiSw').onclick = () => { S.fiOn = !S.fiOn; store.set('gb.fi', S.fiOn ? '1' : '0'); $('fiSw').setAttribute('aria-checked', String(S.fiOn)); syncRail(); drawFires(); };
-$('tcSw').onclick = () => { S.tcOn = !S.tcOn; store.set('gb.tc', S.tcOn ? '1' : '0'); $('tcSw').setAttribute('aria-checked', String(S.tcOn)); syncRail(); drawStorms(); };
-$('stSw').onclick = () => { S.stOn = !S.stOn; store.set('gb.st', S.stOn ? '1' : '0'); $('stSw').setAttribute('aria-checked', String(S.stOn)); syncRail(); drawStations(); };
-$('qFi').onclick = () => $('fiSw').click();
-$('qTc').onclick = () => $('tcSw').click();
-$('qSt').onclick = () => $('stSw').click();
+$('qFi').onclick = () => { S.fiOn = !S.fiOn; store.set('gb.fi', S.fiOn ? '1' : '0'); syncRail(); drawFires(); };
+$('qTc').onclick = () => { S.tcOn = !S.tcOn; store.set('gb.tc', S.tcOn ? '1' : '0'); syncRail(); drawStorms(); };
+$('qSt').onclick = () => { S.stOn = !S.stOn; store.set('gb.st', S.stOn ? '1' : '0'); syncRail(); drawStations(); };
 // ---- hover probe (mouse only; the 55-km map shown, no fetch)
 const fine = matchMedia('(hover: hover) and (pointer: fine)');
 map.on('mousemove', e => {
@@ -1717,17 +1708,18 @@ function texts() {
   cityStrip();
   setDock($('dock').classList.contains('min'), true);
   $('btnRefresh').title = T('Reload the latest data', 'โหลดข้อมูลล่าสุดอีกครั้ง'); $('btnRefresh').setAttribute('aria-label', T('Refresh', 'รีเฟรช'));
-  $('layersT').textContent = T('Layers', 'ชั้นข้อมูล'); $('btnLayers').setAttribute('aria-label', T('Layers, regions and grid', 'ชั้นข้อมูล ภูมิภาค และกริด'));
-  $('qRail').setAttribute('aria-label', T('Quick map layers', 'ชั้นแผนที่ด่วน'));
+  $('layersT').textContent = T('Options', 'ตั้งค่า'); $('btnLayers').setAttribute('aria-label', T('Map options, regions and grid', 'ตั้งค่าแผนที่ ภูมิภาค และกริด'));
+  $('qRail').setAttribute('aria-label', T('Map layers and overlays', 'ชั้นแผนที่และข้อมูลซ้อน'));
   { const m = { pm: ['PM2.5', 'PM2.5'], wind: ['Wind', 'ลม'], rain: ['Rain', 'ฝน'], temp: ['Temp.', 'อุณหภูมิ'] };
     for (const b of $('qRail').querySelectorAll('[data-qlay]')) { const k = b.dataset.qlay, tx = T(...m[k]); b.querySelector('[data-qlbl]').textContent = tx; b.title = tx; b.setAttribute('aria-label', tx); } }
-  $('qFiT').textContent = T('Fires', 'ไฟป่า'); $('qFi').title = T('Active fires (NASA FIRMS 24 h)', 'จุดความร้อน (NASA FIRMS 24 ชม.)'); $('qFi').setAttribute('aria-label', $('qFi').title);
-  $('qTcT').textContent = T('Storms', 'พายุ'); $('qTc').title = T('Official storm tracks (JTWC / NHC)', 'เส้นทางพายุทางการ (JTWC / NHC)'); $('qTc').setAttribute('aria-label', $('qTc').title);
-  $('qStT').textContent = T('Stations', 'สถานี'); $('qSt').title = T('OpenAQ stations', 'สถานี OpenAQ'); $('qSt').setAttribute('aria-label', $('qSt').title);
-  syncRail();
-  $('layT').textContent = T('Map layer', 'ชั้นแผนที่'); $('layRow').setAttribute('aria-label', T('Map layer', 'ชั้นแผนที่'));
-  { const [a, b, c, d] = $('layRow').children; a.textContent = 'PM2.5'; b.textContent = T('Rain', 'ฝน'); c.textContent = T('Temp.', 'อุณหภูมิ'); d.textContent = T('Wind', 'ลม');
-    for (const x of $('layRow').children) x.setAttribute('aria-pressed', String(x.dataset.lay === S.lay)); } layNote();
+  const st = S.L && S.L.stations, F = S.L && S.L.fires, tl = (S.L && S.L.storms && S.L.storms.list) || [];
+  const fiTip = F && F.n ? T(`Active fires: ${F.n.toLocaleString('en')} detections (24 h, NASA FIRMS VIIRS)`, `จุดความร้อน: ${F.n.toLocaleString('th')} จุด (24 ชม. NASA FIRMS VIIRS)`) : T('Active fires (NASA FIRMS 24 h)', 'จุดความร้อน (NASA FIRMS 24 ชม.)');
+  const tcTip = tl.length ? T(`Storm tracks: ${tl.length} active (${tl.map(s => s.name || s.num).join(', ')}) · JTWC / NHC`, `เส้นทางพายุ: ${tl.length} ลูก (${tl.map(s => s.name || s.num).join(', ')}) · JTWC / NHC`) : T('Storm tracks · no active tropical cyclone (JTWC / NHC)', 'เส้นทางพายุ · ขณะนี้ไม่มีพายุหมุนเขตร้อน (JTWC / NHC)');
+  const stTip = (st ? T(`OpenAQ stations: ${st.n.toLocaleString('en')} stations · `, `สถานี OpenAQ: ${st.n.toLocaleString('th')} สถานี · `) : T('OpenAQ stations · ', 'สถานี OpenAQ · ')) + T('zoom 5 and closer', 'แสดงเมื่อซูมระดับ 5 ขึ้นไป');
+  $('qFiT').textContent = T('Fires', 'ไฟป่า'); $('qFi').title = fiTip; $('qFi').setAttribute('aria-label', fiTip);
+  $('qTcT').textContent = T('Storms', 'พายุ'); $('qTc').title = tcTip; $('qTc').setAttribute('aria-label', tcTip);
+  $('qStT').textContent = T('Stations', 'สถานี'); $('qSt').title = stTip; $('qSt').setAttribute('aria-label', stTip);
+  syncRail(); layNote();
   $('bmT').textContent = T('Base map', 'แผนที่ฐาน'); $('bmRow').setAttribute('aria-label', T('Base map', 'แผนที่ฐาน'));
   { const [a, b] = $('bmRow').children; a.textContent = T('Map', 'แผนที่'); b.textContent = T('Satellite', 'ดาวเทียม');
     for (const x of $('bmRow').children) x.setAttribute('aria-pressed', String(x.dataset.bm === S.bm)); }
@@ -1736,14 +1728,11 @@ function texts() {
   for (const b of $('resRow').children) b.textContent = b.dataset.res === 'auto' ? T('Auto', 'อัตโนมัติ') : b.dataset.res === '9' ? T('9 km test', '9 กม. ทดลอง') : b.dataset.res + T(' km', ' กม.');
   resBadge();
   $('opT').textContent = T('Plume opacity', 'ความทึบของชั้นฝุ่น'); $('op').setAttribute('aria-label', T('Plume opacity', 'ความทึบของชั้นฝุ่น'));
-  $('stH').textContent = T('OpenAQ stations', 'สถานี OpenAQ');
-  const st = S.L && S.L.stations; $('stLbl').textContent = (st ? T(`${st.n} stations`, `${st.n} สถานี`) + ' · ' : '') + T('at zoom 5 and closer; one per cluster until zoom 9', 'แสดงเมื่อซูมระดับ 5 ขึ้นไป จุดที่อยู่ชิดกันรวมเป็นจุดเดียวจนถึงระดับ 9');
-  $('stSw').setAttribute('aria-label', T('Show OpenAQ stations', 'แสดงสถานี OpenAQ'));
-  $('fiH').textContent = T('Active fires', 'จุดความร้อน (ไฟ)'); $('fiSw').setAttribute('aria-label', T('Show active fires of the last 24 h', 'แสดงจุดความร้อนใน 24 ชม. ที่ผ่านมา'));
-  { const F = S.L && S.L.fires; $('fiLbl').textContent = F && F.n ? T(`${F.n.toLocaleString('en')} detections in the last 24 h (white-ringed dots, redder = more), to ${fmtT(F.to)} · NASA FIRMS VIIRS`, `ตรวจพบ ${F.n.toLocaleString('th')} จุดใน 24 ชม. (จุดขอบขาว ยิ่งแดงยิ่งมาก) ถึง ${fmtT(F.to)} · NASA FIRMS VIIRS`)
-    : T('No fire data yet', 'ยังไม่มีข้อมูลจุดความร้อน'); }
-  $('tcH').textContent = T('Storm tracks', 'เส้นทางพายุ'); $('tcSw').setAttribute('aria-label', T('Show official storm tracks', 'แสดงเส้นทางพายุทางการ'));
-  { const tl = (S.L && S.L.storms && S.L.storms.list) || []; $('tcLbl').textContent = (tl.length ? T(`${tl.length} active: `, `มีพายุ ${tl.length} ลูก: `) + tl.map(s => s.name || s.num).join(', ') : T('No active tropical cyclone', 'ขณะนี้ไม่มีพายุหมุนเขตร้อน')) + ' · ' + T('official forecasts of JTWC and NHC', 'พยากรณ์ทางการของ JTWC และ NHC'); }
+  $('ovNote').textContent = [
+    st ? T(`OpenAQ: ${st.n.toLocaleString('en')} stations (zoom ≥ 5)`, `OpenAQ: ${st.n.toLocaleString('th')} สถานี (ซูม ≥ 5)`) : '',
+    tl.length ? T(`Storms: ${tl.map(s => s.name || s.num).join(', ')}`, `พายุ: ${tl.map(s => s.name || s.num).join(', ')}`) : T('Storms: none active', 'พายุ: ไม่มีพายุ'),
+    F && F.n ? T(`Fires 24 h: ${F.n.toLocaleString('en')} (VIIRS)`, `ไฟป่า 24 ชม.: ${F.n.toLocaleString('th')} จุด (VIIRS)`) : ''
+  ].filter(Boolean).join(' · ');
   $('dispT').textContent = T('Display', 'การแสดงผล');
   const sh = stepH(); $('prev').textContent = T(`‹ ${sh}h`, `‹ ${sh} ชม.`); $('next').textContent = T(`${sh}h ›`, `${sh} ชม. ›`);
   $('prev').setAttribute('aria-label', T(`${sh} hour${sh > 1 ? 's' : ''} earlier`, `ย้อน ${sh} ชม.`)); $('next').setAttribute('aria-label', T(`${sh} hour${sh > 1 ? 's' : ''} later`, `ถัดไป ${sh} ชม.`));
@@ -1753,7 +1742,7 @@ function texts() {
   $('slider').setAttribute('aria-label', T('Forecast time', 'เวลาพยากรณ์')); $('tabs').setAttribute('aria-label', T('Days', 'วัน'));
   $('scale').setAttribute('aria-label', T('US EPA PM2.5 colour scale (opens About)', 'แถบสี PM2.5 ของ US EPA (เปิดหน้าเกี่ยวกับ)')); $('scale').title = $('scale').getAttribute('aria-label');
   $('scaleBar').innerHTML = BANDS.map(b => `<i style="background:${b[2]}"></i>`).join(''); scaleTicks();
-  $('dock').setAttribute('aria-label', T('Forecast time', 'เวลาพยากรณ์')); $('pop').setAttribute('aria-label', T('Layers', 'ชั้นข้อมูล'));
+  $('dock').setAttribute('aria-label', T('Forecast time', 'เวลาพยากรณ์')); $('pop').setAttribute('aria-label', T('Map options', 'ตั้งค่าแผนที่'));
   $('hintX').setAttribute('aria-label', T('Close the hint', 'ปิดคำแนะนำ'));
   if (!$('hint').hidden && !store.get('gb.hint')) $('hintT').textContent = T('Tap anywhere on the map for its 5-day forecast.', 'แตะที่ใดก็ได้บนแผนที่เพื่อดูพยากรณ์ 5 วัน');
   const m = S.L && S.L.model; $('runb').textContent = m ? `GEOS-FP · ${m.run.slice(6)}/${m.run.slice(4, 6)} 00Z` : 'GEOS-FP';
@@ -1950,7 +1939,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 window.addEventListener('online', () => autoCheck());
 // ---- start: latest.json (a few kB) and the map of the hour shown (+ the next one); nothing else until asked
 (async () => {
-  $('op').value = S.op; $('opV').textContent = S.op + '%'; $('stSw').setAttribute('aria-checked', String(S.stOn)); $('tcSw').setAttribute('aria-checked', String(S.tcOn)); $('fiSw').setAttribute('aria-checked', String(S.fiOn));
+  $('op').value = S.op; $('opV').textContent = S.op + '%'; syncRail();
   for (const b of $('resRow').children) b.setAttribute('aria-pressed', String(b.dataset.res === S.res));
   $('btnWorld').hidden = atWorld(); $('speed').textContent = '1×';
   if (!store.get('gb.hint')) $('hint').hidden = false;
