@@ -45,8 +45,10 @@ Global PM2.5 map: vanilla JS + Leaflet page (`index.html`), Node 22 pipeline (`s
    A multi-level expert ensemble (owner, 16 Dec 2026: "เริ่มเก็บ expert ML หลายระดับ แบบเงียบเลย"), `scripts/experts.mjs`: SEA-HAF's
    fixed-share weighting of experts at the levels station Kalman, station, station × time of day, 1° cell, 5° box, region and
    world, one set of weights per region and lead day; replayed causally from the pair logs every 6 h into `data/experts.json`
-   (not published), day sums in `experts/` on the history branch (kept beyond 35 days). Constants copied from SEA-HAF, none
-   fitted. Silent: judged with the Kalman replay (28 Dec 2026) by high hours caught, false-alarm share and RMSE; using it on the
+   (not published), day sums in `experts/` on the history branch (kept beyond 35 days). Constants start as SEA-HAF's; once a
+   week `scripts/fit_experts.mjs` fits them on the earlier two thirds of the scored days and they are used only when the later
+   third is better (lower RMSE, at least as many high hours caught, false-alarm ratio no larger; owner 16 Dec 2026); don't
+   set them by hand. Silent: judged with the Kalman replay (28 Dec 2026) by high hours caught, false-alarm share and RMSE; using it on the
    page goes to the owner.
 6b. **Storm tracks are the official ones, shown as issued** (owner, 15 Dec 2026: "ใช้เส้นทางพยากรณ์ทางการ" rather than a tracker of
    our own on the ECMWF pressure): `scripts/storms.mjs` reads JTWC and NHC (public domain, no key) into `latest.json` "storms";

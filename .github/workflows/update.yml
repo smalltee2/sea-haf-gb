@@ -124,7 +124,7 @@ jobs:
             node scripts/score.mjs "$H/pairs"
             # multi-level expert ensemble, silent test (scripts/experts.mjs, owner 16 Dec 2026): replayed from the pair logs into
             # data/experts.json (not published); day sums of complete days to experts/ on this branch, kept beyond the 35 days
-            node scripts/experts.mjs "$H/pairs" --json data/experts.json --days "$H/experts" || true; fi
+            node scripts/experts.mjs "$H/pairs" --json data/experts.json --days "$H/experts" --cfg data/experts-fit.json || true; fi
           # the 9-km downscaling: β fitted once a day on the last 14 days, with the leave-one-region-out test (scripts/fit_downscale.mjs)
           node scripts/fit_downscale.mjs "$H/pairs"
           cd "$H" && git add -A
@@ -137,6 +137,16 @@ jobs:
           fi
           # pushed: the files are on the branch; not pushed: they stay in data/newpairs (cache) for the next run
           if [ $ok = 1 ]; then rm -rf "$GITHUB_WORKSPACE/data/newpairs" "$GITHUB_WORKSPACE/data/newwx"; else echo "::warning title=History::push failed; the logs wait for the next run"; fi
+      # the constants of the expert ensemble fitted to the logs once a week (scripts/fit_experts.mjs, owner 16 Dec 2026: start with
+      # SEA-HAF's, then adjust to the real data); kept only where the later days of the logs are better; in the 03 UTC run
+      - name: Expert constants (weekly fit)
+        if: always()
+        timeout-minutes: 30
+        continue-on-error: true
+        run: |
+          [ -d "$RUNNER_TEMP/hist/pairs" ] && [ "$(date -u +%H)" = 03 ] || exit 0
+          node -e 'const f=JSON.parse(require("fs").readFileSync("data/experts-fit.json","utf8"));process.exit(Date.now()-f.built>6.5*864e5?0:1)' 2>/dev/null || [ ! -f data/experts-fit.json ] || exit 0
+          node scripts/fit_experts.mjs "$RUNNER_TEMP/hist/pairs" data/experts-fit.json
       - name: Save data
         if: always()
         uses: actions/cache/save@v4

@@ -21,12 +21,14 @@
 // Combination: SEA-HAF's exponentially weighted forecaster with fixed share (Littlestone & Warmuth 1994; Herbster & Warmuth 1998;
 // eta 2, share 0.05), with one set of weights per region and lead day: at each issue time the weights are updated with the mean
 // squared log error of each expert over the forecasts verified in the 24 h before (all made by earlier runs: out of sample).
-// The combined correction is limited to ±ln 2, as in SEA-HAF. All constants copied from SEA-HAF, none fitted here.
+// The combined correction is limited to ±ln 2, as in SEA-HAF. The constants start as SEA-HAF's; once the logs are long enough,
+// scripts/fit_experts.mjs fits them on the earlier days and keeps them only where the later days are better (owner, 16 Dec 2026:
+// start with SEA-HAF's, then adjust to the real data); --cfg <its file> then uses them.
 // Causal: run D is issued at D 00 UTC + ISSUE_H; it uses only values before that time and only later values are scored.
 //
 // Scores (µg/m³) by lead day and region, for the raw model, each expert and the ensemble: n, bias, RMSE, and hours above 37.5
 // (SEA-HAF's high hour, as kalman_replay.mjs): caught, missed, false alarms, POD, false-alarm ratio.
-// Run: node scripts/experts.mjs <folder of pairs-*.csv.gz> [--json out.json] [--days <folder for the day sums>]
+// Run: node scripts/experts.mjs <folder of pairs-*.csv.gz> [--json out.json] [--days <folder for the day sums>] [--cfg <fit file>]
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -34,7 +36,7 @@ import { REGIONS, regionName } from './score.mjs';
 import { KF, ISSUE_H, HIGH, LEADS, kfStep } from './kalman_replay.mjs';
 
 export const EX = { windows: { station: 7, stHour: 7, cell: 3, box: 3, region: 7, world: 7 }, shrinkK: 20, eta: 2, share: 0.05, clip: Math.LN2,
-  minUpdate: 30, warmDays: 7 };
+  minUpdate: 30, warmDays: 7, kf: { ...KF } };
 export const EXPERTS = ['base', 'kalman', 'station', 'stHour', 'cell', 'box', 'region', 'world'];
 export const METHODS = ['raw', ...EXPERTS.slice(1), 'ens'];
 const H = 3600e3, DAY = 864e5, NE = EXPERTS.length, REG = [...REGIONS.map(r => r[0]), 'Other'], NR = REG.length;
@@ -57,6 +59,18 @@ export function readPairs(texts) {
   return { n, T, O, S, B, st };
 }
 
+/** EX with the constants of a fit that passed its test (fit_experts.mjs), else EX */
+export function withFit(fit) {
+  if (!fit || !fit.pass || !fit.cfg) return EX;
+  const c = fit.cfg; return { ...EX, shrinkK: c.shrinkK ?? EX.shrinkK, eta: c.eta ?? EX.eta, share: c.share ?? EX.share, clip: c.clip ?? EX.clip, kf: { ...EX.kf, ...(c.kf || {}) } };
+}
+/** the day sums of replay() between two days (ms of 00 UTC, to exclusive) and lead days [d0, d1) -> summary of each method */
+export function sumDays(days, from, to, d0 = 0, d1 = 5) {
+  const S = Object.fromEntries(METHODS.map(m => [m, blank()]));
+  for (const [day, v] of days) if (day >= from && day < to) for (const m of METHODS) for (let d = d0; d < d1; d++) {
+    const a = v[m][d], s = S[m]; s.n += a.n; s.so += a.so; s.sm += a.sm; s.se += a.se; for (let k = 0; k < 3; k++) s.h[k] += a.h[k]; }
+  return Object.fromEntries(METHODS.map(m => [m, summary(S[m])]));
+}
 const blank = () => ({ n: 0, so: 0, sm: 0, se: 0, h: [0, 0, 0] });
 function add(s, o, m) { s.n++; s.so += o; s.sm += m; s.se += (m - o) ** 2; if (o > HIGH && m > HIGH) s.h[0]++; else if (o > HIGH) s.h[1]++; else if (m > HIGH) s.h[2]++; }
 export function summary(s) {
@@ -91,7 +105,7 @@ export function replay(P, par = EX, issueH = ISSUE_H) {
     }
     loss.delete(k);
     // 2. the Kalman filters up to the issue time, in time order
-    for (; kp < n && T[kp] < I; kp++) if (R[kp] === R[kp]) kst[S[kp]] = kfStep(kst[S[kp]], R[kp], T[kp], KF);
+    for (; kp < n && T[kp] < I; kp++) if (R[kp] === R[kp]) kst[S[kp]] = kfStep(kst[S[kp]], R[kp], T[kp], par.kf);
     // 3. the means of each level over its window before the issue time
     const acc = { station: new Map(), stHour: new Map(), cell: new Map(), box: new Map(), region: new Map(), world: new Map() };
     const t0 = I - Math.max(...Object.values(par.windows)) * DAY;
@@ -107,8 +121,8 @@ export function replay(P, par = EX, issueH = ISSUE_H) {
     for (let i = a; i < n; i++) {
       const t = T[i], d = Math.floor((t - 30 * 60e3) / DAY) - D / DAY; if (d >= LEADS) break; if (d < 0) continue;
       const v = B[i * LEADS + d]; if (v !== v) continue;
-      const si = S[i], s = st[si], ks = kst[si], kb = ks && I - ks.t <= KF.maxGapH * H ? ks.b : 0, stn = mean('station', si);
-      const rh = [0, kb * Math.exp(-(t - I) / H / KF.efoldH), stn, mean('stHour', si * 8 + solarBin(t, s.lon), stn), mean('cell', s.cell), mean('box', s.box), mean('region', s.reg), mean('world', 0)];
+      const si = S[i], s = st[si], ks = kst[si], kb = ks && I - ks.t <= par.kf.maxGapH * H ? ks.b : 0, stn = mean('station', si);
+      const rh = [0, kb * Math.exp(-(t - I) / H / par.kf.efoldH), stn, mean('stHour', si * 8 + solarBin(t, s.lon), stn), mean('cell', s.cell), mean('box', s.box), mean('region', s.reg), mean('world', 0)];
       const g = s.reg * LEADS + d, w = W[g]; let re = 0; for (let e = 0; e < NE; e++) re += w[e] * rh[e];
       re = Math.max(-par.clip, Math.min(par.clip, re));
       const y = Math.log(O[i] + 1) - Math.log(v + 1), o = O[i], fc = x => Math.max(0, (v + 1) * Math.exp(x) - 1);
@@ -134,13 +148,17 @@ async function main() {
   const files = (await fs.readdir(dir)).filter(f => /^pairs-\d{8}-\d{2}\.csv\.gz$/.test(f)).sort();
   const texts = await Promise.all(files.map(async f => zlib.gunzipSync(await fs.readFile(path.join(dir, f))).toString()));
   const P = readPairs(texts); texts.length = 0;
-  const out = replay(P), arg = k => { const j = process.argv.indexOf(k); return j > 0 ? process.argv[j + 1] : null; };
+  const arg = k => { const j = process.argv.indexOf(k); return j > 0 ? process.argv[j + 1] : null; };
+  // constants: SEA-HAF's, or those of scripts/fit_experts.mjs where its held-out test passed (owner, 16 Dec 2026)
+  const fit = arg('--cfg') ? JSON.parse(await fs.readFile(arg('--cfg'), 'utf8').catch(() => 'null')) : null, par = withFit(fit);
+  console.log(`experts: constants ${fit && fit.pass ? 'fitted ' + new Date(fit.built).toISOString().slice(0, 10) + ' (' + fit.note + ')' : "SEA-HAF's (no passing fit yet)"}`);
+  const out = replay(P, par);
   if (!out) { console.log('experts: no pairs'); return; }
   console.log(`experts (silent test): ${files.length} files, ${P.n} station-hours, ${P.st.length} stations; scored from ${new Date(out.scoredFrom).toISOString().slice(0, 10)} (the first ${EX.warmDays} days only train); high > ${HIGH}`);
   console.log('lead day        n   RMSE raw / kalman / ens    caught raw / kalman / ens of high    false-alarm ratio raw / kalman / ens');
   for (let d = 0; d < LEADS; d++) { const [r, k, e] = ['raw', 'kalman', 'ens'].map(m => out.lead[m][d]); if (!r.n) continue;
     console.log(`${String(d + 1).padStart(4)} ${String(r.n).padStart(10)}   ${r.rmse} / ${k.rmse} / ${e.rmse}   ${r.hits} / ${k.hits} / ${e.hits} of ${r.hits + r.miss}   ${r.far} / ${k.far} / ${e.far}`); }
-  const j = arg('--json'); if (j) await fs.writeFile(j, JSON.stringify({ built: Date.now(), files: files.length, rows: P.n, stations: P.st.length, issueH: ISSUE_H, high: HIGH, cfg: EX, experts: EXPERTS, ...out, days: undefined }));
+  const j = arg('--json'); if (j) await fs.writeFile(j, JSON.stringify({ built: Date.now(), files: files.length, rows: P.n, stations: P.st.length, issueH: ISSUE_H, high: HIGH, cfg: par, fitted: !!(fit && fit.pass), experts: EXPERTS, ...out, days: undefined }));
   // day sums of the complete UTC days (not today), each written once: the record that outlives the 35 days of pair logs
   const dd = arg('--days'); if (dd) {
     await fs.mkdir(dd, { recursive: true }); const today = Math.floor(Date.now() / DAY) * DAY; let w = 0;
