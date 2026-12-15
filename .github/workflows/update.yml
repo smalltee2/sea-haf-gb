@@ -141,7 +141,8 @@ jobs:
         with:
           path: data/arch
           key: gb-arch-${{ github.run_id }}
-      # sub-grid anomalies of the 9-km layer from data/static (rebuilt only when the covariates change)
+      # sub-grid anomalies of the 9-km layer from data/static and the terrain tiles. They are rebuilt in every run (about 10 s): this
+      # step runs after "Save data", so data/ds/x and data/ds/z are never in the cache and the scripts' "up to date" check never holds
       - name: Downscaling tiles
         timeout-minutes: 5
         env:
@@ -156,6 +157,8 @@ jobs:
           rm -rf _site && mkdir -p _site && cp index.html data/latest.json _site/ && cp -r data/g data/st geo assets _site/ || exit 1
           # page version for the Refresh button: a hash of index.html, so it changes only when the page code does
           BUILD=$(sha256sum index.html | cut -c1-12); sed -i "s|<meta name=\"build\" content=\"dev\">|<meta name=\"build\" content=\"${BUILD}\">|" _site/index.html
+          # a file that does not exist answers 404 (without a 404.html Cloudflare Pages answers every unknown path with index.html and 200)
+          printf '%s\n' '<!doctype html><meta charset="utf-8"><title>404</title><p>Not found. <a href="/">FAH Global</a></p><p lang="th">ไม่พบหน้านี้ <a href="/">FAH Global</a></p>' > _site/404.html
           echo "$BUILD" > _site/build.txt; grep -q "content=\"${BUILD}\"" _site/index.html || echo "::warning title=Build::the page version was not stamped"
           [ -f data/score.json ] && cp data/score.json _site/; [ -d data/ds ] && cp -r data/ds _site/; [ -d data/w ] && cp -r data/w _site/; true
           # the run folders g/<run>/ never change once written: let browsers keep them; latest.json and stations stay fresh
