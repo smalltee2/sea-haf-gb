@@ -6,22 +6,22 @@
 <title>FAH Global</title>
 <meta name="build" content="dev">
 <meta name="description" content="FAH Global: PM2.5 forecast for the whole world: the NASA GEOS-FP model, 5 days, hourly, with the latest measurements from OpenAQ.">
-<meta name="theme-color" content="#eef1f4">
+<meta name="theme-color" content="#08101c">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <!-- fonts (owner, 14 Dec 2026): two requests more on the first load; the text shows at once in the system font and swaps -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=Noto+Sans+Thai:wght@400..800&display=swap">
-<script>try{var t=localStorage.getItem('gb.theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
+<script>try{var t=localStorage.getItem('gb.theme');document.documentElement.dataset.theme=(t==='light'||t==='dark')?t:'dark';}catch(e){document.documentElement.dataset.theme='dark';}</script>
 <style>
-:root{--fr:#0F2942;--fs:#0284C7;--ft:#0D9488;--fi:#0F2942;--fd:#F97316;--bg:#eef1f4;--surface:rgba(255,255,255,.86);--solid:#ffffff;--solid2:#f2f5f8;--ink:#0f1b2a;--muted:#4a5868;--line:#d3dae3;--accent:#0c3b66;--lgi:#33414F;--lge:#E5560F;--accent-ink:#ffffff;--chip:#e6ebf1;
-  --shadow:0 1px 2px rgba(15,27,42,.08),0 4px 12px rgba(15,27,42,.09),0 14px 34px rgba(15,27,42,.08);--hl:rgba(255,255,255,.65);--r:14px;--top:calc(10px + env(safe-area-inset-top));--dockH:118px;color-scheme:light}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--fr:#CBD5E1;--fs:#38BDF8;--ft:#2DD4BF;--fi:#E6F0FA;--fd:#FB923C;--bg:#0b1017;--surface:rgba(16,23,32,.84);--solid:#121a24;--solid2:#182230;--ink:#e6edf5;--muted:#9aa8b8;--line:#2a3747;--accent:#60a5fa;--lgi:#C9D3DC;--lge:#FF7A33;--accent-ink:#06121f;--chip:#1c2735;--shadow:0 1px 2px rgba(0,0,0,.45),0 6px 18px rgba(0,0,0,.4),0 16px 36px rgba(0,0,0,.3);--hl:rgba(255,255,255,.07);color-scheme:dark}}
-:root[data-theme="dark"]{--fr:#CBD5E1;--fs:#38BDF8;--ft:#2DD4BF;--fi:#E6F0FA;--fd:#FB923C;--bg:#0b1017;--surface:rgba(16,23,32,.84);--solid:#121a24;--solid2:#182230;--ink:#e6edf5;--muted:#9aa8b8;--line:#2a3747;--accent:#60a5fa;--lgi:#C9D3DC;--lge:#FF7A33;--accent-ink:#06121f;--chip:#1c2735;--shadow:0 1px 2px rgba(0,0,0,.45),0 6px 18px rgba(0,0,0,.4),0 16px 36px rgba(0,0,0,.3);--hl:rgba(255,255,255,.07);color-scheme:dark}
+:root{--fr:#0F2942;--fs:#0284C7;--ft:#0D9488;--fi:#0F2942;--fd:#F97316;--bg:#e8eff6;--surface:rgba(255,255,255,.86);--glass:rgba(255,255,255,.94);--solid:#ffffff;--solid2:#f1f5f9;--ink:#0f172a;--muted:#475569;--line:rgba(15,41,66,.14);--line-hi:rgba(2,132,199,.5);--accent:#0F2942;--lgi:#33414F;--lge:#E5560F;--accent-ink:#ffffff;--chip:rgba(226,232,240,.85);
+  --shadow:0 2px 6px rgba(15,23,42,.08),0 10px 28px rgba(15,23,42,.12);--hl:rgba(255,255,255,.7);--r:14px;--top:calc(10px + env(safe-area-inset-top));--dockH:92px;color-scheme:light}
+:root[data-theme="dark"]{--fr:#CBD5E1;--fs:#38BDF8;--ft:#2DD4BF;--fi:#E6F0FA;--fd:#FB923C;--bg:#050b14;--surface:rgba(10,18,32,.78);--glass:rgba(11,20,36,.90);--solid:#0e1829;--solid2:rgba(20,33,56,.78);--ink:#f1f5f9;--muted:#94a3b8;--line:rgba(148,163,184,.20);--line-hi:rgba(56,189,248,.55);--accent:#38BDF8;--lgi:#C9D3DC;--lge:#FF7A33;--accent-ink:#041221;--chip:rgba(30,41,59,.88);
+  --shadow:0 2px 8px rgba(0,0,0,.45),0 14px 34px rgba(0,0,0,.46);--hl:rgba(255,255,255,.07);color-scheme:dark}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:14.5px/1.45 Inter,"Noto Sans Thai",system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;font-variant-numeric:tabular-nums}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,"Noto Sans Thai",system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;font-variant-numeric:tabular-nums}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -32,130 +32,152 @@ a{color:var(--accent)}
 .leaflet-container{background:var(--bg);font:inherit}
 .leaflet-control-attribution{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100vw;font-size:10.5px;background:var(--surface)!important;color:var(--muted)}
 .leaflet-control-attribution a{color:var(--accent)}
-.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--solid);color:var(--ink)}
-.tcLbl{background:var(--solid);color:var(--ink);border:1px solid var(--line);font-weight:600;font-size:12px;padding:1px 6px;box-shadow:none}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--solid);color:var(--ink);border:1px solid var(--line)}
+.tcLbl{background:var(--glass);color:var(--ink);border:1px solid var(--line-hi);font-weight:700;font-size:11.5px;padding:2px 7px;border-radius:999px;box-shadow:var(--shadow)}
 .tcLbl::before{display:none}
-.st{width:14px;height:14px;border-radius:50%;border:2px solid #0f1b2a;box-shadow:0 0 0 1px #fff}
-/* frosted surfaces */
-.hud{background:var(--surface);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);border:1px solid var(--line);box-shadow:var(--shadow),inset 0 1px 0 var(--hl)}
-.solid{background:var(--solid);border:1px solid var(--line);box-shadow:var(--shadow)}
-.ib{min-width:38px;height:38px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);font-weight:650;display:inline-flex;align-items:center;justify-content:center;gap:6px;box-shadow:var(--shadow);white-space:nowrap}
-.ib svg{width:18px;height:18px;flex:0 0 auto}
+/* luminous micro-halo station dots (keeps city labels legible) */
+.st{width:10px;height:10px;border-radius:50%;border:1.5px solid rgba(255,255,255,.92);box-shadow:0 0 0 1px rgba(15,23,42,.55),0 0 7px currentColor}
+:root[data-theme="dark"] .st{border-color:rgba(248,250,252,.88);box-shadow:0 0 0 1px rgba(5,11,20,.65),0 0 9px currentColor}
+/* frosted observatory surfaces */
+.hud{background:var(--surface);backdrop-filter:blur(16px) saturate(1.25);-webkit-backdrop-filter:blur(16px) saturate(1.25);border:1px solid var(--line);box-shadow:var(--shadow),inset 0 1px 0 var(--hl)}
+.solid{background:var(--glass);backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2);border:1px solid var(--line);box-shadow:var(--shadow),inset 0 1px 0 var(--hl)}
+.ib{min-width:36px;height:36px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);font-weight:650;display:inline-flex;align-items:center;justify-content:center;gap:6px;box-shadow:var(--shadow);white-space:nowrap;transition:border-color .15s,background .15s,color .15s}
+.ib:hover{border-color:var(--line-hi)}
+.ib svg{width:17px;height:17px;flex:0 0 auto}
 .ib[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
-/* top command bar */
+/* top single-row command bar */
 .topbar{position:fixed;z-index:1200;top:var(--top);left:10px;right:10px;display:flex;align-items:center;gap:8px;pointer-events:none}
 .topbar>*{pointer-events:auto}
-.brand{height:38px;display:flex;align-items:center;gap:8px;padding:0 10px 0 5px;border-radius:999px}
-.brand .globe{width:30px;height:30px;flex:0 0 auto}
-.brand b{font-size:14px;white-space:nowrap}
-.runb{font-size:11.5px;padding:2px 7px;border-radius:999px;background:var(--chip);color:var(--muted);white-space:nowrap;font-weight:600}
-.search{position:relative;flex:1 1 280px;max-width:340px;min-width:120px}
-.search input{width:100%;height:38px;border-radius:999px;border:1px solid var(--line);background:var(--surface);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);padding:0 12px 0 34px;box-shadow:var(--shadow);outline:none}
+.brand{height:38px;display:flex;align-items:center;gap:7px;padding:0 11px 0 6px;border-radius:999px;transition:border-color .15s}
+.brand:hover{border-color:var(--line-hi)}
+.brand .globe{width:28px;height:28px;flex:0 0 auto}
+.brand b{font-size:14px;letter-spacing:-.01em;white-space:nowrap}
+.runb{font-size:11px;padding:2px 7px;border-radius:999px;background:var(--chip);color:var(--muted);white-space:nowrap;font-weight:650}
+.search{position:relative;flex:1 1 240px;max-width:310px;min-width:120px}
+.search input{width:100%;height:38px;border-radius:999px;border:1px solid var(--line);background:var(--surface);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);padding:0 12px 0 34px;box-shadow:var(--shadow);outline:none;transition:border-color .15s}
 .search input:focus{border-color:var(--accent)}
-.search>svg{position:absolute;left:11px;top:10px;width:18px;height:18px;color:var(--muted);pointer-events:none}
+.search>svg{position:absolute;left:11px;top:10px;width:17px;height:17px;color:var(--muted);pointer-events:none}
 .sugg{position:absolute;left:0;right:0;top:44px;margin:0;padding:4px;list-style:none;border-radius:12px;max-height:min(60dvh,360px);overflow:auto;z-index:1300}
 .sugg li{padding:8px 10px;border-radius:8px;display:flex;justify-content:space-between;gap:8px;cursor:pointer}
 .sugg li[aria-selected="true"],.sugg li:hover{background:var(--chip)}
 .sugg small{color:var(--muted)}
+/* collapsible Hotspots pill in topbar (replaces Row-2 ticker) */
+.hot-pill{height:38px;border-radius:999px;padding:0 11px;font-size:13px;max-width:250px}
+.hot-pill .hdot{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:0 0 auto;box-shadow:0 0 6px currentColor}
+.hot-pill .hval{font-size:11.5px;font-weight:800;padding:1px 7px;border-radius:999px;line-height:1.35}
+.hot-pill #rankT{overflow:hidden;text-overflow:ellipsis}
 .spacer{flex:1}
-.place-pill{height:38px;border-radius:999px;padding:0 12px 0 10px;max-width:210px}
+.place-pill{height:38px;border-radius:999px;padding:0 12px 0 10px;max-width:190px}
 .place-pill span{overflow:hidden;text-overflow:ellipsis}
-.dot{width:12px;height:12px;border-radius:50%;flex:0 0 auto;border:1px solid rgba(0,0,0,.35);display:inline-block}
+.dot{width:10px;height:10px;border-radius:50%;flex:0 0 auto;border:1px solid rgba(255,255,255,.4);display:inline-block}
 .util{display:flex;border-radius:12px;overflow:hidden}
-.util .ib{border:0;border-radius:0;background:transparent;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+.util .ib{height:38px;border:0;border-radius:0;background:transparent;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
 .util .ib+.ib{border-left:1px solid var(--line)}
 .util .ib:hover{background:var(--chip)}
-/* city strip: the map shown at a few large cities, highest first, in AQI or µg/m³ */
-.cities{position:fixed;z-index:1190;top:calc(var(--top) + 46px);left:10px;right:10px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;pointer-events:none;padding:2px 34px 6px 0;
-  -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent)}
-.cities::-webkit-scrollbar{display:none}
-.cities>*{pointer-events:auto;flex:0 0 auto}
-.useg{height:28px;display:flex;border-radius:999px;padding:3px;gap:2px;background:var(--chip);flex:0 0 auto}
-.useg button{border:0;border-radius:999px;background:transparent;padding:0 10px;font-size:11.5px;font-weight:750;color:var(--muted)}
+.useg{height:28px;display:flex;border-radius:999px;padding:2px;gap:2px;background:var(--chip);flex:0 0 auto;border:1px solid var(--line)}
+.useg button{border:0;border-radius:999px;background:transparent;padding:0 9px;font-size:11.5px;font-weight:750;color:var(--muted)}
 .useg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
-.cities .lab{height:30px;display:flex;align-items:center;padding:0 4px 0 2px;font-size:11.5px;font-weight:750;letter-spacing:.02em;color:var(--ink);text-shadow:0 0 3px var(--bg),0 0 6px var(--bg)}
-.city{height:30px;display:flex;align-items:center;gap:7px;padding:0 4px 0 11px;border-radius:999px;font-size:12.5px;font-weight:600;white-space:nowrap}
-.city b{font-weight:800;min-width:34px;text-align:center;padding:2px 7px;border-radius:999px;font-size:12px}
-/* right rail */
-.rail{position:fixed;z-index:1150;right:10px;top:calc(var(--top) + 90px);display:flex;flex-direction:column;align-items:flex-end;gap:8px}
-.zoom{display:flex;flex-direction:column;border-radius:10px;overflow:hidden}
-.zoom button{width:38px;height:38px;border:0;background:transparent;font-size:20px;font-weight:600}
+/* right Windy-style 1-click command rail */
+.rail{position:fixed;z-index:1150;right:10px;top:50%;transform:translateY(-54%);display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-height:calc(100dvh - var(--top) - 56px - var(--dockH) - 24px)}
+.rgrp{display:flex;flex-direction:column;border-radius:14px;padding:4px;gap:3px;width:62px}
+.rbtn{border:1px solid transparent;border-radius:10px;background:transparent;padding:6px 3px 5px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:10.5px;font-weight:700;line-height:1.1;color:var(--muted);transition:background .15s,color .15s,border-color .15s}
+.rbtn svg{width:17px;height:17px}
+.rbtn:hover{background:var(--chip);color:var(--ink)}
+.rbtn[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.rbtn.ov[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 20%,transparent);color:var(--ink);border-color:var(--accent)}
+.rbtn.ov-fire[aria-pressed="true"]{background:rgba(249,115,22,.22);color:#fb923c;border-color:rgba(251,146,60,.65)}
+:root[data-theme="light"] .rbtn.ov-fire[aria-pressed="true"]{background:rgba(234,88,12,.14);color:#c2410c;border-color:rgba(234,88,12,.5)}
+.rsep{height:1px;background:var(--line);margin:2px 5px}
+.rctrl{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.zoom{display:flex;flex-direction:column;border-radius:12px;overflow:hidden;width:38px}
+.zoom button{width:38px;height:34px;border:0;background:transparent;font-size:19px;font-weight:600;display:grid;place-items:center}
+.zoom button:hover{background:var(--chip)}
 .zoom button+button{border-top:1px solid var(--line)}
-.pill{height:36px;border-radius:999px;padding:0 12px}
-.badge{font-size:11px;padding:1px 6px;border-radius:999px;background:var(--chip);color:var(--ink);font-weight:700}
-.ib[aria-expanded="true"]{border-color:var(--accent)}
-.pop{position:fixed;z-index:1250;right:10px;top:calc(var(--top) + 140px);width:min(340px,calc(100vw - 20px));overflow:auto;border-radius:var(--r);padding:12px}
-.pop h3{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:12px 0 6px}
+.pill{height:34px;border-radius:999px;padding:0 11px;font-size:12.5px}
+.badge{font-size:10.5px;padding:1px 6px;border-radius:999px;background:var(--chip);color:var(--ink);font-weight:750}
+.ib[aria-expanded="true"],.rbtn[aria-expanded="true"]{border-color:var(--accent)}
+.pop{position:fixed;z-index:1250;right:80px;top:calc(var(--top) + 52px);width:min(336px,calc(100vw - 20px));overflow:auto;border-radius:var(--r);padding:12px}
+#rank{right:auto;left:10px;width:min(336px,calc(100vw - 20px))}
+.pop h3{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:12px 0 6px}
 .pop h3:first-child{margin-top:0}
 .seg{display:flex;padding:3px;border-radius:10px;background:var(--chip);gap:3px}
-.seg button{flex:1;height:32px;border:0;border-radius:8px;background:transparent;font-weight:650;font-size:13px}
-.seg button[aria-pressed="true"],.seg button[aria-selected="true"]{background:var(--solid);box-shadow:0 1px 3px rgba(0,0,0,.18);color:var(--accent)}
+.seg button{flex:1;height:31px;border:0;border-radius:8px;background:transparent;font-weight:650;font-size:12.5px}
+.seg button[aria-pressed="true"],.seg button[aria-selected="true"]{background:var(--solid);box-shadow:0 1px 3px rgba(0,0,0,.22);color:var(--accent)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
-.grid2 button{display:flex;align-items:center;gap:7px;min-height:38px;padding:4px 9px;border-radius:9px;border:1px solid var(--line);background:var(--solid2);text-align:left;font-size:13px}
+.grid2 button{display:flex;align-items:center;gap:7px;min-height:36px;padding:4px 9px;border-radius:9px;border:1px solid var(--line);background:var(--solid2);text-align:left;font-size:12.5px}
+.grid2 button:hover{border-color:var(--line-hi)}
 .grid2 button .v{margin-left:auto;font-weight:700}
 .row{display:flex;align-items:center;gap:8px;justify-content:space-between}
 input[type=range]{accent-color:var(--accent)}
-.switch{position:relative;width:42px;height:24px;border-radius:999px;border:1px solid var(--line);background:var(--chip);flex:0 0 auto;padding:0}
-.switch::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:var(--solid);box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .15s}
+.switch{position:relative;width:40px;height:22px;border-radius:999px;border:1px solid var(--line);background:var(--chip);flex:0 0 auto;padding:0}
+.switch::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--solid);box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .15s}
 .switch[aria-checked="true"]{background:var(--accent);border-color:var(--accent)}.switch[aria-checked="true"]::after{left:20px}
 .m-only{display:none}
 /* hint and probe */
-.hint{position:fixed;z-index:1100;left:50%;transform:translateX(-50%);top:calc(var(--top) + 92px);border-radius:999px;padding:6px 6px 6px 14px;display:flex;align-items:center;gap:8px;font-size:13px;max-width:calc(100vw - 120px)}
-.hint button{width:28px;height:28px;border-radius:50%;border:0;background:var(--chip)}
+.hint{position:fixed;z-index:1100;left:50%;transform:translateX(-50%);top:calc(var(--top) + 48px);border-radius:999px;padding:5px 6px 5px 14px;display:flex;align-items:center;gap:8px;font-size:12.5px;max-width:calc(100vw - 120px)}
+.hint button{width:26px;height:26px;border-radius:50%;border:0;background:var(--chip)}
 .probe{position:fixed;z-index:1120;pointer-events:none;border-radius:11px;padding:6px 10px;font-size:12.5px;line-height:1.35;white-space:nowrap}
 .probe .dot{margin-right:6px;vertical-align:-1px}.probe div+div{font-size:11.5px;color:var(--muted)}
-/* place drawer */
-.drawer{position:fixed;z-index:1180;left:10px;top:calc(var(--top) + 90px);width:380px;max-height:calc(100dvh - var(--top) - 100px - var(--dockH) - 32px);overflow:auto;border-radius:var(--r);padding:0;overscroll-behavior:contain}
-.dh{position:sticky;top:0;z-index:1;display:flex;align-items:flex-start;gap:6px;padding:12px 10px 8px 14px;background:var(--solid);border-bottom:1px solid var(--line)}
-.dh h2{font-size:15px;margin:0;line-height:1.3}
-.dh .sub{font-size:12px;color:var(--muted)}
+/* 3-tab place inspector drawer */
+.drawer{position:fixed;z-index:1180;left:10px;top:calc(var(--top) + 48px);width:376px;max-height:calc(100dvh - var(--top) - 56px - var(--dockH) - 24px);overflow:auto;border-radius:16px;padding:0;overscroll-behavior:contain}
+.dh{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px;padding:11px 10px 8px 14px;background:var(--glass);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-bottom:1px solid var(--line)}
+.dh h2{font-size:15.5px;margin:0;line-height:1.25}
+.dh .sub{font-size:11.5px;color:var(--muted);margin-top:1px}
 .dh .grow{flex:1;min-width:0}
-.dh button{width:34px;height:34px;border-radius:9px;border:1px solid var(--line);background:var(--solid2);display:grid;place-items:center;flex:0 0 auto}
-.dh button svg{width:18px;height:18px}
-#dStar[aria-pressed="true"]{color:#d99a00}
-.db{padding:12px 14px 14px;display:grid;gap:12px}
+.dh>button{width:32px;height:32px;border-radius:9px;border:1px solid var(--line);background:var(--solid2);display:grid;place-items:center;flex:0 0 auto}
+.dh>button:hover{border-color:var(--line-hi)}
+.dh>button svg{width:17px;height:17px}
+#dStar[aria-pressed="true"]{color:#f59e0b}
+.dtabs{flex:0 0 100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:3px;border-radius:10px;background:var(--chip);margin-top:6px}
+.dtabs button{border:0;border-radius:7px;background:transparent;padding:5px 4px;font-size:11.5px;font-weight:700;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:background .15s,color .15s}
+.dtabs button[aria-selected="true"]{background:var(--accent);color:var(--accent-ink)}
+.db{padding:12px 14px 14px;display:grid;gap:11px}
+.dpane{display:grid;gap:11px}
 .handle{display:none}
-.hrow{display:flex;align-items:center;gap:14px}
-.ring{width:96px;height:96px;border-radius:50%;display:grid;place-items:center;flex:0 0 auto;border:7px solid var(--chip);background:var(--solid)}
-.ring b{font-size:31px;line-height:1;display:block;text-align:center}.ring small{display:block;text-align:center;color:var(--muted);font-size:11.5px}
-.band{display:inline-block;padding:3px 10px;border-radius:999px;font-weight:750;font-size:13.5px}
-.btn{min-height:36px;padding:0 12px;border-radius:9px;border:1px solid var(--line);background:var(--solid2);font-weight:650;font-size:13px}
+.hrow{display:flex;align-items:center;gap:13px}
+.ring{width:90px;height:90px;border-radius:50%;display:grid;place-items:center;flex:0 0 auto;border:6px solid var(--chip);background:var(--solid);box-shadow:0 0 18px rgba(0,0,0,.15)}
+.ring b{font-size:29px;line-height:1;display:block;text-align:center}.ring small{display:block;text-align:center;color:var(--muted);font-size:11px;margin-top:2px}
+.band{display:inline-block;padding:3px 10px;border-radius:999px;font-weight:750;font-size:13px}
+.btn{min-height:34px;padding:0 12px;border-radius:9px;border:1px solid var(--line);background:var(--solid2);font-weight:650;font-size:12.5px}
 .btn.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
-.chip{display:inline-block;padding:2px 9px;border-radius:999px;font-weight:700;font-size:12.5px;background:var(--chip);margin-left:4px}
+.chip{display:inline-block;padding:2px 9px;border-radius:999px;font-weight:700;font-size:12px;background:var(--chip);margin-left:4px}
 .hi-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .hi{display:block;text-align:left;border-radius:10px;padding:8px 10px;background:var(--solid2);border:1px solid var(--line);min-width:0}
 .hi:hover{border-color:var(--accent)}
-.hi small{display:block;color:var(--muted);font-size:11.5px}
-.hi span{display:block;font-size:13px;margin:3px 0 2px;white-space:nowrap}.hi span b{font-size:17px}
-.delta{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12.5px;font-weight:650;background:var(--chip);border:1px solid var(--line)}
-.callout{border-left:3px solid var(--accent);background:var(--solid2);padding:8px 10px;border-radius:0 8px 8px 0;font-size:12.5px;color:var(--muted)}
-.sec h4{margin:0 0 6px;font-size:13px}
+.hi small{display:block;color:var(--muted);font-size:11px}
+.hi span{display:block;font-size:13px;margin:2px 0;white-space:nowrap}.hi span b{font-size:16.5px}
+.delta{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:650;background:var(--chip);border:1px solid var(--line)}
+.callout{border-left:3px solid var(--accent);background:var(--solid2);padding:7px 10px;border-radius:0 8px 8px 0;font-size:12px;color:var(--muted)}
+.sec h4{margin:0 0 6px;font-size:12.5px;letter-spacing:.01em}
 .days{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
 .day{border-radius:10px;padding:6px 2px;text-align:center;background:var(--solid2);border:1px solid var(--line)}
+.day:hover{border-color:var(--line-hi)}
 .day[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
-.day b{display:block;font-size:12px}.day .dv{display:block;font-size:17px;font-weight:800;margin:3px auto;border-radius:7px;padding:1px 0;max-width:52px}.day small{display:block;color:var(--muted);font-size:11px}
-.chart{width:100%;height:150px;display:block;cursor:pointer;touch-action:pan-y}
-.wxnow{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;margin:0 0 6px}.wxnow b{font-size:20px}.day .wx{font-size:11px;color:var(--ink);margin-top:2px}
+.day b{display:block;font-size:11.5px}.day .dv{display:block;font-size:16px;font-weight:800;margin:3px auto;border-radius:7px;padding:1px 0;max-width:50px}.day small{display:block;color:var(--muted);font-size:10.5px;line-height:1.25}
+.day .wx{font-size:10.5px;color:var(--ink);margin-top:2px;white-space:nowrap}
+.day .wx-r{font-size:10px;color:var(--muted);white-space:nowrap}
+.chart{width:100%;height:146px;display:block;cursor:pointer;touch-action:pan-y}
+.wxnow{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;margin:0 0 6px}.wxnow b{font-size:18px}
 .chart text{fill:var(--muted);font-size:10.5px}
-.readout{font-size:12px;color:var(--muted);min-height:18px}
-details summary{cursor:pointer;font-weight:650;font-size:13px}
-table.aqi{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:6px}
+.readout{font-size:11.5px;color:var(--muted);min-height:17px}
+details summary{cursor:pointer;font-weight:650;font-size:12.5px}
+table.aqi{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px}
 table.aqi td,table.aqi th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left}
-table.aqi i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:6px;border:1px solid rgba(0,0,0,.3)}
-/* timeline dock */
-.dock{position:fixed;z-index:1160;left:50%;transform:translateX(-50%);bottom:calc(22px + env(safe-area-inset-bottom));width:min(760px,calc(100vw - 20px));border-radius:var(--r);padding:8px 10px}
-.drow{display:flex;align-items:center;gap:6px}
-.dock .ib{box-shadow:none;background:var(--solid2);height:34px;min-width:34px}
-.dock .ib.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);min-width:42px}
-.when{flex:1;min-width:0;text-align:center;line-height:1.2}
-.when b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
-.when small{color:var(--muted);font-size:11.5px;white-space:nowrap}
-.lead{font-size:11px;font-weight:750;padding:1px 7px;border-radius:999px;background:var(--accent);color:var(--accent-ink);margin-left:4px;vertical-align:1px}
-.slider{width:100%;margin:6px 0 2px}
+table.aqi i{display:inline-block;width:11px;height:11px;border-radius:3px;vertical-align:-2px;margin-right:6px;border:1px solid rgba(0,0,0,.3)}
+/* sleek floating bottom timeline dock */
+.dock{position:fixed;z-index:1160;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));width:min(740px,calc(100vw - 20px));border-radius:16px;padding:7px 10px}
+.drow{display:flex;align-items:center;gap:5px}
+.dock .ib{box-shadow:none;background:var(--solid2);height:32px;min-width:32px;font-size:13px}
+.dock .ib.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);min-width:40px}
+.when{flex:1;min-width:0;text-align:center;line-height:1.15}
+.when b{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.when small{color:var(--muted);font-size:11px;white-space:nowrap}
+.lead{font-size:10.5px;font-weight:750;padding:1px 7px;border-radius:999px;background:var(--accent);color:var(--accent-ink);margin-left:5px;vertical-align:1px}
+.slider{width:100%;margin:4px 0 1px;height:16px}
 /* refresh: the arrow turns while the data load; a short message says what came */
 #btnRefresh.busy svg{animation:spin .9s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){#btnRefresh.busy svg{animation:none;opacity:.5}}
-.toast{position:fixed;z-index:1400;left:50%;transform:translate(-50%,-8px);top:calc(var(--top) + 96px);max-width:min(460px,calc(100vw - 24px));padding:9px 14px;border-radius:14px;font-size:13px;line-height:1.35;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;box-shadow:0 6px 22px rgba(0,0,0,.18)}
+.toast{position:fixed;z-index:1400;left:50%;transform:translate(-50%,-8px);top:calc(var(--top) + 52px);max-width:min(460px,calc(100vw - 24px));padding:9px 14px;border-radius:14px;font-size:13px;line-height:1.35;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;box-shadow:var(--shadow)}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 /* the dock folded away (the arrow at its right end): only play, the time and the arrow stay */
 .dock.min{width:auto;max-width:calc(100vw - 20px)}
@@ -167,20 +189,20 @@ table.aqi i{display:inline-block;width:12px;height:12px;border-radius:3px;vertic
 .rk button{width:100%;display:flex;align-items:center;gap:8px;padding:5px 6px;border:0;background:none;border-radius:10px;text-align:left;color:inherit;font:inherit;cursor:pointer}
 .rk button:hover{background:var(--chip)}
 .rk i{font-style:normal;flex:0 0 22px;text-align:right;color:var(--muted);font-size:12px;font-weight:700}
-.rk span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;font-size:13.5px}
+.rk span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;font-size:13px}
 .rk span small{color:var(--muted);font-weight:500;margin-left:5px}
-.rk b{flex:0 0 auto;min-width:40px;text-align:center;padding:2px 8px;border-radius:999px;font-size:12.5px;font-weight:800}
+.rk b{flex:0 0 auto;min-width:38px;text-align:center;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:800}
 .drow2{display:flex;align-items:center;gap:8px;margin-top:2px}
 .tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;flex:1;min-width:0}
-.tab{flex:0 0 auto;height:28px;padding:0 10px;border-radius:999px;border:1px solid var(--line);background:var(--solid2);font-size:12.5px;font-weight:600}
+.tab{flex:0 0 auto;height:26px;padding:0 9px;border-radius:999px;border:1px solid var(--line);background:var(--solid2);font-size:12px;font-weight:650}
 .tab[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
-.scale{display:block;width:252px;border:0;padding:0;flex:0 0 auto;background:none;text-align:left;color:var(--muted)}
-.sbar{display:flex;height:9px;border-radius:5px;overflow:hidden}.sbar i{flex:1}
-.sticks{display:block;position:relative;height:13px;font-size:10px;line-height:1.2;margin-top:2px}
+.scale{display:block;width:236px;border:0;padding:0;flex:0 0 auto;background:none;text-align:left;color:var(--muted)}
+.sbar{display:flex;height:8px;border-radius:4px;overflow:hidden}.sbar i{flex:1}
+.sticks{display:block;position:relative;height:12px;font-size:10px;line-height:1.15;margin-top:2px}
 .sticks span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}.sticks span:first-child{transform:none}.sticks span:last-child{transform:translateX(-100%)}
 /* about modal */
-.modal{position:fixed;inset:0;z-index:1400;display:grid;place-items:center;padding:16px;background:rgba(5,12,20,.45)}
-.mbox{width:min(640px,100%);max-height:calc(100dvh - 32px);overflow:auto;border-radius:var(--r);padding:18px 20px;position:relative}
+.modal{position:fixed;inset:0;z-index:1400;display:grid;place-items:center;padding:16px;background:rgba(4,9,18,.62);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+.mbox{width:min(640px,100%);max-height:calc(100dvh - 32px);overflow:auto;border-radius:16px;padding:18px 20px;position:relative}
 .mbox h2{margin:0 40px 8px 0;font-size:18px}.mbox h3{font-size:14px;margin:16px 0 4px}
 .mbox p{margin:6px 0}
 .mbox .x{position:absolute;right:12px;top:12px}
@@ -232,15 +254,25 @@ table.aqi i{display:inline-block;width:12px;height:12px;border-radius:3px;vertic
 .hask{display:grid;gap:8px;justify-items:center;padding:10px 0}
 .hask .btn{min-height:44px;font-size:15px;padding:0 18px}
 @media (max-width:380px){.hbig>b{font-size:56px}.htiles{grid-template-columns:repeat(2,1fr)}}
-/* phones */
+/* phones & compact screens */
 @media (max-width:899px){
   .zoom{display:none}
-  .rail{flex-direction:row;flex-wrap:wrap;justify-content:flex-end;left:10px;gap:6px}
-  .drawer{left:0;right:0;top:auto;bottom:0;width:auto;max-height:78dvh;border-radius:var(--r) var(--r) 0 0;padding-bottom:env(safe-area-inset-bottom);z-index:1260}
-  .handle{display:block;width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 6px}
-  .dh{flex-wrap:wrap;padding-top:8px}.dh .handle{flex:0 0 100%}
+  .rail{top:calc(var(--top) + 46px);transform:none;flex-direction:row;align-items:center;justify-content:flex-end;left:10px;right:10px;gap:6px;max-height:none;pointer-events:none}
+  .rail>*{pointer-events:auto}
+  .rgrp{flex-direction:row;width:auto;padding:3px;gap:2px;border-radius:999px;overflow-x:auto;scrollbar-width:none;max-width:calc(100vw - 110px)}
+  .rgrp .rsep{width:1px;height:18px;margin:0 2px;align-self:center;flex:0 0 auto}
+  .rbtn{flex-direction:row;padding:4px 8px;border-radius:999px;gap:4px;font-size:11.5px;flex:0 0 auto}
+  .rbtn svg{width:14px;height:14px}
+  .rctrl{flex-direction:row;align-items:center;gap:5px;flex:0 0 auto}
+  .pop{right:10px;left:auto}
+  #rank{left:10px;right:10px;width:auto}
+  .drawer{left:0;right:0;top:auto;bottom:0;width:auto;max-height:78dvh;border-radius:16px 16px 0 0;padding-bottom:env(safe-area-inset-bottom);z-index:1260}
+  .handle{display:block;width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 4px}
+  .dh{padding-top:8px}.dh .handle{flex:0 0 100%}
   .probe{display:none}
-  .place-pill{max-width:120px}
+  .place-pill{max-width:110px}
+  .hot-pill .hval,.hot-pill #rankT{display:none}
+  .hot-pill{padding:0 9px;min-width:36px}
   .util .d-only,.util #btnAbout,.spacer{display:none}
   .util button+button{border-left:0}
   .m-only{display:revert}
@@ -249,15 +281,21 @@ table.aqi i{display:inline-block;width:12px;height:12px;border-radius:3px;vertic
 @media (max-width:560px){
   .brand b,.runb{display:none}
   .brand{padding:0 5px}
-  .place-pill{padding:0 9px;max-width:44px}.place-pill span{display:none}
-  .topbar{gap:6px}
+  .search>svg{left:9px;width:15px;height:15px;top:11px}
+  .search input{padding:0 8px 0 28px;font-size:13px}
+  .place-pill{padding:0 9px;max-width:40px}.place-pill span{display:none}
+  .topbar{gap:5px}
+  .rbtn span{display:none}
+  .rbtn{padding:6px 7px}
+  .rbtn svg{width:16px;height:16px}
+  #btnLayers #layersT{display:none}
   /* a low dock on a phone: the time beside the buttons (two lines at most), no speed button, no second time line */
   .dock #speed,.when small{display:none}
-  .when b{font-size:12.5px;white-space:normal;line-height:1.25;max-height:2.5em}
-  .dock .ib{padding:0 8px}
+  .when b{font-size:12px;white-space:normal;line-height:1.25;max-height:2.5em}
+  .dock .ib{padding:0 7px}
   .when:has(+ #btnNow:not([hidden])) .lead{display:none}
-  .drow2{flex-wrap:wrap;row-gap:6px}.tabs{flex:0 0 100%}.scale{flex:1;width:auto;min-width:0}
-  .hint{max-width:calc(100vw - 30px);top:calc(var(--top) + 190px)}
+  .drow2{flex-wrap:wrap;row-gap:5px}.tabs{flex:0 0 100%}.scale{flex:1;width:auto;min-width:0}
+  .hint{max-width:calc(100vw - 24px);top:calc(var(--top) + 94px)}
 }
 </style>
 </head>
@@ -274,9 +312,10 @@ table.aqi i{display:inline-block;width:12px;height:12px;border-radius:3px;vertic
     <input id="q" type="search" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="sugg">
     <ul class="sugg solid" id="sugg" role="listbox" hidden></ul>
   </div>
+  <button class="ib hot-pill" id="btnRank" type="button" aria-expanded="false" aria-controls="rank"><i class="hdot" id="rankDot" aria-hidden="true"></i><span id="rankT"></span><span class="hval tnum" id="rankVal" hidden></span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
   <div class="spacer"></div>
   <button class="ib place-pill" id="placePill" type="button" hidden><i class="dot" id="placeDot"></i><span id="placeName"></span></button>
-  <button class="ib" id="btnHome" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg></button>
+  <button class="ib" id="btnHome" type="button" aria-label="Home"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg></button>
   <button class="ib" id="btnLoc" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
   <div class="util hud">
     <button class="ib" id="btnRefresh" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
@@ -287,13 +326,22 @@ table.aqi i{display:inline-block;width:12px;height:12px;border-radius:3px;vertic
   </div>
 </div>
 
-<div class="cities" id="cities"></div>
-
 <div class="rail">
-  <div class="zoom hud"><button id="zIn" type="button">+</button><button id="zOut" type="button">−</button></div>
-  <button class="ib pill" id="btnWorld" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 4 6 4 9s-1 6-4 9M12 3c-3 3-4 6-4 9s1 6 4 9"/></svg><span id="worldT"></span></button>
-  <button class="ib pill" id="btnRank" type="button" aria-expanded="false" aria-controls="rank"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg><span id="rankT"></span></button>
-  <button class="ib pill" id="btnLayers" type="button" aria-expanded="false" aria-controls="pop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5"/></svg><span id="layersT"></span><span class="badge tnum" id="resBadge"></span></button>
+  <div class="rgrp hud" id="qRail" role="group">
+    <button class="rbtn" type="button" data-qlay="pm" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="9" r="2"/><circle cx="15.5" cy="7.5" r="2.5"/><circle cx="11.5" cy="15.5" r="3"/><circle cx="18.5" cy="16" r="1.5"/></svg><span data-qlbl="pm">PM2.5</span></button>
+    <button class="rbtn" type="button" data-qlay="wind" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h11a2.5 2.5 0 1 0-2.5-2.5"/><path d="M3 12h15a2.5 2.5 0 1 1-2.5 2.5"/><path d="M3 16h8a2 2 0 1 1-2 2"/></svg><span data-qlbl="wind"></span></button>
+    <button class="rbtn" type="button" data-qlay="rain" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5C12 3.5 6 10.2 6 14.5a6 6 0 0 0 12 0C18 10.2 12 3.5 12 3.5z"/></svg><span data-qlbl="rain"></span></button>
+    <button class="rbtn" type="button" data-qlay="temp" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 14.76V5a2 2 0 0 0-4 0v9.76a4 4 0 1 0 4 0z"/></svg><span data-qlbl="temp"></span></button>
+    <span class="rsep" aria-hidden="true"></span>
+    <button class="rbtn ov ov-fire" type="button" id="qFi" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c.5 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.3 1.3-4.2 2.6-5.5.2 1.5 1.1 2.4 2.1 2.7C11.4 7.7 11.4 5.2 12 3z"/></svg><span id="qFiT"></span></button>
+    <button class="rbtn ov" type="button" id="qTc" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 9c2.5-4 7-4 8-2M12 15c-2.5 4-7 4-8 2"/></svg><span id="qTcT"></span></button>
+    <button class="rbtn ov" type="button" id="qSt" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7.5" stroke-opacity=".5"/></svg><span id="qStT"></span></button>
+  </div>
+  <div class="rctrl">
+    <div class="zoom hud"><button id="zIn" type="button">+</button><button id="zOut" type="button">−</button></div>
+    <button class="ib pill" id="btnWorld" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 4 6 4 9s-1 6-4 9M12 3c-3 3-4 6-4 9s1 6 4 9"/></svg><span id="worldT"></span></button>
+    <button class="ib pill" id="btnLayers" type="button" aria-expanded="false" aria-controls="pop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5"/></svg><span id="layersT"></span><span class="badge tnum" id="resBadge"></span></button>
+  </div>
 </div>
 
 <div class="pop solid" id="rank" hidden role="dialog" aria-labelledby="rankH">
@@ -340,6 +388,11 @@ table.aqi i{display:inline-block;width:12px;height:12px;border-radius:3px;vertic
     <div class="grow"><h2 id="dTitle"></h2><div class="sub tnum" id="dSub"></div></div>
     <button id="dStar" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg></button>
     <button id="dX" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <div class="dtabs" id="dTabs" role="tablist">
+      <button type="button" role="tab" data-dtab="ov" aria-selected="true"></button>
+      <button type="button" role="tab" data-dtab="hr" aria-selected="false"></button>
+      <button type="button" role="tab" data-dtab="src" aria-selected="false"></button>
+    </div>
   </div>
   <div class="db" id="dBody"></div>
 </section>
@@ -462,7 +515,7 @@ const LOC = () => (LANG === 'th' ? 'th-TH' : 'en-GB');
 const H = { view: null, place: store.get('gb.hplace') === 'mine' ? 'mine' : 'loc', loc: (() => { try { const o = JSON.parse(store.get('gb.loc') || 'null'); return o && Number.isFinite(o.lat) && Number.isFinite(o.lng) ? o : null; } catch (e) { return null; } })(), key: '', pr: null, gen: 0, locBusy: false, locErr: false };
 const S = { L: null, step: 0, maps: new Map(), tiles: new Map(), stRegions: new Map(), res: ['auto', '55', '28', '9'].includes(store.get('gb.grid')) ? store.get('gb.grid') : 'auto', dsOK: false, ntiles: new Map(), xtiles: new Map(), dimg: new Map(), ds: null, ztiles: new Map(), zm: null, wkey: 0, wxd: null,
   cur: null, sel: null, here: null, playing: null, speed: 1, tz: store.get('gb.tz') === 'utc' ? 'utc' : 'local', stOn: store.get('gb.st') !== '0', tcOn: store.get('gb.tc') !== '0', fiOn: store.get('gb.fi') === '1',
-  op: Math.min(95, Math.max(30, +(store.get('gb.op') || 68))), lay: ['rain', 'temp', 'wind'].includes(store.get('gb.lay')) ? store.get('gb.lay') : 'pm', bm: store.get('gb.bm') === 'sat' ? 'sat' : 'map', wmaps: new Map(), wimg: new Map(), wcur: null, ser: null, serState: 'none', unit: store.get('gb.unit') === 'ug' ? 'ug' : 'aqi' };
+  op: Math.min(95, Math.max(30, +(store.get('gb.op') || 68))), lay: ['rain', 'temp', 'wind'].includes(store.get('gb.lay')) ? store.get('gb.lay') : 'pm', bm: store.get('gb.bm') === 'sat' ? 'sat' : 'map', wmaps: new Map(), wimg: new Map(), wcur: null, ser: null, serState: 'none', unit: store.get('gb.unit') === 'ug' ? 'ug' : 'aqi', dtab: 'ov', wxLast: null };
 const TZ = () => (S.tz === 'utc' ? 'UTC' : undefined);
 const browserUTC = new Date().getTimezoneOffset() === 0 && new Date(2026, 6, 1).getTimezoneOffset() === 0;
 const fmt = v => (v == null ? '–' : v < 10 ? v.toFixed(1) : String(Math.round(v)));
@@ -478,7 +531,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 // US AQI of a PM2.5 value (US EPA 2024 breakpoints, defined for 24-h means: given a NowCast or a daily mean, see nowcast)
 const AQI_BP = [[0, 9, 0, 50], [9.1, 35.4, 51, 100], [35.5, 55.4, 101, 150], [55.5, 125.4, 151, 200], [125.5, 225.4, 201, 300], [225.5, 325.4, 301, 500]];
 const aqiOf = v => { if (v == null) return null; const c = Math.floor(v * 10) / 10; for (const [c0, c1, a0, a1] of AQI_BP) if (c <= c1) return Math.round(a0 + (a1 - a0) * (Math.max(c, c0) - c0) / (c1 - c0)); return 500; };
-// one unit for the whole page (owner, 14 Dec 2026): US AQI or the concentration in µg/m³, chosen in the city strip. The map's
+// one unit for the whole page (owner, 14 Dec 2026): US AQI or the concentration in µg/m³. The map's
 // colours are the same in both (the same US EPA categories)
 const AQ = () => S.unit === 'aqi';
 // v is the value to show: in the AQI unit a NowCast or a 24-h mean (never one hourly value), in µg/m³ the model value
@@ -494,14 +547,14 @@ async function checkDs() { const m = await dsMeta(), ok = !!(m.fit && m.fit.used
 // the world view (owner, 14 Dec 2026: one world, not repeated, it does not move, and it fits every window by itself): the
 // zoom at which the 360° are exactly as wide as the window (256·2^z px; a fraction of a level, used only for this view).
 // Where the window is lower than the world is high (a desktop), the inhabited latitudes are in the middle; where it is
-// higher (a phone held upright), the whole world sits between the city strip and the time dock
+// higher (a phone held upright), the whole world sits between the top bar and the time dock
 const worldZoom = () => Math.log2(Math.max(200, innerWidth) / 256);
 const atWorld = () => map.getZoom() <= worldZoom() + 0.01;
 const LATMAX = [[-85.05, -1e5], [85.05, 1e5]];
 function worldCentre() {
   const N = Math.max(200, innerWidth), H = innerHeight, y = la => 0.5 - Math.log(Math.tan(Math.PI / 4 + la * Math.PI / 360)) / (2 * Math.PI); let yc;
   // (the whole world when it fits there, else the inhabited latitudes, and Antarctica goes under the dock)
-  if (H >= N) { const top = $('cities').getBoundingClientRect().bottom || 90, bot = $('dock').getBoundingClientRect().top || H - 150; yc = (N <= bot - top ? N / 2 : (y(72) + y(-58)) * N / 2) + H / 2 - (top + bot) / 2; }
+  if (H >= N) { const tb = document.querySelector('.topbar'), top = (tb ? tb.getBoundingClientRect().bottom + 8 : 56), bot = $('dock').getBoundingClientRect().top || H - 150; yc = (N <= bot - top ? N / 2 : (y(72) + y(-58)) * N / 2) + H / 2 - (top + bot) / 2; }
   // the inhabited latitudes (72°N to 58°S) in the middle when they fit the height, else from 72°N down
   else { const yT = y(72) * N, yB = y(-58) * N; yc = Math.min(N - H / 2, Math.max(H / 2, H >= yB - yT ? (yT + yB) / 2 : yT + H / 2)); }
   yc = Math.min(0.97 * N, Math.max(0.03 * N, yc));
@@ -777,7 +830,7 @@ S.here = saved && Number.isFinite(saved.lat) ? saved : null;
 const map = L.map('map', { worldCopyJump: true, minZoom: 0, maxZoom: 10, zoomControl: false, attributionControl: true, maxBoundsViscosity: 1 });
 if (store.get('gb.dock') === 'min') $('dock').classList.add('min');
 if (S.here) { map.options.zoomSnap = 0; map.setMinZoom(worldZoom()); map.options.zoomSnap = 1; map.setView([S.here.lat, S.here.lng], 5); } else worldView(false);
-const isDark = () => document.documentElement.dataset.theme === 'dark' || (document.documentElement.dataset.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+const isDark = () => document.documentElement.dataset.theme !== 'light';
 buildLUT();
 // the layer's opacity: the slider, plus a little on the dark map (see alphaOf)
 const opNow = () => Math.min(1, S.op / 100 + (isDark() ? 0.22 : 0));
@@ -1041,7 +1094,7 @@ async function drawStations() {
   stLayer.clearLayers();
   for (const g of sq.values()) {
     g.sort((x, y) => x[0][2] - y[0][2]); const [[lat, lon, v, tm, id], o] = g[Math.floor((g.length - 1) / 2)];
-    const ic = L.divIcon({ className: '', html: `<div class="st" style="background:${bandOf(v)[2]}"></div>`, iconSize: [14, 14] });
+    const col = bandOf(v)[2], ic = L.divIcon({ className: '', html: `<div class="st" style="background:${col};color:${col}"></div>`, iconSize: [10, 10] });
     const more = g.length > 1 ? T(` (1 of ${g.length} here: zoom in)`, ` (1 จาก ${g.length} สถานีตรงนี้ ซูมเข้าเพื่อดูทั้งหมด)`) : '';
     L.marker([lat, lon + o], { icon: ic, keyboard: false, title: UV(v) + more }).addTo(stLayer).bindPopup(() => stPopup(v, tm, id) + (more ? `<br><small>${more.trim()}</small>` : ''));
   }
@@ -1064,7 +1117,7 @@ function applyTheme() {
   buildLUT(); S.dimg.clear(); if (grid._c) grid._c.style.opacity = opNow();
   for (const [k, pr] of S.maps) pr.then(o => { o.img = imageOf(o.codes); if (k === S.step) { grid.img = o.img; grid.draw(); } }).catch(() => {});
   LINES.on = null; drawLines(); drawStorms();
-  document.querySelector('meta[name=theme-color]').content = isDark() ? '#0b1017' : '#eef1f4';
+  document.querySelector('meta[name=theme-color]').content = isDark() ? '#08101c' : '#e8eff6';
   utilTexts(); if (!$('drawer').hidden) renderDrawer();
 }
 function toggleTheme() { document.documentElement.dataset.theme = isDark() ? 'light' : 'dark'; store.set('gb.theme', document.documentElement.dataset.theme); applyTheme(); }
@@ -1206,15 +1259,16 @@ function wxChart(svg, wx, tm) {
 function fillWx(W, tm) {
   const el = $('dWx'); if (!el) return;
   const wx = tm.map(t => W.m.get(t) || null), q = wx[S.step];
+  S.wxLast = { W, wx, tm };
   el.innerHTML = `<div class="wxnow tnum"><span><b>${fmtTC(q && q[0])}</b></span><span>${T('rain', 'ฝน')} <b>${fmtMM(q && q[1])}</b>${T(' in the hour', ' ในชั่วโมงนั้น')}</span>${q && q[2] != null ? `<span>${T('wind', 'ลม')} <b>${esc(windTxt(q[2], q[3]))}</b></span>` : ''}</div>
     <svg class="chart" id="dWxC" role="img" style="height:130px"></svg>
     <p class="small muted" style="margin:4px 0 0">${T(`ECMWF IFS HRES (9 km, hourly) through Open-Meteo, the weather model SEA-HAF uses; the temperature is adjusted to the height of the point${W.elev != null ? ` (${Math.round(W.elev)} m)` : ''}. Raw model.`, `ECMWF IFS HRES (9 กม. รายชั่วโมง) ผ่าน Open-Meteo แบบจำลองอากาศเดียวกับที่ SEA-HAF ใช้ อุณหภูมิปรับตามความสูงของจุด${W.elev != null ? ` (${Math.round(W.elev)} ม.)` : ''} เป็นค่าแบบจำลองดิบ`)}</p>`;
-  wxChart($('dWxC'), wx, tm);
-  // the day cards: highest / lowest temperature and the rain of the day
+  if ($('dpHr') && !$('dpHr').hidden) wxChart($('dWxC'), wx, tm);
+  // the day cards: highest / lowest temperature and the rain of the day (stacked cleanly on two lines)
   for (const b of $('dDays') ? $('dDays').children : []) {
     const d = +b.dataset.day, vs = []; for (const [t, v] of W.m) if (dayKey(t) === d) vs.push(v);
     if (vs.length < 18) continue; const te = vs.map(v => v[0]).filter(v => v != null), r = vs.reduce((a, v) => a + (v[1] || 0), 0);
-    if (te.length) b.insertAdjacentHTML('beforeend', `<small class="wx tnum">${Math.round(Math.max(...te))}°/${Math.round(Math.min(...te))}° · ${r < 10 ? r.toFixed(1) : Math.round(r)} mm</small>`);
+    if (te.length) b.insertAdjacentHTML('beforeend', `<small class="wx tnum">${Math.round(Math.max(...te))}°/${Math.round(Math.min(...te))}°</small><small class="wx-r tnum">${r < 10 ? r.toFixed(1) : Math.round(r)} ${T('mm', 'มม.')}</small>`);
   }
 }
 function stHTML(ns) {
@@ -1291,6 +1345,19 @@ function accHTML(p, tShown) {
 }
 const rawNote = () => T('Raw GEOS-FP model, not corrected with measurements: in tests over Southeast Asia it read higher than the monitors.', 'แบบจำลอง GEOS-FP ดิบ ยังไม่ปรับแก้ด้วยค่าตรวจวัด จากการทดสอบในเอเชียตะวันออกเฉียงใต้ ค่าสูงกว่าสถานีตรวจวัด');
 const samePlace = (a, b) => a && b && Math.abs(a.lat - b.lat) < 1e-4 && Math.abs(a.lng - b.lng) < 1e-4;
+function setDTab(tab) {
+  S.dtab = tab;
+  for (const b of $('dTabs').children) b.setAttribute('aria-selected', String(b.dataset.dtab === tab));
+  const ov = $('dpOv'), hr = $('dpHr'), src = $('dpSrc');
+  if (ov) ov.hidden = tab !== 'ov';
+  if (hr) hr.hidden = tab !== 'hr';
+  if (src) src.hidden = tab !== 'src';
+  if (tab === 'hr' && S.sel && S.ser && S.L && S.L.model) {
+    if ($('dChart')) chart($('dChart'), shown(S.ser), S.L.model.times, S.sel.lng);
+    if ($('dWxC') && S.wxLast) wxChart($('dWxC'), S.wxLast.wx, S.wxLast.tm);
+  }
+}
+for (const b of $('dTabs').children) b.onclick = () => setDTab(b.dataset.dtab);
 function renderDrawer() {
   const p = S.sel; if (!p || !S.L || !S.L.model) return; const tm = S.L.model.times;
   $('dTitle').textContent = p.mine ? T('My location', 'ตำแหน่งของฉัน') : p.name ? (LANG === 'th' && p.nameTh ? p.nameTh : p.name) : coordName(p.lat, p.lng);
@@ -1298,20 +1365,30 @@ function renderDrawer() {
   const pinned = samePlace(p, S.here); $('dStar').setAttribute('aria-pressed', String(pinned));
   const sl = pinned ? T('Remove from My place', 'เลิกตั้งเป็นที่ของฉัน') : T('Pin as My place', 'ตั้งเป็นที่ของฉัน'); $('dStar').title = sl; $('dStar').setAttribute('aria-label', sl);
   $('dX').setAttribute('aria-label', T('Close', 'ปิด')); $('dX').title = T('Close', 'ปิด');
+  { const [t1, t2, t3] = $('dTabs').children; t1.textContent = T('Overview', 'ภาพรวม'); t2.textContent = T('Hourly & Wx', 'รายชม. & อากาศ'); t3.textContent = T('Source & Acc.', 'แหล่งฝุ่น & แม่นยำ');
+    $('dTabs').setAttribute('aria-label', T('Place details', 'รายละเอียดสถานที่')); }
   const body = $('dBody');
-  if (S.serState === 'loading') { body.innerHTML = `<p class="muted" style="margin:0">${T('Loading the forecast…', 'กำลังโหลดพยากรณ์…')}</p>`; return; }
-  if (S.serState === 'error') { body.innerHTML = `<p class="muted" style="margin:0">${T('The forecast for this place could not be loaded.', 'โหลดพยากรณ์ของจุดนี้ไม่สำเร็จ')}</p><div class="callout">${rawNote()}</div>`; return; }
-  const ser = S.ser, disp = shown(ser);
-  body.innerHTML = heroHTML(disp[S.step], tm[S.step]) + insightsHTML(ser, disp, tm) + `<div class="callout">${rawNote()}</div>
-    <div class="sec"><h4>${T('Next days (daily mean)', 'วันข้างหน้า (ค่าเฉลี่ยทั้งวัน)')}</h4><div class="days" id="dDays">${daysHTML(ser, disp, tm)}</div>
-      <p class="small muted" style="margin:6px 0 0">${T('The US EPA categories are set for 24-h means: the big number of a day is its mean (days with at least 18 hours in the forecast). WHO 2021 guideline for the 24-h mean: 15 µg/m³.', 'เกณฑ์ของ US EPA กำหนดสำหรับค่าเฉลี่ย 24 ชม. ตัวเลขใหญ่ของแต่ละวันจึงเป็นค่าเฉลี่ยทั้งวัน (เฉพาะวันที่มีพยากรณ์อย่างน้อย 18 ชม.) ค่าแนะนำ WHO 2021 สำหรับค่าเฉลี่ย 24 ชม.: 15 µg/m³')}</p></div>
-    <div class="sec"><h4>${stepH() < 3 ? T('Hourly', 'รายชั่วโมง') : T('Every 3 hours', 'ทุก 3 ชม.')}</h4><svg class="chart" id="dChart" role="img"></svg><div class="readout tnum" id="dRead"></div></div>
-    <div class="sec"><h4>${T('Weather: temperature and rain', 'อากาศ: อุณหภูมิและฝน')}</h4><div id="dWx"><p class="small muted" style="margin:0">…</p></div></div>
-    <div class="sec"><h4>${T('Measured nearby (OpenAQ)', 'ค่าวัดใกล้เคียง (OpenAQ)')}</h4><div id="dSt"><p class="small muted" style="margin:0">…</p></div></div>
-    <div class="sec"><h4>${T('What the PM2.5 is made of (model)', 'องค์ประกอบของ PM2.5 (แบบจำลอง)')}</h4><div id="dSp"><p class="small muted" style="margin:0">…</p></div></div>
-    <div class="sec"><h4>${T('How the raw model did in this region', 'ความแม่นยำของแบบจำลองดิบในภูมิภาคนี้')}</h4><div id="dAcc"><p class="small muted" style="margin:0">…</p></div></div>
-    <details><summary>${T('US EPA PM2.5 categories (2024)', 'ระดับ PM2.5 ของ US EPA (2024)')}</summary>${aqiTable()}</details>`;
-  chart($('dChart'), disp, tm, p.lng);
+  if (S.serState === 'loading') { $('dTabs').hidden = true; body.innerHTML = `<p class="muted" style="margin:0">${T('Loading the forecast…', 'กำลังโหลดพยากรณ์…')}</p>`; return; }
+  if (S.serState === 'error') { $('dTabs').hidden = true; body.innerHTML = `<p class="muted" style="margin:0">${T('The forecast for this place could not be loaded.', 'โหลดพยากรณ์ของจุดนี้ไม่สำเร็จ')}</p><div class="callout">${rawNote()}</div>`; return; }
+  $('dTabs').hidden = false;
+  const ser = S.ser, disp = shown(ser); S.wxLast = null;
+  body.innerHTML = `<div class="dpane" id="dpOv"${S.dtab === 'ov' ? '' : ' hidden'}>
+      ${heroHTML(disp[S.step], tm[S.step])}${insightsHTML(ser, disp, tm)}<div class="callout">${rawNote()}</div>
+      <div class="sec"><h4>${T('Next days (daily mean)', 'วันข้างหน้า (ค่าเฉลี่ยทั้งวัน)')}</h4><div class="days" id="dDays">${daysHTML(ser, disp, tm)}</div>
+        <p class="small muted" style="margin:6px 0 0">${T('The US EPA categories are set for 24-h means: the big number of a day is its mean (days with at least 18 hours in the forecast). WHO 2021 guideline for the 24-h mean: 15 µg/m³.', 'เกณฑ์ของ US EPA กำหนดสำหรับค่าเฉลี่ย 24 ชม. ตัวเลขใหญ่ของแต่ละวันจึงเป็นค่าเฉลี่ยทั้งวัน (เฉพาะวันที่มีพยากรณ์อย่างน้อย 18 ชม.) ค่าแนะนำ WHO 2021 สำหรับค่าเฉลี่ย 24 ชม.: 15 µg/m³')}</p></div>
+    </div>
+    <div class="dpane" id="dpHr"${S.dtab === 'hr' ? '' : ' hidden'}>
+      <div class="sec"><h4>${stepH() < 3 ? T('Hourly', 'รายชั่วโมง') : T('Every 3 hours', 'ทุก 3 ชม.')}</h4><svg class="chart" id="dChart" role="img"></svg><div class="readout tnum" id="dRead"></div></div>
+      <div class="sec"><h4>${T('Weather: temperature and rain', 'อากาศ: อุณหภูมิและฝน')}</h4><div id="dWx"><p class="small muted" style="margin:0">…</p></div></div>
+    </div>
+    <div class="dpane" id="dpSrc"${S.dtab === 'src' ? '' : ' hidden'}>
+      <div class="sec"><h4>${T('What the PM2.5 is made of (model)', 'องค์ประกอบของ PM2.5 (แบบจำลอง)')}</h4><div id="dSp"><p class="small muted" style="margin:0">…</p></div></div>
+      <div class="sec"><h4>${T('Measured nearby (OpenAQ)', 'ค่าวัดใกล้เคียง (OpenAQ)')}</h4><div id="dSt"><p class="small muted" style="margin:0">…</p></div></div>
+      <div class="sec"><h4>${T('How the raw model did in this region', 'ความแม่นยำของแบบจำลองดิบในภูมิภาคนี้')}</h4><div id="dAcc"><p class="small muted" style="margin:0">…</p></div></div>
+      <details><summary>${T('US EPA PM2.5 categories (2024)', 'ระดับ PM2.5 ของ US EPA (2024)')}</summary>${aqiTable()}</details>
+    </div>`;
+  for (const b of $('dTabs').children) b.setAttribute('aria-selected', String(b.dataset.dtab === S.dtab));
+  if (S.dtab === 'hr') chart($('dChart'), disp, tm, p.lng);
   if ($('dHi')) for (const b of $('dHi').children) b.onclick = () => { play(false); if (b.dataset.day) goDay(+b.dataset.day); else setStep(+b.dataset.k); };
   for (const b of $('dDays').children) b.onclick = () => { play(false); goDay(+b.dataset.day); };
   if ($('dNow')) $('dNow').onclick = () => { play(false); setStep(nearestStep(tm)); };
@@ -1322,7 +1399,7 @@ function renderDrawer() {
   wxAt(p.lat, p.lng).then(W => { if (S.stKey === key) fillWx(W, tm); }).catch(() => { if (S.stKey === key && $('dWx')) $('dWx').innerHTML = `<p class="small muted" style="margin:0">${T('The weather forecast could not be loaded.', 'โหลดพยากรณ์อากาศไม่สำเร็จ')}</p>`; });
 }
 async function openPlace(p, fly) {
-  S.sel = p; $('drawer').hidden = false; dismissHint();
+  const same = samePlace(S.sel, p); S.sel = p; if (!same) S.dtab = 'ov'; $('drawer').hidden = false; dismissHint();
   if (pin) pin.setLatLng([p.lat, p.lng]); else pin = L.circleMarker([p.lat, p.lng], { radius: 7, color: '#0f1b2a', weight: 2, fillColor: '#fff', fillOpacity: 1 }).addTo(map);
   if (fly) map.flyTo([p.lat, p.lng], Math.max(map.getZoom(), fly), { duration: 0.8 });
   if (!S.L || !S.L.model) return;
@@ -1420,28 +1497,45 @@ addEventListener('resize', () => { const was = map.getZoom() <= map.getMinZoom()
 map.on('zoomend', lockWorld); addEventListener('resize', lockWorld); lockWorld();
 function togglePop(open) {
   const p = $('pop'); p.hidden = open == null ? !p.hidden : !open; $('btnLayers').setAttribute('aria-expanded', String(!p.hidden)); if (!p.hidden) toggleRank(false);
-  // below the Layers button, above the time dock
-  const top = $('btnLayers').getBoundingClientRect().bottom + 8; p.style.top = top + 'px';
-  p.style.maxHeight = Math.max(160, $('dock').getBoundingClientRect().top - top - 10) + 'px';
-  if (!p.hidden) { regList(); resNote(); if (S.res === '9') dsMeta().then(resNote); }
+  if (p.hidden) return;
+  const dockTop = $('dock').getBoundingClientRect().top || innerHeight - 100;
+  if (innerWidth >= 900) {
+    const tb = document.querySelector('.topbar'), top = (tb ? tb.getBoundingClientRect().bottom + 8 : 56);
+    const rail = document.querySelector('.rail'), rightGap = rail ? Math.ceil(innerWidth - rail.getBoundingClientRect().left) + 10 : 84;
+    p.style.top = top + 'px'; p.style.right = Math.max(84, rightGap) + 'px';
+    p.style.maxHeight = Math.max(180, dockTop - top - 12) + 'px';
+  } else {
+    const top = $('btnLayers').getBoundingClientRect().bottom + 8;
+    p.style.top = top + 'px'; p.style.right = '10px';
+    p.style.maxHeight = Math.max(160, dockTop - top - 10) + 'px';
+  }
+  regList(); resNote(); if (S.res === '9') dsMeta().then(resNote);
 }
 $('btnLayers').onclick = e => { e.stopPropagation(); togglePop(); };
 document.addEventListener('pointerdown', e => { if (!$('pop').hidden && !$('pop').contains(e.target) && !$('btnLayers').contains(e.target)) togglePop(false); });
-// city strip under the top bar: the map shown at each city (no fetch), highest first, in the unit chosen beside the colour
-// scale; a click opens the city
+// collapsible Hotspots pill in top bar: shows #1 city at the time shown (no fetch), opens full ranking on click
 function cityStrip() {
   if (!$('rank').hidden) rankList();
-  const rows = HOTSPOTS.map((c, k) => ({ c, k, v: atShown(c[3], c[4]) })).sort((a, b) => (b.v == null ? -1 : b.v) - (a.v == null ? -1 : a.v));
-  $('cities').innerHTML = `<span class="lab">${AQ() ? T('AQI · major cities', 'AQI เมืองใหญ่') : T('PM2.5 · major cities (µg/m³)', 'PM2.5 เมืองใหญ่ (µg/m³)')}</span>` + rows.map(({ c, k, v }) => { const b = v == null ? null : bandOf(v);
-    return `<button class="city hud" type="button" data-k="${k}" title="${esc(cityName(c))}: ${UV(v)}${b ? ' · ' + T(b[3], b[4]) : ''}">${esc(cityName(c))}<b style="${b ? `background:${b[2]};color:${inkOn(b)}` : ''}">${UN(v)}</b></button>`; }).join('');
-  $('cities').setAttribute('aria-label', T('Large cities, highest first', 'เมืองใหญ่ เรียงจากค่าสูงสุด'));
-  for (const b of $('cities').querySelectorAll('.city')) b.onclick = () => { const c = HOTSPOTS[+b.dataset.k]; togglePop(false); openPlace({ lat: c[3], lng: c[4], name: c[0], nameTh: c[1] }, 6); };
+  const rows = CITIES.map((c, k) => ({ c, k, v: atShown(c[3], c[4]) })).filter(r => r.v != null).sort((a, b) => b.v - a.v);
+  const top = rows[0], b = top ? bandOf(top.v) : null;
+  if (top && b) {
+    $('rankDot').style.background = b[2]; $('rankDot').style.color = b[2];
+    $('rankT').textContent = `${T('Hotspots', 'จุดฝุ่นสูง')} · ${cityName(top.c)}`;
+    $('rankVal').textContent = UN(top.v); $('rankVal').style.background = b[2]; $('rankVal').style.color = inkOn(b); $('rankVal').hidden = false;
+    const tip = `${T('Hotspots (worst air)', 'จุดฝุ่นสูง (อากาศแย่ที่สุด)')}: #1 ${cityName(top.c)} ${UV(top.v)} · ${T(b[3], b[4])}`;
+    $('btnRank').title = tip; $('btnRank').setAttribute('aria-label', tip);
+  } else {
+    $('rankDot').style.background = 'var(--accent)'; $('rankDot').style.color = 'var(--accent)';
+    $('rankT').textContent = T('Hotspots', 'จุดฝุ่นสูง'); $('rankVal').hidden = true;
+    const tip = T('Cities with the worst air', 'เมืองที่อากาศแย่ที่สุด');
+    $('btnRank').title = tip; $('btnRank').setAttribute('aria-label', tip);
+  }
 }
 // ranking: the cities of the search list by the map's value at the time shown (the raw model, no fetch), worst first
 const RANKN = 20;
 function rankList() {
   const rows = CITIES.map((c, k) => ({ c, k, v: atShown(c[3], c[4]) })).filter(r => r.v != null).sort((a, b) => b.v - a.v).slice(0, RANKN);
-  $('rankH').textContent = T(`Worst air · top ${rows.length} cities`, `อากาศแย่ที่สุด · ${rows.length} อันดับแรก`) + (AQ() ? ' (AQI)' : ' (µg/m³)');
+  $('rankH').textContent = T(`Hotspots · top ${rows.length} cities`, `จุดฝุ่นสูง · ${rows.length} อันดับแรก`) + (AQ() ? ' (AQI)' : ' (µg/m³)');
   $('rankList').innerHTML = rows.map(({ c, k, v }, n) => { const b = bandOf(v); return `<li><button type="button" data-k="${k}" title="${esc(cityName(c))}: ${UV(v)} · ${T(b[3], b[4])}"><i>${n + 1}</i><span>${esc(cityName(c))}<small>${esc(c[2])}</small></span><b style="background:${b[2]};color:${inkOn(b)}">${UN(v)}</b></button></li>`; }).join('');
   $('rankNote').textContent = (AQ() && stepH() < 3 ? T('NowCast AQI (last 12 h). ', 'NowCast AQI (12 ชม. ล่าสุด) ') : '') + T(`GEOS-FP model, not corrected, at the time shown on the map (${$('when').firstChild ? $('when').firstChild.textContent.trim() : ''}); among the ${CITIES.length} cities of the search list, not every city in the world. Not measurements.`,
     `ค่าจากแบบจำลอง GEOS-FP ที่ยังไม่ปรับแก้ ณ เวลาที่แสดงบนแผนที่ (${$('when').firstChild ? $('when').firstChild.textContent.trim() : ''}) จัดอันดับเฉพาะ ${CITIES.length} เมืองในรายการค้นหา ไม่ใช่ทุกเมืองในโลก และไม่ใช่ค่าตรวจวัด`);
@@ -1449,8 +1543,10 @@ function rankList() {
 }
 function toggleRank(open) {
   const p = $('rank'); p.hidden = open == null ? !p.hidden : !open; $('btnRank').setAttribute('aria-expanded', String(!p.hidden)); if (p.hidden) return;
-  togglePop(false); p.style.top = $('btnRank').getBoundingClientRect().bottom + 8 + 'px';
-  p.style.maxHeight = Math.max(160, (innerWidth < 900 ? innerHeight : $('dock').getBoundingClientRect().top) - $('btnRank').getBoundingClientRect().bottom - 18) + 'px'; rankList();
+  togglePop(false); const r = $('btnRank').getBoundingClientRect();
+  p.style.top = r.bottom + 8 + 'px';
+  p.style.left = innerWidth >= 900 ? Math.min(innerWidth - 350, Math.max(10, r.left)) + 'px' : '';
+  p.style.maxHeight = Math.max(160, (innerWidth < 900 ? innerHeight : $('dock').getBoundingClientRect().top) - r.bottom - 18) + 'px'; rankList();
 }
 $('btnRank').onclick = e => { e.stopPropagation(); toggleRank(); };
 document.addEventListener('pointerdown', e => { if (!$('rank').hidden && !$('rank').contains(e.target) && !$('btnRank').contains(e.target)) toggleRank(false); });
@@ -1492,11 +1588,18 @@ function layNote() {
     T(`ECMWF IFS HRES open data, run ${w.run.slice(6, 8)}/${w.run.slice(4, 6)} ${w.run.slice(8)} UTC, 0.25° (about 28 km), every 3 h to 6 days: ${S.lay === 'wind' ? (w.wind ? 'wind at 10 m, interpolated to the hour shown; the moving lines are carried by it' : 'no wind in this run yet') : S.lay === 'temp' ? 'temperature at 2 m, interpolated to the hour shown' : 'rain, the mean rate of the 3 hours holding the hour shown'}. Raw model. The place panel has the hourly 9-km values.`,
       `ECMWF IFS HRES open data รอบ ${w.run.slice(6, 8)}/${w.run.slice(4, 6)} ${w.run.slice(8)} UTC กริด 0.25° (ราว 28 กม.) ทุก 3 ชม. ถึง 6 วัน: ${S.lay === 'wind' ? (w.wind ? 'ลมที่ 10 ม. ประมาณค่าเป็นรายชั่วโมงที่แสดง เส้นที่เคลื่อนไหวไหลไปตามลม' : 'รอบนี้ยังไม่มีข้อมูลลม') : S.lay === 'temp' ? 'อุณหภูมิที่ 2 ม. ประมาณค่าเป็นรายชั่วโมงที่แสดง' : 'ฝน อัตราเฉลี่ยของช่วง 3 ชม. ที่มีชั่วโมงที่แสดง'} เป็นค่าแบบจำลองดิบ ค่ารายชั่วโมง 9 กม. ดูได้ในแผงข้อมูลของแต่ละจุด`);
 }
+function syncRail() {
+  for (const b of $('qRail').querySelectorAll('[data-qlay]')) b.setAttribute('aria-pressed', String(b.dataset.qlay === S.lay));
+  $('qFi').setAttribute('aria-pressed', String(S.fiOn));
+  $('qTc').setAttribute('aria-pressed', String(S.tcOn));
+  $('qSt').setAttribute('aria-pressed', String(S.stOn));
+}
 function setLay(l) {
   S.lay = l; store.set('gb.lay', l); for (const b of $('layRow').children) b.setAttribute('aria-pressed', String(b.dataset.lay === l));
-  layNote(); resBadge(); resNote(); $('probe').hidden = true; setStep(S.step);
+  syncRail(); layNote(); resBadge(); resNote(); $('probe').hidden = true; setStep(S.step);
 }
 for (const b of $('layRow').children) b.onclick = () => setLay(b.dataset.lay);
+for (const b of $('qRail').querySelectorAll('[data-qlay]')) b.onclick = () => setLay(b.dataset.qlay);
 function setBm(v) {
   const was = S.bm; S.bm = v; store.set('gb.bm', v); for (const b of $('bmRow').children) b.setAttribute('aria-pressed', String(b.dataset.bm === v));
   if (was === v) return; base.setUrl(esriUrl('Base')); ref.setUrl(esriUrl('Reference'));
@@ -1537,9 +1640,12 @@ async function resNote() {
   el.textContent = t; el.hidden = !t;
 }
 $('op').oninput = e => { S.op = +e.target.value; store.set('gb.op', S.op); $('opV').textContent = S.op + '%'; if (grid._c) grid._c.style.opacity = opNow(); };
-$('fiSw').onclick = () => { S.fiOn = !S.fiOn; store.set('gb.fi', S.fiOn ? '1' : '0'); $('fiSw').setAttribute('aria-checked', String(S.fiOn)); drawFires(); };
-$('tcSw').onclick = () => { S.tcOn = !S.tcOn; store.set('gb.tc', S.tcOn ? '1' : '0'); $('tcSw').setAttribute('aria-checked', String(S.tcOn)); drawStorms(); };
-$('stSw').onclick = () => { S.stOn = !S.stOn; store.set('gb.st', S.stOn ? '1' : '0'); $('stSw').setAttribute('aria-checked', String(S.stOn)); drawStations(); };
+$('fiSw').onclick = () => { S.fiOn = !S.fiOn; store.set('gb.fi', S.fiOn ? '1' : '0'); $('fiSw').setAttribute('aria-checked', String(S.fiOn)); syncRail(); drawFires(); };
+$('tcSw').onclick = () => { S.tcOn = !S.tcOn; store.set('gb.tc', S.tcOn ? '1' : '0'); $('tcSw').setAttribute('aria-checked', String(S.tcOn)); syncRail(); drawStorms(); };
+$('stSw').onclick = () => { S.stOn = !S.stOn; store.set('gb.st', S.stOn ? '1' : '0'); $('stSw').setAttribute('aria-checked', String(S.stOn)); syncRail(); drawStations(); };
+$('qFi').onclick = () => $('fiSw').click();
+$('qTc').onclick = () => $('tcSw').click();
+$('qSt').onclick = () => $('stSw').click();
 // ---- hover probe (mouse only; the 55-km map shown, no fetch)
 const fine = matchMedia('(hover: hover) and (pointer: fine)');
 map.on('mousemove', e => {
@@ -1569,7 +1675,7 @@ function aboutHTML() {
   <h3>${T('Colours: US EPA AQI breakpoints for PM2.5 (2024)', 'สี: เกณฑ์ US EPA AQI สำหรับ PM2.5 (2024)')}</h3>
   <p class="small muted">${T('Set for 24-h means. The map colours each hourly model value by these categories, so a single hour only indicates the band; the number for a day is its 24-h mean and the AQI of an hour is the NowCast. Clean air is drawn faint so coasts and borders stay readable.', 'กำหนดสำหรับค่าเฉลี่ย 24 ชม. แผนที่ลงสีค่าแบบจำลองรายชั่วโมงตามระดับเหล่านี้ ค่าชั่วโมงเดียวจึงบอกได้เพียงช่วงโดยประมาณ ตัวเลขของแต่ละวันเป็นค่าเฉลี่ย 24 ชม. และ AQI รายชั่วโมงเป็น NowCast อากาศดีแสดงด้วยสีจาง เพื่อให้เห็นชายฝั่งและพรมแดนชัด')}</p>
   ${aqiTable()}
-  <p class="small muted">${T('In the AQI unit the city strip, the ranking and My place show the NowCast AQI (0–500) of the raw model hours up to the time shown, as AirNow does for its hourly AQI. WHO 2021 guideline for the 24-h mean: 15 µg/m³ (drawn in the chart of a place in the µg/m³ unit).', 'ในหน่วย AQI แถบเมือง อันดับเมือง และที่ของฉัน แสดง NowCast AQI (0–500) จากค่าแบบจำลองดิบของชั่วโมงก่อนหน้าจนถึงเวลาที่แสดง แบบเดียวกับ AQI รายชั่วโมงของ AirNow ค่าแนะนำ WHO 2021 สำหรับค่าเฉลี่ย 24 ชม.: 15 µg/m³ (มีเส้นในกราฟของแต่ละจุดเมื่อเลือกหน่วย µg/m³)')}</p>
+  <p class="small muted">${T('In the AQI unit the hotspots ranking and My place show the NowCast AQI (0–500) of the raw model hours up to the time shown, as AirNow does for its hourly AQI. WHO 2021 guideline for the 24-h mean: 15 µg/m³ (drawn in the chart of a place in the µg/m³ unit).', 'ในหน่วย AQI อันดับจุดฝุ่นสูง และที่ของฉัน แสดง NowCast AQI (0–500) จากค่าแบบจำลองดิบของชั่วโมงก่อนหน้าจนถึงเวลาที่แสดง แบบเดียวกับ AQI รายชั่วโมงของ AirNow ค่าแนะนำ WHO 2021 สำหรับค่าเฉลี่ย 24 ชม.: 15 µg/m³ (มีเส้นในกราฟของแต่ละจุดเมื่อเลือกหน่วย µg/m³)')}</p>
   <p>${T('For mainland Southeast Asia, the corrected hourly forecast is on', 'สำหรับเอเชียตะวันออกเฉียงใต้ภาคพื้นทวีป พยากรณ์รายชั่วโมงที่ปรับแก้แล้วอยู่ที่')} <a href="https://sea-haf.pages.dev">SEA-HAF</a>.</p>
   <h3>${T('Sources', 'ที่มาของข้อมูล')}</h3>
   <p class="small muted">${T('PM2.5: NASA GMAO GEOS-FP. Weather of a place (temperature, rain, wind): ECMWF IFS HRES through the Open-Meteo forecast API (open-meteo.com, CC BY 4.0); rain, temperature and wind layers: ECMWF IFS HRES open data (CC BY 4.0). Stations: OpenAQ (values as reported by the providers, under their licences). 9-km inputs: GHS-POP R2023A (European Commission JRC, CC BY 4.0); ETOPO 2022 (NOAA NCEI); VIIRS Black Marble night lights (NASA, via GIBS); VIIRS aerosol optical depth JRR-AOD (NOAA, NOAA Open Data Dissemination on AWS). Base map © Esri, HERE, Garmin, © OpenStreetMap contributors. Coastlines and borders: Natural Earth (public domain), via world-atlas. Places of the search box: GeoNames (geonames.org, CC BY 4.0); Thai provinces and districts: Royal Thai Survey Department via OCHA HDX (CC BY-IGO). Map library: Leaflet.',
@@ -1585,7 +1691,7 @@ $('btnTz').onclick = toggleTz; $('btnTz2').onclick = toggleTz; $('btnTheme').onc
 document.addEventListener('keydown', e => {
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.type !== 'range';
   if (e.key === 'Escape' && e.target.id === 'q') return;
-  if (e.key === 'Escape') { if (!$('about').hidden) closeAbout(); else if (!$('pop').hidden) togglePop(false); else if (!$('drawer').hidden) closeDrawer(); return; }
+  if (e.key === 'Escape') { if (!$('about').hidden) closeAbout(); else if (!$('rank').hidden) toggleRank(false); else if (!$('pop').hidden) togglePop(false); else if (!$('drawer').hidden) closeDrawer(); return; }
   if (typing || !S.L || !S.L.model || !$('about').hidden) return;
   if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); play(!S.playing); }
   else if (e.key === 'ArrowLeft' && e.target.type !== 'range') { e.preventDefault(); play(false); setStep(S.step - 1); }
@@ -1593,22 +1699,32 @@ document.addEventListener('keydown', e => {
 });
 // ---- the dock's height keeps the drawer and the layers panel above it
 const dockH = () => document.documentElement.style.setProperty('--dockH', $('dock').getBoundingClientRect().height + 'px');
-if (window.ResizeObserver) new ResizeObserver(dockH).observe($('dock')); addEventListener('resize', dockH);
+if (window.ResizeObserver) new ResizeObserver(dockH).observe($('dock'));
+addEventListener('resize', () => { dockH(); $('q').placeholder = innerWidth <= 560 ? T('Search', 'ค้นหา') : T('Search a city or lat, lon', 'ค้นหาเมือง หรือ ละติจูด, ลองจิจูด'); });
 // ---- texts in two languages
 function texts() {
   document.documentElement.lang = LANG;
   $('btnLang').textContent = LANG === 'th' ? 'EN' : 'ไทย'; $('btnLang').setAttribute('aria-label', T('ภาษาไทย', 'English')); $('btnLang').title = T('ภาษาไทย', 'English');
   const ab = T('About this page', 'เกี่ยวกับหน้านี้'); $('btnAbout').setAttribute('aria-label', ab); $('btnAbout').title = ab; $('brand').setAttribute('aria-label', 'FAH Global · ' + ab);
   $('aboutX').setAttribute('aria-label', T('Close', 'ปิด'));
+  $('btnHome').title = T('Home: the forecast where you are', 'หน้าหลัก: พยากรณ์ ณ ที่ของคุณ'); $('btnHome').setAttribute('aria-label', T('Home', 'หน้าหลัก'));
   const lo = T('My location', 'ตำแหน่งของฉัน'); $('btnLoc').setAttribute('aria-label', lo); $('btnLoc').title = lo;
-  $('q').placeholder = T('Search a city or lat, lon', 'ค้นหาเมือง หรือ ละติจูด, ลองจิจูด'); $('q').setAttribute('aria-label', T('Search a city or coordinates', 'ค้นหาเมืองหรือพิกัด'));
+  const setQPh = () => { $('q').placeholder = innerWidth <= 560 ? T('Search', 'ค้นหา') : T('Search a city or lat, lon', 'ค้นหาเมือง หรือ ละติจูด, ลองจิจูด'); };
+  setQPh(); $('q').setAttribute('aria-label', T('Search a city or coordinates', 'ค้นหาเมืองหรือพิกัด'));
   $('sugg').setAttribute('aria-label', T('Places', 'สถานที่'));
   $('zIn').setAttribute('aria-label', T('Zoom in', 'ซูมเข้า')); $('zIn').title = T('Zoom in', 'ซูมเข้า'); $('zOut').setAttribute('aria-label', T('Zoom out', 'ซูมออก')); $('zOut').title = T('Zoom out', 'ซูมออก');
   $('worldT').textContent = T('World view', 'ดูทั้งโลก'); $('btnWorld').setAttribute('aria-label', T('Back to the whole world', 'กลับไปดูทั้งโลก'));
-  $('rankT').textContent = T('Ranking', 'อันดับ'); $('btnRank').setAttribute('aria-label', T('Cities with the worst air', 'เมืองที่อากาศแย่ที่สุด')); $('btnRank').title = T('Cities with the worst air', 'เมืองที่อากาศแย่ที่สุด');
+  cityStrip();
   setDock($('dock').classList.contains('min'), true);
   $('btnRefresh').title = T('Reload the latest data', 'โหลดข้อมูลล่าสุดอีกครั้ง'); $('btnRefresh').setAttribute('aria-label', T('Refresh', 'รีเฟรช'));
-  $('layersT').textContent = T('Layers', 'ชั้นข้อมูล'); $('btnLayers').setAttribute('aria-label', T('Layers and places', 'ชั้นข้อมูลและสถานที่'));
+  $('layersT').textContent = T('Layers', 'ชั้นข้อมูล'); $('btnLayers').setAttribute('aria-label', T('Layers, regions and grid', 'ชั้นข้อมูล ภูมิภาค และกริด'));
+  $('qRail').setAttribute('aria-label', T('Quick map layers', 'ชั้นแผนที่ด่วน'));
+  { const m = { pm: ['PM2.5', 'PM2.5'], wind: ['Wind', 'ลม'], rain: ['Rain', 'ฝน'], temp: ['Temp.', 'อุณหภูมิ'] };
+    for (const b of $('qRail').querySelectorAll('[data-qlay]')) { const k = b.dataset.qlay, tx = T(...m[k]); b.querySelector('[data-qlbl]').textContent = tx; b.title = tx; b.setAttribute('aria-label', tx); } }
+  $('qFiT').textContent = T('Fires', 'ไฟป่า'); $('qFi').title = T('Active fires (NASA FIRMS 24 h)', 'จุดความร้อน (NASA FIRMS 24 ชม.)'); $('qFi').setAttribute('aria-label', $('qFi').title);
+  $('qTcT').textContent = T('Storms', 'พายุ'); $('qTc').title = T('Official storm tracks (JTWC / NHC)', 'เส้นทางพายุทางการ (JTWC / NHC)'); $('qTc').setAttribute('aria-label', $('qTc').title);
+  $('qStT').textContent = T('Stations', 'สถานี'); $('qSt').title = T('OpenAQ stations', 'สถานี OpenAQ'); $('qSt').setAttribute('aria-label', $('qSt').title);
+  syncRail();
   $('layT').textContent = T('Map layer', 'ชั้นแผนที่'); $('layRow').setAttribute('aria-label', T('Map layer', 'ชั้นแผนที่'));
   { const [a, b, c, d] = $('layRow').children; a.textContent = 'PM2.5'; b.textContent = T('Rain', 'ฝน'); c.textContent = T('Temp.', 'อุณหภูมิ'); d.textContent = T('Wind', 'ลม');
     for (const x of $('layRow').children) x.setAttribute('aria-pressed', String(x.dataset.lay === S.lay)); } layNote();
