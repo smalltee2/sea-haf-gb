@@ -76,7 +76,7 @@ The page loads only what the viewer is looking at:
 | native tiles `g/<run>/n/<ty>_<tx>.bin` (28 km) | at zoom 5 and closer, the tiles in view, at most 16 | tens of KB |
 | one 30° station region `st/<ry>_<rx>.json` | at zoom 5 and closer | a few KB |
 | `score.json` (the raw model's scores) | once, when a place is opened | ~5 KB |
-| `g/<run>/sp.json`, `g/<run>/sp/<ty>_<tx>.bin` (PM2.5 composition of a 10° tile, every 3 h) | when a place is opened | ~1 KB + a few KB |
+| `g/<run>/sp.json`, `g/<run>/sp/<ty>_<tx>.bin` (PM2.5 composition of a 10° tile, every 3 h) | when a place is opened | ~1 KB + up to ~30 KB |
 | `fires/w.json` (fires of 24 h on 1° cells), `fires/t/<ty>_<tx>.json` (each detection) | only with the fire layer on: below zoom 6 / from zoom 6 the tiles in view, at most 16 | tens to hundreds of KB |
 
 The page updates itself, as SEA-HAF does: every 3 minutes while it is in view (and when it comes back into view or goes
