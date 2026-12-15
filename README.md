@@ -66,6 +66,7 @@ The page loads only what the viewer is looking at:
 | `index.html` | first load | ~201 KB (~62 KB compressed) |
 | `geo/w110.json` (coasts and borders, Natural Earth) | first load, kept 30 days | 72 KB (~30 KB compressed) |
 | `geo/w50.json` (the same, finer) | at zoom 5 and closer, kept 30 days | 547 KB (~200 KB compressed) |
+| `geo/places.tsv` (the search box's places: 35 010 lines, GeoNames and the Thai provinces and districts; `scripts/places.mjs`) | once, when the search box is first typed into, kept 30 days | 1.1 MB (~490 KB compressed) |
 | fonts Inter and Noto Sans Thai (Google Fonts; text shows first in the system font) | first load, kept by the browser | ~50–100 KB |
 | `latest.json` (run, times, station index) | first load, then every 3 min while the page is in view (with `build.txt`, a few bytes) | ~4 KB |
 | one map step `g/<run>/sNN.bin` | the step shown (and the next one, prefetched) | ~95 KB (already deflated) |
@@ -213,6 +214,8 @@ The raw model stays the forecast on the page until the logged leave-station-out 
 - OpenAQ: https://openaq.org (data under the licences of the original providers)
 - Storm tracks: Joint Typhoon Warning Center (US Navy / US Air Force) and NOAA National Hurricane Center / Central Pacific
   Hurricane Center (US government works, public domain)
+- Places of the search box: GeoNames cities15000 (geonames.org, CC BY 4.0, via the geonamescache package); Thai provinces and
+  districts: Royal Thai Survey Department (2022) via OCHA HDX COD-AB Thailand (CC BY-IGO)
 - GHS-POP R2023A: European Commission, Joint Research Centre (CC BY 4.0); ETOPO 2022: NOAA NCEI; VIIRS Black Marble: NASA (GIBS)
 - Base map: Esri World Light/Dark Gray Canvas (© Esri, HERE, Garmin, © OpenStreetMap contributors); "Satellite": Esri World Imagery
   (© Esri, Maxar, Earthstar Geographics) with Esri World Boundaries and Places; Leaflet

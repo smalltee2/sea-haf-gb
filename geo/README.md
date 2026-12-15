@@ -15,3 +15,12 @@ THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH RE
 WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR
 CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT,
 NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+# Places of the search box
+
+`places.tsv` (built by `scripts/places.mjs`, once by hand; the page fetches it only when the search box is first typed into)
+holds one place a line, biggest first: name, Thai name, country code, lat, lon, and for the Thai provinces and districts the
+province (English, Thai). Sources: GeoNames cities15000, every populated place of at least 15 000 people and the capitals
+([geonames.org](https://www.geonames.org), CC BY 4.0, as shipped in the geonamescache package; Thai names are the shortest Thai
+alternate name), and the Thai districts and provinces of the Royal Thai Survey Department (2022) via OCHA HDX COD-AB Thailand
+(CC BY-IGO), at the centre of each district's area.

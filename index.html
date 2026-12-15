@@ -1251,18 +1251,38 @@ function locate() {
 $('btnLoc').onclick = locate;
 // ---- search: the city list and "lat, lon" (nothing is sent anywhere)
 const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+// the long place list (geo/places.tsv, scripts/places.mjs: GeoNames places of 15 000 people or more, the Thai provinces and
+// districts): fetched once, when the search box is first typed into; the query itself never leaves the page
+let PL = null, plLoad = null;
+function loadPlaces() {
+  return plLoad ||= fetch('geo/places.tsv?v=1').then(r => r.ok ? r.text() : Promise.reject(new Error('HTTP ' + r.status)))
+    .then(t => { PL = t.split('\n').filter(Boolean).map(l => { const c = l.split('\t'); return [c[0], c[1] || '', c[2], +c[3], +c[4], c[5] || '', c[6] || '', norm(c[0])]; }); if ($('q').value.trim()) showSugg(); })
+    .catch(() => { plLoad = null; if ($('q').value.trim()) showSugg(); });
+}
+const plLabel = c => c[5] ? (c[5] === c[0] ? T(c[0], c[1] || c[0]) : T(`${c[0]}, ${c[5]}`, `${c[1] || c[0]} ${/^กรุงเทพ/.test(c[6]) ? c[6] : 'จ.' + c[6]}`)) : T(c[0], c[1] || c[0]);
+const plSmall = c => c[5] ? (c[5] === c[0] ? T('province, TH', 'จังหวัด') : T('district, TH', 'อำเภอ/เขต')) : c[2];
 function suggestions(q) {
   const out = [], m = q.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,\s]\s*(-?\d+(?:\.\d+)?)\s*$/);
   if (m) { const a = +m[1], o = +m[2]; if (Math.abs(a) <= 90 && Math.abs(o) <= 180) out.push({ lat: a, lng: o, label: coordName(a, o), small: T('coordinates', 'พิกัด') }); }
   const n = norm(q.trim()); if (n.length >= 1 && !m)
     for (const c of CITIES) { const hit = norm(c[0]).includes(n) || c[1].includes(q.trim()) || c[2].toLowerCase() === n; if (hit) out.push({ lat: c[3], lng: c[4], name: c[0], nameTh: c[1], label: cityName(c), small: c[2], starts: norm(c[0]).startsWith(n) || c[1].startsWith(q.trim()) }); }
+  if (n.length >= 2 && !m && PL) {
+    const qt = q.trim(); let k = 0;
+    for (const c of PL) {
+      if (!(c[7].includes(n) || (c[1] && c[1].includes(qt)))) continue;
+      if (out.some(o => Math.abs(o.lat - c[3]) < 0.25 && Math.abs(o.lng - c[4]) < 0.25 && (norm(o.name || '') === c[7] || (c[1] && o.nameTh === c[1])))) continue;
+      const name = c[5] && c[5] !== c[0] ? `${c[0]}, ${c[5]}` : c[0], nameTh = c[1] ? (c[5] && c[5] !== c[0] ? `${c[1]} ${/^กรุงเทพ/.test(c[6]) ? c[6] : 'จ.' + c[6]}` : c[1]) : null;
+      out.push({ lat: c[3], lng: c[4], name, nameTh, label: plLabel(c), small: plSmall(c), starts: c[7].startsWith(n) || (c[1] && c[1].startsWith(qt)) });
+      if (++k >= 300) break;
+    }
+  }
   return out.sort((a, b) => (b.starts ? 1 : 0) - (a.starts ? 1 : 0)).slice(0, 8);
 }
 let SG = [], sgI = -1;
 function showSugg() {
-  const q = $('q').value, ul = $('sugg'); SG = q.trim() ? suggestions(q) : []; sgI = SG.length ? 0 : -1;
+  const q = $('q').value, ul = $('sugg'); if (q.trim() && !PL) loadPlaces(); SG = q.trim() ? suggestions(q) : []; sgI = SG.length ? 0 : -1;
   ul.innerHTML = SG.length ? SG.map((s, k) => `<li role="option" id="sg${k}" data-k="${k}" aria-selected="${k === sgI}"><span>${esc(s.label)}</span><small>${esc(s.small)}</small></li>`).join('')
-    : q.trim() ? `<li role="option" aria-disabled="true"><span class="muted">${T('No match. Try a big city or "lat, lon".', 'ไม่พบ ลองชื่อเมืองใหญ่หรือ "ละติจูด, ลองจิจูด"')}</span></li>` : '';
+    : q.trim() ? `<li role="option" aria-disabled="true"><span class="muted">${plLoad && !PL ? T('Loading the list of places…', 'กำลังโหลดรายชื่อสถานที่…') : T('No match. Try another spelling or "lat, lon".', 'ไม่พบ ลองสะกดแบบอื่นหรือ "ละติจูด, ลองจิจูด"')}</span></li>` : '';
   ul.hidden = !q.trim(); $('searchBox').setAttribute('aria-expanded', String(!ul.hidden));
   for (const li of ul.querySelectorAll('li[data-k]')) li.onmousedown = e => { e.preventDefault(); pick(+li.dataset.k); };
 }
@@ -1443,8 +1463,8 @@ function aboutHTML() {
   <p class="small muted">${T('In the AQI unit the city strip, the ranking and My place show the NowCast AQI (0–500) of the raw model hours up to the time shown, as AirNow does for its hourly AQI. WHO 2021 guideline for the 24-h mean: 15 µg/m³ (drawn in the chart of a place in the µg/m³ unit).', 'ในหน่วย AQI แถบเมือง อันดับเมือง และที่ของฉัน แสดง NowCast AQI (0–500) จากค่าแบบจำลองดิบของชั่วโมงก่อนหน้าจนถึงเวลาที่แสดง แบบเดียวกับ AQI รายชั่วโมงของ AirNow ค่าแนะนำ WHO 2021 สำหรับค่าเฉลี่ย 24 ชม.: 15 µg/m³ (มีเส้นในกราฟของแต่ละจุดเมื่อเลือกหน่วย µg/m³)')}</p>
   <p>${T('For mainland Southeast Asia, the corrected hourly forecast is on', 'สำหรับเอเชียตะวันออกเฉียงใต้ภาคพื้นทวีป พยากรณ์รายชั่วโมงที่ปรับแก้แล้วอยู่ที่')} <a href="https://sea-haf.pages.dev">SEA-HAF</a>.</p>
   <h3>${T('Sources', 'ที่มาของข้อมูล')}</h3>
-  <p class="small muted">${T('PM2.5: NASA GMAO GEOS-FP. Weather of a place (temperature, rain, wind): ECMWF IFS HRES through the Open-Meteo forecast API (open-meteo.com, CC BY 4.0); rain, temperature and wind layers: ECMWF IFS HRES open data (CC BY 4.0). Stations: OpenAQ (values as reported by the providers, under their licences). 9-km inputs: GHS-POP R2023A (European Commission JRC, CC BY 4.0); ETOPO 2022 (NOAA NCEI); VIIRS Black Marble night lights (NASA, via GIBS); VIIRS aerosol optical depth JRR-AOD (NOAA, NOAA Open Data Dissemination on AWS). Base map © Esri, HERE, Garmin, © OpenStreetMap contributors. Coastlines and borders: Natural Earth (public domain), via world-atlas. Map library: Leaflet.',
-    'PM2.5: NASA GMAO GEOS-FP อากาศของแต่ละจุด (อุณหภูมิ ฝน ลม): ECMWF IFS HRES ผ่าน Open-Meteo forecast API (open-meteo.com, CC BY 4.0) ชั้นแผนที่ฝน อุณหภูมิ และลม: ECMWF IFS HRES open data (CC BY 4.0) สถานี: OpenAQ (ค่าตามที่ผู้ให้ข้อมูลรายงาน ภายใต้สัญญาอนุญาตของผู้ให้ข้อมูล) ข้อมูลสำหรับ 9 กม.: GHS-POP R2023A (European Commission JRC, CC BY 4.0); ETOPO 2022 (NOAA NCEI); แสงกลางคืน VIIRS Black Marble (NASA ผ่าน GIBS); ความลึกเชิงแสงของฝุ่นละออง VIIRS JRR-AOD (NOAA, NOAA Open Data Dissemination บน AWS) แผนที่ฐาน © Esri, HERE, Garmin, © OpenStreetMap contributors เส้นชายฝั่งและพรมแดน: Natural Earth (สาธารณสมบัติ) ผ่าน world-atlas ไลบรารีแผนที่: Leaflet')}</p>`;
+  <p class="small muted">${T('PM2.5: NASA GMAO GEOS-FP. Weather of a place (temperature, rain, wind): ECMWF IFS HRES through the Open-Meteo forecast API (open-meteo.com, CC BY 4.0); rain, temperature and wind layers: ECMWF IFS HRES open data (CC BY 4.0). Stations: OpenAQ (values as reported by the providers, under their licences). 9-km inputs: GHS-POP R2023A (European Commission JRC, CC BY 4.0); ETOPO 2022 (NOAA NCEI); VIIRS Black Marble night lights (NASA, via GIBS); VIIRS aerosol optical depth JRR-AOD (NOAA, NOAA Open Data Dissemination on AWS). Base map © Esri, HERE, Garmin, © OpenStreetMap contributors. Coastlines and borders: Natural Earth (public domain), via world-atlas. Places of the search box: GeoNames (geonames.org, CC BY 4.0); Thai provinces and districts: Royal Thai Survey Department via OCHA HDX (CC BY-IGO). Map library: Leaflet.',
+    'PM2.5: NASA GMAO GEOS-FP อากาศของแต่ละจุด (อุณหภูมิ ฝน ลม): ECMWF IFS HRES ผ่าน Open-Meteo forecast API (open-meteo.com, CC BY 4.0) ชั้นแผนที่ฝน อุณหภูมิ และลม: ECMWF IFS HRES open data (CC BY 4.0) สถานี: OpenAQ (ค่าตามที่ผู้ให้ข้อมูลรายงาน ภายใต้สัญญาอนุญาตของผู้ให้ข้อมูล) ข้อมูลสำหรับ 9 กม.: GHS-POP R2023A (European Commission JRC, CC BY 4.0); ETOPO 2022 (NOAA NCEI); แสงกลางคืน VIIRS Black Marble (NASA ผ่าน GIBS); ความลึกเชิงแสงของฝุ่นละออง VIIRS JRR-AOD (NOAA, NOAA Open Data Dissemination บน AWS) แผนที่ฐาน © Esri, HERE, Garmin, © OpenStreetMap contributors เส้นชายฝั่งและพรมแดน: Natural Earth (สาธารณสมบัติ) ผ่าน world-atlas รายชื่อสถานที่ในช่องค้นหา: GeoNames (geonames.org, CC BY 4.0) จังหวัดและอำเภอของไทย: กรมแผนที่ทหาร ผ่าน OCHA HDX (CC BY-IGO) ไลบรารีแผนที่: Leaflet')}</p>`;
 }
 let aboutFrom = null;
 function openAbout() { aboutFrom = document.activeElement; $('aboutBody').innerHTML = aboutHTML(); $('about').hidden = false; $('aboutX').focus(); }
