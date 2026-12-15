@@ -1,7 +1,8 @@
 // Scores of the raw GEOS-FP PM2.5 against the OpenAQ stations, by region and lead day, from the pair logs (pairs.mjs) of the
 // last 35 days on the "history" branch. Writes <DATA>/score.json (published) and prints a summary.
 //
-// Hourly pairs: n, stations, mean observed, mean model, bias (model - observed), RMSE, correlation.
+// Hourly pairs: n, stations, mean observed, mean model, bias (model - observed), RMSE, correlation, and the hours above 35.4
+// µg/m³ (hits, misses, false alarms, POD, false-alarm ratio, frequency bias; shown in the page's place panel since 15 Dec 2026).
 // Daily means (UTC day, a station-day counts when it has at least 18 hourly pairs at that lead): the same, plus the high days
 // (24-h mean > 35.4 µg/m³, the start of the US AQI band "unhealthy for sensitive groups", the band the page colours):
 // hits, misses, false alarms, POD, false-alarm ratio and frequency bias.
@@ -49,7 +50,7 @@ export function score(texts, leads = 10) {
     if (!line) continue; const c = line.split(','), key = c[1] + '|' + c[0]; if (seen.has(key)) continue; seen.add(key);
     const lat = +c[2], lon = +c[3], o = +c[4], reg = regionName(lat, lon);
     for (let d = 0; d < leads; d++) { if (c[5 + d] === '' || c[5 + d] == null) continue; const m = +c[5 + d];
-      for (const R of [reg, 'World']) add(get(H, R, d), o, m, c[1]);
+      for (const R of [reg, 'World']) { const h = get(H, R, d); add(h, o, m, c[1]); if (o > HIGH && m > HIGH) h.hit++; else if (o > HIGH) h.miss++; else if (m > HIGH) h.fa++; }
       const dk = `${c[1]}|${c[0].slice(0, 10)}|${d}`; let x = days.get(dk); if (!x) days.set(dk, x = { reg, loc: c[1], d, n: 0, o: 0, m: 0 });
       x.n++; x.o += o; x.m += m; }
   }
@@ -57,7 +58,7 @@ export function score(texts, leads = 10) {
     for (const R of [x.reg, 'World']) { const s = get(D, R, x.d); add(s, o, m, x.loc);
       if (o > HIGH && m > HIGH) s.hit++; else if (o > HIGH) s.miss++; else if (m > HIGH) s.fa++; } }
   const obj = (M, daily) => Object.fromEntries([...M].sort((a, b) => (a[0] === 'World' ? -1 : b[0] === 'World' ? 1 : a[0] < b[0] ? -1 : 1)).map(([k, v]) => [k, v.map(s => fin(s, daily))]));
-  return { pairs: seen.size, hourly: obj(H, false), daily: obj(D, true) };
+  return { pairs: seen.size, hourly: obj(H, true), daily: obj(D, true) };
 }
 
 async function main() {

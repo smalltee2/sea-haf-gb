@@ -68,6 +68,14 @@ jobs:
         timeout-minutes: 4
         continue-on-error: true
         run: node scripts/storms.mjs
+      # active fires of the last 24 h, NASA FIRMS VIIRS (scripts/fires.mjs, owner 15 Dec 2026): shown as reported, used by nothing;
+      # needs the repository secret FIRMS_MAP_KEY (skipped with one log line without it)
+      - name: Fire hotspots
+        timeout-minutes: 6
+        continue-on-error: true
+        env:
+          FIRMS_MAP_KEY: ${{ secrets.FIRMS_MAP_KEY }}
+        run: node scripts/fires.mjs
       - name: OpenAQ stations
         timeout-minutes: 5
         env:
@@ -160,9 +168,9 @@ jobs:
           # a file that does not exist answers 404 (without a 404.html Cloudflare Pages answers every unknown path with index.html and 200)
           printf '%s\n' '<!doctype html><meta charset="utf-8"><title>404</title><p>Not found. <a href="/">FAH Global</a></p><p lang="th">ไม่พบหน้านี้ <a href="/">FAH Global</a></p>' > _site/404.html
           echo "$BUILD" > _site/build.txt; grep -q "content=\"${BUILD}\"" _site/index.html || echo "::warning title=Build::the page version was not stamped"
-          [ -f data/score.json ] && cp data/score.json _site/; [ -d data/ds ] && cp -r data/ds _site/; [ -d data/w ] && cp -r data/w _site/; true
+          [ -f data/score.json ] && cp data/score.json _site/; [ -d data/ds ] && cp -r data/ds _site/; [ -d data/w ] && cp -r data/w _site/; [ -f data/fires/w.json ] && cp -r data/fires _site/; true
           # the run folders g/<run>/ never change once written: let browsers keep them; latest.json and stations stay fresh
-          printf '%s\n' '/g/*' '  Cache-Control: public, max-age=86400, immutable' '/latest.json' '  Cache-Control: no-cache' '  Access-Control-Allow-Origin: *' '/build.txt' '  Cache-Control: no-cache' '  Access-Control-Allow-Origin: *' '/ds/x/*' '  Cache-Control: public, max-age=86400' '/ds/z/*' '  Cache-Control: public, max-age=86400' '/w/*' '  Cache-Control: public, max-age=86400, immutable' '/assets/*' '  Cache-Control: public, max-age=604800' '/geo/*' '  Cache-Control: public, max-age=2592000' '/st/*' '  Cache-Control: public, max-age=300' > _site/_headers
+          printf '%s\n' '/g/*' '  Cache-Control: public, max-age=86400, immutable' '/latest.json' '  Cache-Control: no-cache' '  Access-Control-Allow-Origin: *' '/build.txt' '  Cache-Control: no-cache' '  Access-Control-Allow-Origin: *' '/ds/x/*' '  Cache-Control: public, max-age=86400' '/ds/z/*' '  Cache-Control: public, max-age=86400' '/w/*' '  Cache-Control: public, max-age=86400, immutable' '/assets/*' '  Cache-Control: public, max-age=604800' '/geo/*' '  Cache-Control: public, max-age=2592000' '/st/*' '  Cache-Control: public, max-age=300' '/fires/*' '  Cache-Control: public, max-age=600' > _site/_headers
           du -sh _site; find _site -type f | wc -l
       # wrangler runs in a folder outside the repository; a Cloudflare failure never fails the run
       - name: Deploy to Cloudflare Pages

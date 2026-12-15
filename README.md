@@ -75,6 +75,9 @@ The page loads only what the viewer is looking at:
 | one 10° tile `g/<run>/t/<ty>_<tx>.bin` (all 123 steps) | when a point is clicked | a few to tens of KB |
 | native tiles `g/<run>/n/<ty>_<tx>.bin` (28 km) | at zoom 5 and closer, the tiles in view, at most 16 | tens of KB |
 | one 30° station region `st/<ry>_<rx>.json` | at zoom 5 and closer | a few KB |
+| `score.json` (the raw model's scores) | once, when a place is opened | ~5 KB |
+| `g/<run>/sp.json`, `g/<run>/sp/<ty>_<tx>.bin` (PM2.5 composition of a 10° tile, every 3 h) | when a place is opened | ~1 KB + a few KB |
+| `fires/w.json` (fires of 24 h on 1° cells), `fires/t/<ty>_<tx>.json` (each detection) | only with the fire layer on: below zoom 6 / from zoom 6 the tiles in view, at most 16 | tens to hundreds of KB |
 
 The page updates itself, as SEA-HAF does: every 3 minutes while it is in view (and when it comes back into view or goes
 online) it reads `build.txt` and `latest.json`. A new page version reloads the page; a new GEOS-FP run, new station data or a
@@ -92,13 +95,22 @@ Each cell is one byte, `round(8·√PM)` (255 = missing), deflated. The error is
   Saffir–Simpson scale, and the largest radius of 34-kt winds at the warning position. Nothing is computed or changed by us;
   national services (in Thailand the TMD, which follows the 10-min winds of RSMC Tokyo) may differ in wind and category. A
   source that fails keeps its last warnings while they are under 24 h old. The tracks ride in `latest.json` (a few kB).
+- **Active fires (owner, 15 Dec 2026):** Layers → Active fires (off by default). NASA FIRMS VIIRS 375 m detections of S-NPP,
+  NOAA-20 and NOAA-21 in the last 24 h (low confidence left out), read at most once an hour by `scripts/fires.mjs` (secret
+  `FIRMS_MAP_KEY`). Below zoom 6 the counts per 1° square, from zoom 6 each detection coloured by its fire radiative power.
+  Shown as reported; not used by the model.
+- **Place panel:** besides the forecast, the weather and the nearest station, how the raw model did in the place's region (from
+  `score.json`: bias, RMSE, hours above 35.4 µg/m³ caught and false alarms at the lead day shown; the world when the region has
+  fewer than 200 pairs) and what the model's PM2.5 is made of at the hour shown (GEOS-FP species every 3 h on the 0.5° grid:
+  dust, sea salt, sulphate as ammonium sulphate, and carbon and other; nitrate is not split out). Both are model facts, not
+  measurements.
 
 ## Pipeline
 
 `.github/workflows/update.yml` runs every hour (Node 22, no dependencies):
 
 1. `scripts/geos_global.mjs` builds the newest complete 00 UTC run once (it is skipped while that run is already built);
-2. `scripts/storms.mjs` reads the official storm tracks (JTWC, NHC) into `latest.json`; `scripts/stations.mjs` fetches the OpenAQ latest values (secret `OPENAQ_API_KEY`), and `scripts/pairs.mjs` logs them beside the model (below);
+2. `scripts/storms.mjs` reads the official storm tracks (JTWC, NHC) into `latest.json`, `scripts/fires.mjs` the FIRMS fires (secret `FIRMS_MAP_KEY`); `scripts/stations.mjs` fetches the OpenAQ latest values (secret `OPENAQ_API_KEY`), and `scripts/pairs.mjs` logs them beside the model (below);
 3. the site (`index.html` + `data/`) is deployed to the Cloudflare Pages project `fah-global` (the old project `sea-haf-gb` keeps the move page) (secrets `CLOUDFLARE_API_TOKEN`,
    `CLOUDFLARE_ACCOUNT_ID`). `data/` is carried between runs in the Actions cache and is not committed.
 
@@ -109,8 +121,7 @@ Tests: `node --test scripts/*.test.mjs`.
 
 Every hour `scripts/pairs.mjs` puts each new OpenAQ value beside the GEOS-FP value at the station (bilinear on the model's own 0.25° × 0.3125° grid; the first logs of 13 Dec 2026 took the 0.5° map cell and are no longer scored) and time in the runs kept
 in the cache (the newest 11: lead days 1–10; the page shows days 1–5, days 6–10 are only scored), and the workflow adds the file to the branch `history` (`pairs/pairs-YYYYMMDD-HH.csv.gz`,
-last 35 days). Every 6 h `scripts/score.mjs` scores them by region and lead day into `score.json` (published, not yet shown on
-the page): bias, RMSE and correlation of the hourly pairs, and of the 24-h means (station-days with at least 18 hours) the high
+last 35 days). Every 6 h `scripts/score.mjs` scores them by region and lead day into `score.json` (published; the place panel shows the hourly part): bias, RMSE and correlation of the hourly pairs, and of the 24-h means (station-days with at least 18 hours) the high
 days above 35.4 µg/m³ caught and missed and the false alarms. Rerun any time with `node scripts/score.mjs <folder>` on a copy of
 the branch. The station values are taken as reported (low-cost sensors and reference monitors mixed), so the scores describe
 the model against what the page shows beside it, not against reference monitors only.
@@ -214,6 +225,7 @@ The raw model stays the forecast on the page until the logged leave-station-out 
 - OpenAQ: https://openaq.org (data under the licences of the original providers)
 - Storm tracks: Joint Typhoon Warning Center (US Navy / US Air Force) and NOAA National Hurricane Center / Central Pacific
   Hurricane Center (US government works, public domain)
+- Active fires: NASA FIRMS (Fire Information for Resource Management System), VIIRS 375 m NRT; LANCE FIRMS, NASA EOSDIS
 - Places of the search box: GeoNames cities15000 (geonames.org, CC BY 4.0, via the geonamescache package); Thai provinces and
   districts: Royal Thai Survey Department (2022) via OCHA HDX COD-AB Thailand (CC BY-IGO)
 - GHS-POP R2023A: European Commission, Joint Research Centre (CC BY 4.0); ETOPO 2022: NOAA NCEI; VIIRS Black Marble: NASA (GIBS)

@@ -321,6 +321,8 @@ table.aqi i{display:inline-block;width:12px;height:12px;border-radius:3px;vertic
   <div class="row"><span class="small" id="stLbl"></span><button class="switch" id="stSw" role="switch" type="button" aria-checked="true"></button></div>
   <h3 id="tcH"></h3>
   <div class="row"><span class="small" id="tcLbl"></span><button class="switch" id="tcSw" role="switch" type="button" aria-checked="true"></button></div>
+  <h3 id="fiH"></h3>
+  <div class="row"><span class="small" id="fiLbl"></span><button class="switch" id="fiSw" role="switch" type="button" aria-checked="false"></button></div>
   <div class="m-only">
     <h3 id="dispT"></h3>
     <div class="row"><button class="btn tnum" id="btnTz2" type="button"></button><button class="btn" id="btnTheme2" type="button"></button></div>
@@ -459,7 +461,7 @@ const LOC = () => (LANG === 'th' ? 'th-TH' : 'en-GB');
 // this browser only (rounded to 0.001°)
 const H = { view: null, place: store.get('gb.hplace') === 'mine' ? 'mine' : 'loc', loc: (() => { try { const o = JSON.parse(store.get('gb.loc') || 'null'); return o && Number.isFinite(o.lat) && Number.isFinite(o.lng) ? o : null; } catch (e) { return null; } })(), key: '', pr: null, gen: 0, locBusy: false, locErr: false };
 const S = { L: null, step: 0, maps: new Map(), tiles: new Map(), stRegions: new Map(), res: ['auto', '55', '28', '9'].includes(store.get('gb.grid')) ? store.get('gb.grid') : 'auto', dsOK: false, ntiles: new Map(), xtiles: new Map(), dimg: new Map(), ds: null, ztiles: new Map(), zm: null, wkey: 0, wxd: null,
-  cur: null, sel: null, here: null, playing: null, speed: 1, tz: store.get('gb.tz') === 'utc' ? 'utc' : 'local', stOn: store.get('gb.st') !== '0', tcOn: store.get('gb.tc') !== '0',
+  cur: null, sel: null, here: null, playing: null, speed: 1, tz: store.get('gb.tz') === 'utc' ? 'utc' : 'local', stOn: store.get('gb.st') !== '0', tcOn: store.get('gb.tc') !== '0', fiOn: store.get('gb.fi') === '1',
   op: Math.min(95, Math.max(30, +(store.get('gb.op') || 68))), lay: ['rain', 'temp', 'wind'].includes(store.get('gb.lay')) ? store.get('gb.lay') : 'pm', bm: store.get('gb.bm') === 'sat' ? 'sat' : 'map', wmaps: new Map(), wimg: new Map(), wcur: null, ser: null, serState: 'none', unit: store.get('gb.unit') === 'ug' ? 'ug' : 'aqi' };
 const TZ = () => (S.tz === 'utc' ? 'UTC' : undefined);
 const browserUTC = new Date().getTimezoneOffset() === 0 && new Date(2026, 6, 1).getTimezoneOffset() === 0;
@@ -763,7 +765,7 @@ async function detailSeries(lat, lng) {
   return tm.map((t, k) => fineVal(tileGet(u, ty, tx, k), X, m.fit, ty, tx, J, I, t));
 }
 async function coarseSeries(lat, lng) {
-  const [j, i] = cellOf(lat, lng), [ty, tx] = tileOf(lat, lng), key = ty + '_' + tx, n = S.L.model.times.length;
+  const [j, i] = cellOf(lat, lng), [ty, tx] = tileOf(GRID.lat0 + j * GRID.dlat, GRID.lon0 + i * GRID.dlon), key = ty + '_' + tx, n = S.L.model.times.length;
   if (!S.tiles.has(key)) S.tiles.set(key, inflate(S.L.model.dir + 't/' + key + '.bin').catch(e => { S.tiles.delete(key); throw e; }));   // a failed load is tried again at the next click
   const u = await S.tiles.get(key), { rows, cols } = tileCells(ty, tx), r = rows.indexOf(j), c = cols.indexOf(i);
   if (r < 0 || c < 0) throw new Error('cell not in tile');
@@ -973,6 +975,49 @@ function drawStorms() {
   }
 }
 map.on('zoomend', () => { if (S.L && S.L.storms && S.L.storms.list.length) drawStorms(); });
+// ---- active fires of the last 24 h (NASA FIRMS, VIIRS 375 m of S-NPP, NOAA-20 and NOAA-21; scripts/fires.mjs, owner 15 Dec 2026):
+// detections as reported, used by nothing else. Off by default and loaded only when switched on: fires/w.json (1° cells) below
+// zoom 6, from zoom 6 the 10° tiles in view (at most 16). Drawn on one canvas, so tens of thousands of points stay fast; a white
+// ring tells them from the station dots (dark ring), as the reds of the fire scale are also AQI colours.
+map.createPane('fires').style.zIndex = 435;
+const fiLayer = L.layerGroup().addTo(map), fiR = L.canvas({ pane: 'fires', padding: 0.2 }), fiC = new Map(); let fiGen = 0;
+const fiGet = u => { const k = u + '?b=' + S.L.fires.built; if (!fiC.has(k)) fiC.set(k, fetch(k).then(r => (r.ok ? r.json() : null)).catch(() => null)); return fiC.get(k); };
+const FI_N = [[100, '#67000d'], [25, '#cb181d'], [5, '#fb6a4a'], [0, '#fdae6b']], FI_P = [[100, '#67000d'], [20, '#cb181d'], [5, '#fb6a4a'], [-1, '#fdae6b']];
+const fiCol = (v, sc) => sc.find(c => v > c[0] - (sc === FI_N ? 1 : 0))[1];
+const SATN = { N: 'S-NPP', 2: 'NOAA-20', 1: 'NOAA-21' };
+async function drawFires() {
+  const gen = ++fiGen, F = S.L && S.L.fires, on = S.fiOn && F && F.n > 0;
+  if (!on) { fiLayer.clearLayers(); if (S.fiAttr) { map.attributionControl.removeAttribution(S.fiAttr); S.fiAttr = null; } return; }
+  if (!S.fiAttr) { S.fiAttr = 'Fires: <a href="https://firms.modaps.eosdis.nasa.gov">NASA FIRMS</a>'; map.attributionControl.addAttribution(S.fiAttr); }
+  const z = map.getZoom(), b = map.getBounds().pad(0.1), o = { renderer: fiR, pane: 'fires' }, add = [];
+  if (z < 6) {
+    const w = await fiGet('fires/w.json'); if (gen !== fiGen) return;
+    for (const c of (w && w.cells) || []) for (const off of [-360, 0, 360]) {
+      const ll = [c[0], c[1] + off]; if (!b.contains(ll)) continue;
+      add.push(L.circleMarker(ll, { ...o, radius: Math.min(8, 2.5 + Math.log2(c[2]) * 0.8), weight: 1, color: '#fff', opacity: 0.9, fillColor: fiCol(c[2], FI_N), fillOpacity: 0.9 })
+        .bindPopup(() => `<b>${T(`${c[2]} fire detection${c[2] > 1 ? 's' : ''}`, `ตรวจพบไฟ ${c[2]} จุด`)}</b> ${T('in this 1° square (about 110 km) in the last 24 h', 'ในช่อง 1° นี้ (ประมาณ 110 กม.) ใน 24 ชม. ที่ผ่านมา')}<br>` +
+          T(`Total fire radiative power ${c[3]} MW`, `กำลังการแผ่รังสีความร้อนรวม ${c[3]} เมกะวัตต์`) + `<br><small>${T('Zoom in to see each detection.', 'ซูมเข้าเพื่อดูแต่ละจุด')}</small>`));
+    }
+  } else {
+    const keys = new Set(F.tiles), want = [];
+    for (const off of [-360, 0, 360]) {
+      const W = Math.max(-180, b.getWest() - off), E = Math.min(180, b.getEast() - off); if (W >= E) continue;
+      const y0 = Math.max(0, Math.floor((b.getSouth() + 90) / 10)), y1 = Math.min(17, Math.floor((b.getNorth() + 90) / 10));
+      for (let ty = y0; ty <= y1; ty++) for (let tx = Math.max(0, Math.floor((W + 180) / 10)); tx <= Math.min(35, Math.floor((E + 180) / 10)); tx++)
+        if (keys.has(ty + '_' + tx) && want.length < 16) want.push([ty + '_' + tx, off]);
+    }
+    const r = z >= 9 ? 4.5 : z >= 7 ? 3.5 : 2.5;
+    for (const [k, off] of want) {
+      const rows = await fiGet('fires/t/' + k + '.json'); if (gen !== fiGen) return;
+      for (const d of rows || []) { const ll = [d[0], d[1] + off]; if (!b.contains(ll)) continue;
+        add.push(L.circleMarker(ll, { ...o, radius: r, weight: 1, color: '#fff', opacity: 0.9, fillColor: fiCol(d[2], FI_P), fillOpacity: 0.95 })
+          .bindPopup(() => `<b>${T('Fire detection', 'จุดที่ตรวจพบไฟ')}</b> · ${fmtT(d[3] * 60e3)}<br>` + T(`Fire radiative power ${d[2]} MW`, `กำลังการแผ่รังสีความร้อน ${d[2]} เมกะวัตต์`) +
+            `<br>VIIRS ${SATN[d[4]] || ''} · ${d[5] ? T('day pass', 'รอบกลางวัน') : T('night pass', 'รอบกลางคืน')}<br><small>${T('A 375-m pixel with a fire or another hot source (a flare, a factory); not every fire is seen (clouds, small or short fires).', 'จุดภาพขนาด 375 ม. ที่มีไฟหรือแหล่งความร้อนอื่น (เปลวไฟเผาก๊าซ โรงงาน) ไฟบางจุดอาจตรวจไม่พบ (เมฆบัง ไฟขนาดเล็กหรือไหม้ช่วงสั้น)')}</small>`)); }
+    }
+  }
+  fiLayer.clearLayers(); for (const m of add) m.addTo(fiLayer);
+}
+map.on('moveend', () => { if (S.fiOn) drawFires(); });
 // ---- stations: region files of 30°, loaded once each; on the map at zoom 5 and closer
 const stLayer = L.layerGroup().addTo(map);
 const stRegion = k => { if (!S.stRegions.has(k)) S.stRegions.set(k, fetch('st/' + k + '.json').then(r => (r.ok ? r.json() : [])).catch(() => [])); return S.stRegions.get(k); };
@@ -1185,6 +1230,65 @@ function stHTML(ns) {
 }
 const aqiTable = () => `<table class="aqi tnum"><tr><th>${T('Category', 'ระดับ')}</th><th>µg/m³ (24 h)</th></tr>` +
   BANDS.map((b, k) => `<tr><td><i style="background:${b[2]}"></i>${T(b[3], b[4])}</td><td>${k ? (BANDS[k - 1][1] + 0.1).toFixed(1) + (b[1] < Infinity ? '–' + b[1].toFixed(1) : '+') : '0–' + b[1].toFixed(1)}</td></tr>`).join('') + '</table>';
+// ---- what the PM2.5 is made of (GEOS-FP's own species, every 3 h, at the 55-km cell; g/<run>/sp/ written by scripts/geos_global.mjs
+// publishSpecies; loaded only when a place is opened): dust, sea salt, sulphate (as ammonium sulphate) and the rest (mostly organic
+// and black carbon from fires, traffic and industry, with nitrate and other aerosol). Fractions of the model's own PM2.5, not measured.
+const SPG = [['Dust', 'ฝุ่นทราย', '#c8a062'], ['Sea salt', 'เกลือทะเล', '#5aa9e6'], ['Sulphate', 'ซัลเฟต', '#b98bd9'], ['Carbon and other (smoke, combustion)', 'คาร์บอนและอื่น ๆ (ควัน การเผาไหม้)', '#5d6470']];
+const spCache = new Map();
+async function speciesAt(lat, lng, t) {
+  const dir = S.L.model.dir; if (!spCache.has(dir + 'meta')) spCache.set(dir + 'meta', fetch(dir + 'sp.json').then(r => (r.ok ? r.json() : null)).catch(() => null));
+  const meta = await spCache.get(dir + 'meta'); if (!meta || !meta.times || !meta.times.length) return null;
+  const [j, i] = cellOf(lat, lng), [ty, tx] = tileOf(GRID.lat0 + j * GRID.dlat, GRID.lon0 + i * GRID.dlon), key = dir + ty + '_' + tx;
+  if (!spCache.has(key)) spCache.set(key, inflate(dir + 'sp/' + ty + '_' + tx + '.bin').catch(e => { spCache.delete(key); throw e; }));
+  const u = await spCache.get(key), { rows, cols } = tileCells(ty, tx), r = rows.indexOf(j), c = cols.indexOf(i); if (r < 0 || c < 0) return null;
+  const nS = meta.times.length; let s = 0; meta.times.forEach((x, k) => { if (Math.abs(x - t) < Math.abs(meta.times[s] - t)) s = k; });
+  if (Math.abs(meta.times[s] - t) > 3 * 3600e3) return { out: true };
+  const p = ((r * cols.length + c) * nS + s) * 3, f = [u[p], u[p + 1], u[p + 2]]; if (f.some(x => x === 255)) return null;
+  const a = f.map(x => x / 254); return { f: [...a, Math.max(0, 1 - a[0] - a[1] - a[2])], t: meta.times[s] };
+}
+function spHTML(x) {
+  if (!x) return `<p class="small muted" style="margin:0">${T('Not available for this run.', 'ไม่มีข้อมูลสำหรับรอบนี้')}</p>`;
+  if (x.out) return `<p class="small muted" style="margin:0">${T('Given for the first 5 days of the run only.', 'มีเฉพาะ 5 วันแรกของรอบพยากรณ์')}</p>`;
+  const pc = v => Math.round(v * 100) + '%';
+  return `<div style="display:flex;height:12px;border-radius:6px;overflow:hidden;margin:2px 0 8px" role="img" aria-label="${SPG.map((g, k) => T(g[0], g[1]) + ' ' + pc(x.f[k])).join(', ')}">${x.f.map((v, k) => `<span style="width:${(v * 100).toFixed(1)}%;background:${SPG[k][2]}"></span>`).join('')}</div>
+    <div class="small tnum" style="display:grid;grid-template-columns:auto 1fr;gap:2px 10px">${SPG.map((g, k) => `<span><i style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${g[2]};margin-right:6px"></i>${T(g[0], g[1])}</span><b>${pc(x.f[k])}</b>`).join('')}</div>
+    <p class="small muted" style="margin:6px 0 0">${T(`Share of the model's PM2.5 at ${fmtH(x.t)} (GEOS-FP species every 3 h, 55-km cell); sulphate counted as ammonium sulphate. Model values, not measured.`, `สัดส่วนใน PM2.5 ของแบบจำลอง ณ ${fmtH(x.t)} (ชนิดฝุ่นของ GEOS-FP ทุก 3 ชม. ที่ช่อง 55 กม.) ซัลเฟตคิดเป็นแอมโมเนียมซัลเฟต เป็นค่าจากแบบจำลอง ไม่ใช่ค่าตรวจวัด`)}</p>`;
+}
+// ---- accuracy of the raw model in the place's region (score.json of scripts/score.mjs, loaded once when a place is first opened).
+// The regions are a copy of scripts/score.mjs (tested equal in scripts/grid.test.mjs).
+const SC_REGIONS = [
+  ['Europe', (a, o) => a >= 35 && a <= 72 && o >= -25 && o < 40],
+  ['Middle East', (a, o) => a >= 12 && a < 42 && o >= 34 && o < 63],
+  ['Africa', (a, o) => a >= -36 && a < 38 && o >= -20 && o < 52],
+  ['South Asia', (a, o) => a >= 5 && a < 37 && o >= 60 && o < 92],
+  ['Southeast Asia', (a, o) => a >= -11 && a < 28 && o >= 92 && o < 141],
+  ['East Asia', (a, o) => a >= 18 && a < 55 && o >= 100 && o < 150],
+  ['North & Central Asia', (a, o) => a >= 35 && o >= 40],
+  ['North America', (a, o) => a >= 15 && o >= -170 && o < -50],
+  ['South & Central America', (a, o) => a < 15 && o >= -120 && o < -30],
+  ['Oceania', (a, o) => a < 0 && o >= 110],
+];
+const scRegion = (a, o) => (SC_REGIONS.find(([, f]) => f(a, o)) || ['Other'])[0];
+let SC = null, scLoad = null;
+const loadScore = () => scLoad ||= fetch('score.json', { cache: 'no-cache' }).then(r => (r.ok ? r.json() : null)).then(j => (SC = j)).catch(() => { scLoad = null; return null; });
+const REG_TH = { 'Europe': 'ยุโรป', 'Middle East': 'ตะวันออกกลาง', 'Africa': 'แอฟริกา', 'South Asia': 'เอเชียใต้', 'Southeast Asia': 'เอเชียตะวันออกเฉียงใต้', 'East Asia': 'เอเชียตะวันออก',
+  'North & Central Asia': 'เอเชียเหนือและเอเชียกลาง', 'North America': 'อเมริกาเหนือ', 'South & Central America': 'อเมริกากลางและใต้', 'Oceania': 'โอเชียเนีย', 'Other': 'ภูมิภาคอื่น', 'World': 'ทั้งโลก' };
+function accHTML(p, tShown) {
+  if (!SC || !SC.hourly) return `<p class="small muted" style="margin:0">${T('The scores could not be loaded.', 'โหลดคะแนนไม่สำเร็จ')}</p>`;
+  const run = S.L.model.run, r0 = Date.UTC(+run.slice(0, 4), +run.slice(4, 6) - 1, +run.slice(6, 8)), d = Math.max(0, Math.floor((tShown - r0) / 864e5));
+  let reg = scRegion(p.lat, p.lng), x = SC.hourly[reg] && SC.hourly[reg][d];
+  if (!x || x.n < 200) { reg = 'World'; x = SC.hourly.World && SC.hourly.World[d]; }
+  if (!x) return `<p class="small muted" style="margin:0">${T(`Forecast day ${d + 1} has not been scored yet.`, `ยังไม่มีคะแนนของพยากรณ์วันที่ ${d + 1}`)}</p>`;
+  const f = v => (Math.round(v * 10) / 10).toFixed(1), pc = v => v == null ? '–' : Math.round(v * 100) + '%', sg = v => (v >= 0 ? '+' : '−') + f(Math.abs(v));
+  const dd = s => `${s.slice(6, 8)}/${s.slice(4, 6)}`, rn = T(reg, REG_TH[reg] || reg);
+  return `<div class="tnum small" style="display:grid;grid-template-columns:auto 1fr;gap:3px 10px">
+      <span class="muted">${T('Bias (model − measured)', 'ค่าเบี่ยงเฉลี่ย (แบบจำลอง − ค่าวัด)')}</span><b>${sg(x.bias)} µg/m³</b>
+      <span class="muted">${T('Typical error (RMSE)', 'ความคลาดเคลื่อน (RMSE)')}</span><b>${f(x.rmse)} µg/m³</b>
+      ${x.pod != null || x.far != null ? `<span class="muted">${T(`Hours above ${SC.high} caught`, `ชั่วโมงเกิน ${SC.high} ที่จับได้`)}</span><b>${pc(x.pod)}</b>
+      <span class="muted">${T('False alarms', 'แจ้งเกิน')}</span><b>${pc(x.far)}</b>` : ''}</div>
+    <p class="small muted" style="margin:6px 0 0">${T(`${rn}, forecast day ${d + 1}: ${x.n.toLocaleString()} station-hours at ${x.stations.toLocaleString()} OpenAQ stations, ${dd(SC.from)}–${dd(SC.to)}. Hourly values; stations as reported (low-cost sensors and monitors mixed).`,
+      `${rn} พยากรณ์วันที่ ${d + 1}: ${x.n.toLocaleString()} สถานี-ชั่วโมง จาก ${x.stations.toLocaleString()} สถานี OpenAQ ช่วง ${dd(SC.from)}–${dd(SC.to)} ค่ารายชั่วโมง สถานีตามที่รายงาน (มีทั้งเซนเซอร์ราคาถูกและเครื่องมาตรฐาน)`)}</p>`;
+}
 const rawNote = () => T('Raw GEOS-FP model, not corrected with measurements: in tests over Southeast Asia it read higher than the monitors.', 'แบบจำลอง GEOS-FP ดิบ ยังไม่ปรับแก้ด้วยค่าตรวจวัด จากการทดสอบในเอเชียตะวันออกเฉียงใต้ ค่าสูงกว่าสถานีตรวจวัด');
 const samePlace = (a, b) => a && b && Math.abs(a.lat - b.lat) < 1e-4 && Math.abs(a.lng - b.lng) < 1e-4;
 function renderDrawer() {
@@ -1204,6 +1308,8 @@ function renderDrawer() {
     <div class="sec"><h4>${stepH() < 3 ? T('Hourly', 'รายชั่วโมง') : T('Every 3 hours', 'ทุก 3 ชม.')}</h4><svg class="chart" id="dChart" role="img"></svg><div class="readout tnum" id="dRead"></div></div>
     <div class="sec"><h4>${T('Weather: temperature and rain', 'อากาศ: อุณหภูมิและฝน')}</h4><div id="dWx"><p class="small muted" style="margin:0">…</p></div></div>
     <div class="sec"><h4>${T('Measured nearby (OpenAQ)', 'ค่าวัดใกล้เคียง (OpenAQ)')}</h4><div id="dSt"><p class="small muted" style="margin:0">…</p></div></div>
+    <div class="sec"><h4>${T('What the PM2.5 is made of (model)', 'องค์ประกอบของ PM2.5 (แบบจำลอง)')}</h4><div id="dSp"><p class="small muted" style="margin:0">…</p></div></div>
+    <div class="sec"><h4>${T('How the raw model did in this region', 'ความแม่นยำของแบบจำลองดิบในภูมิภาคนี้')}</h4><div id="dAcc"><p class="small muted" style="margin:0">…</p></div></div>
     <details><summary>${T('US EPA PM2.5 categories (2024)', 'ระดับ PM2.5 ของ US EPA (2024)')}</summary>${aqiTable()}</details>`;
   chart($('dChart'), disp, tm, p.lng);
   if ($('dHi')) for (const b of $('dHi').children) b.onclick = () => { play(false); if (b.dataset.day) goDay(+b.dataset.day); else setStep(+b.dataset.k); };
@@ -1211,6 +1317,8 @@ function renderDrawer() {
   if ($('dNow')) $('dNow').onclick = () => { play(false); setStep(nearestStep(tm)); };
   const key = p.lat + ',' + p.lng; S.stKey = key;
   nearestStation(p.lat, p.lng).then(ns => { if (S.stKey === key && $('dSt')) $('dSt').innerHTML = stHTML(ns); });
+  speciesAt(p.lat, p.lng, tm[S.step]).then(x => { if (S.stKey === key && $('dSp')) $('dSp').innerHTML = spHTML(x); }).catch(() => { if (S.stKey === key && $('dSp')) $('dSp').innerHTML = spHTML(null); });
+  loadScore().then(() => { if (S.stKey === key && $('dAcc')) $('dAcc').innerHTML = accHTML(p, tm[S.step]); });
   wxAt(p.lat, p.lng).then(W => { if (S.stKey === key) fillWx(W, tm); }).catch(() => { if (S.stKey === key && $('dWx')) $('dWx').innerHTML = `<p class="small muted" style="margin:0">${T('The weather forecast could not be loaded.', 'โหลดพยากรณ์อากาศไม่สำเร็จ')}</p>`; });
 }
 async function openPlace(p, fly) {
@@ -1429,6 +1537,7 @@ async function resNote() {
   el.textContent = t; el.hidden = !t;
 }
 $('op').oninput = e => { S.op = +e.target.value; store.set('gb.op', S.op); $('opV').textContent = S.op + '%'; if (grid._c) grid._c.style.opacity = opNow(); };
+$('fiSw').onclick = () => { S.fiOn = !S.fiOn; store.set('gb.fi', S.fiOn ? '1' : '0'); $('fiSw').setAttribute('aria-checked', String(S.fiOn)); drawFires(); };
 $('tcSw').onclick = () => { S.tcOn = !S.tcOn; store.set('gb.tc', S.tcOn ? '1' : '0'); $('tcSw').setAttribute('aria-checked', String(S.tcOn)); drawStorms(); };
 $('stSw').onclick = () => { S.stOn = !S.stOn; store.set('gb.st', S.stOn ? '1' : '0'); $('stSw').setAttribute('aria-checked', String(S.stOn)); drawStations(); };
 // ---- hover probe (mouse only; the 55-km map shown, no fetch)
@@ -1514,6 +1623,9 @@ function texts() {
   $('stH').textContent = T('OpenAQ stations', 'สถานี OpenAQ');
   const st = S.L && S.L.stations; $('stLbl').textContent = (st ? T(`${st.n} stations`, `${st.n} สถานี`) + ' · ' : '') + T('at zoom 5 and closer; one per cluster until zoom 9', 'แสดงเมื่อซูมระดับ 5 ขึ้นไป จุดที่อยู่ชิดกันรวมเป็นจุดเดียวจนถึงระดับ 9');
   $('stSw').setAttribute('aria-label', T('Show OpenAQ stations', 'แสดงสถานี OpenAQ'));
+  $('fiH').textContent = T('Active fires', 'จุดความร้อน (ไฟ)'); $('fiSw').setAttribute('aria-label', T('Show active fires of the last 24 h', 'แสดงจุดความร้อนใน 24 ชม. ที่ผ่านมา'));
+  { const F = S.L && S.L.fires; $('fiLbl').textContent = F && F.n ? T(`${F.n.toLocaleString('en')} detections in the last 24 h (white-ringed dots, redder = more), to ${fmtT(F.to)} · NASA FIRMS VIIRS`, `ตรวจพบ ${F.n.toLocaleString('th')} จุดใน 24 ชม. (จุดขอบขาว ยิ่งแดงยิ่งมาก) ถึง ${fmtT(F.to)} · NASA FIRMS VIIRS`)
+    : T('No fire data yet', 'ยังไม่มีข้อมูลจุดความร้อน'); }
   $('tcH').textContent = T('Storm tracks', 'เส้นทางพายุ'); $('tcSw').setAttribute('aria-label', T('Show official storm tracks', 'แสดงเส้นทางพายุทางการ'));
   { const tl = (S.L && S.L.storms && S.L.storms.list) || []; $('tcLbl').textContent = (tl.length ? T(`${tl.length} active: `, `มีพายุ ${tl.length} ลูก: `) + tl.map(s => s.name || s.num).join(', ') : T('No active tropical cyclone', 'ขณะนี้ไม่มีพายุหมุนเขตร้อน')) + ' · ' + T('official forecasts of JTWC and NHC', 'พยากรณ์ทางการของ JTWC และ NHC'); }
   $('dispT').textContent = T('Display', 'การแสดงผล');
@@ -1681,7 +1793,8 @@ async function refresh(auto = false) {
     if (!L.model) { if (!auto) toast(T('No forecast yet.', 'ยังไม่มีข้อมูลพยากรณ์')); return; }
     const old = S.L && S.L.model, newRun = !old || old.run !== L.model.run || old.built !== L.model.built, newSt = !S.L || !S.L.stations || !L.stations || S.L.stations.built !== L.stations.built;
     const newTc = !S.L || !S.L.storms || !L.storms || S.L.storms.built !== L.storms.built;
-    S.L = L; if (newTc) { drawStorms(); texts(); }
+    const newFi = !S.L || !S.L.fires || !L.fires || S.L.fires.built !== L.fires.built;
+    S.L = L; if (newTc) { drawStorms(); texts(); } if (newFi) { drawFires(); texts(); }
     if (newRun) { for (const k of ['maps', 'tiles', 'ntiles', 'xtiles', 'dimg']) S[k].clear(); S.ds = null; checkDs(); $('slider').max = L.model.times.length - 1; dayTabs(); }
     if (newSt) S.stRegions.clear();
     if (!L.wx || !S.wxRun || S.wxRun !== L.wx.run) { S.wmaps.clear(); S.wimg.clear(); } S.wxRun = L.wx && L.wx.run;
@@ -1721,7 +1834,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 window.addEventListener('online', () => autoCheck());
 // ---- start: latest.json (a few kB) and the map of the hour shown (+ the next one); nothing else until asked
 (async () => {
-  $('op').value = S.op; $('opV').textContent = S.op + '%'; $('stSw').setAttribute('aria-checked', String(S.stOn)); $('tcSw').setAttribute('aria-checked', String(S.tcOn));
+  $('op').value = S.op; $('opV').textContent = S.op + '%'; $('stSw').setAttribute('aria-checked', String(S.stOn)); $('tcSw').setAttribute('aria-checked', String(S.tcOn)); $('fiSw').setAttribute('aria-checked', String(S.fiOn));
   for (const b of $('resRow').children) b.setAttribute('aria-pressed', String(b.dataset.res === S.res));
   $('btnWorld').hidden = atWorld(); $('speed').textContent = '1×';
   if (!store.get('gb.hint')) $('hint').hidden = false;
@@ -1729,7 +1842,7 @@ window.addEventListener('online', () => autoCheck());
   try { const r = await fetch('latest.json?ts=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); S.L = await r.json(); S.wxRun = S.wxShown = S.L.wx && S.L.wx.run; }
   catch (e) { S.loadFailed = true; $('when').textContent = T('The forecast could not be loaded.', 'โหลดข้อมูลพยากรณ์ไม่สำเร็จ'); renderHome(); return; }
   if (!S.L.model) { $('when').textContent = T('No forecast yet.', 'ยังไม่มีข้อมูลพยากรณ์'); texts(); return; }
-  $('slider').max = S.L.model.times.length - 1; texts(); dayTabs(); await setStep(nearestStep(S.L.model.times)); drawStations(); drawStorms(); setRes(S.res); checkDs(); dockH(); lockWorld(); renderHome();
+  $('slider').max = S.L.model.times.length - 1; texts(); dayTabs(); await setStep(nearestStep(S.L.model.times)); drawStations(); drawStorms(); drawFires(); setRes(S.res); checkDs(); dockH(); lockWorld(); renderHome();
 })();
 </script>
 </body>

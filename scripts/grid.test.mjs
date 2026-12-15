@@ -44,6 +44,12 @@ test('page copies of the grid code are identical to scripts/grid.mjs', () => {
   for (const s of ['const GRID =', 'const TILE =', 'const MISSING', 'const decode', 'const tileOf', 'function tileCells', 'const cellOf', 'const BANDS', 'const bandOf', 'const encode', 'const NGRID', 'const FSUB', 'function ntileRange', 'function bilinear', 'const FGRID', 'const XNAMES', 'const XSCALE', 'const DSCLIP', 'function dsFactor', 'const isDay', 'const fineOf', 'const fineCentre', 'function ftileRange'])
     assert.equal(grab(page, s), grab(src, 'export ' + s).replace(/^export /, '').replace(/ +\/\/.*$/gm, '').trim().replace(/;\s*\/\/.*$/, ';'), s);
 });
+test('page copy of the score regions is identical to scripts/score.mjs', () => {
+  const page = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8'), src = fs.readFileSync(new URL('./score.mjs', import.meta.url), 'utf8');
+  const cut = (txt, a, b) => { const i = txt.indexOf(a); assert.ok(i >= 0, a); return txt.slice(i + a.length, txt.indexOf(b, i)); };
+  assert.equal(cut(page, 'const SC_REGIONS = [', '];'), cut(src, 'export const REGIONS = [', '];'));
+  assert.equal(cut(page, 'const scRegion = (a, o) => (SC_REGIONS', ';\n'), cut(src, 'export const regionName = (a, o) => (REGIONS', ';\n'));
+});
 test('GEOS-FP binary answer: parsed, checked against the grid, coded; world map = every second point', () => {
   const { ny, nx } = NGRID, nt = 2, n = nt * ny * nx;
   const head = Buffer.from(`Dataset {\n Grid {\n ARRAY:\n Float32 pm25[time = ${nt}][lat = ${ny}][lon = ${nx}];\n MAPS: ...\n } pm25;\n} x;\nData:\n`);
@@ -78,4 +84,14 @@ test('OpenAQ latest -> regions: newest value per location, age and range limits'
   const R = toRegions([m(1, 13.7, 100.5, 40, 1), m(1, 13.7, 100.5, 30, 2), m(2, 51.5, -0.1, 8, 0.5), m(3, 0, 0, -5, 1), m(4, 0, 0, 2000, 1), m(5, 10, 10, 5, 4), { value: 3 }], now);
   assert.deepEqual([...R.keys()].sort(), ['3_9', '4_5']);
   assert.deepEqual(R.get('3_9').map(r => [r[4], r[2]]), [[1, 40]]); assert.deepEqual(regionOf(-90, -180), [0, 0]); assert.deepEqual(regionOf(90, 180), [5, 11]);
+});
+
+test('species tiles for the place panel: [cell][step][group] in tileCells order', async () => {
+  const { spTiles, SP } = await import('./geos_global.mjs');
+  const { ny, nx } = SP.grid, N = ny * nx, nS = 2, codes = new Uint8Array(nS * 3 * N);
+  const [j, i] = cellOf(13.75, 100.5), [ty, tx] = tileOf(13.75, 100.5);
+  for (let s = 0; s < nS; s++) for (let g = 0; g < 3; g++) codes[s * 3 * N + g * N + j * nx + i] = 10 * s + g + 1;
+  const t = spTiles(codes, nS); assert.equal(t.size, 648);
+  const u = zlib.inflateSync(t.get(`${ty}_${tx}`)), { rows, cols } = tileCells(ty, tx), p = (rows.indexOf(j) * cols.length + cols.indexOf(i)) * nS * 3;
+  assert.deepEqual([...u.subarray(p, p + 6)], [1, 2, 3, 11, 12, 13]);
 });

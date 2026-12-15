@@ -17,7 +17,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { readFileSync as require_ } from 'node:fs';
-import { GRID, NGRID, buildFilesCodes, decode, encode, ntileRange } from './grid.mjs';
+import { GRID, NGRID, buildFilesCodes, decode, encode, ntileRange, tileCells } from './grid.mjs';
 import { components } from './held.mjs';
 
 export const KEEP_RUNS = 11;   // runs kept in data/arch for the scores (today's and the 10 before)
@@ -124,7 +124,8 @@ export async function writeRun(dataDir, run, times, nat) {
 // the end of the page's 5 days, split with the run's own pm25 into the four groups of held.mjs components() (dust, sea salt,
 // inorganic = 1.375 × SO4, carbon = the rest, scaled to add up to pm25). Stored as one byte per group fraction (0-254 = 0-1,
 // 255 missing; carbon = 1 - the three) in <DATA>/arch/<run>/sp.bin (deflated [step][dust, salt, inorg][row][column]) and
-// sp.json, kept with the archive for the scores, never published (the page does not change). pm25 itself is untouched. A
+// sp.json, kept with the archive for the scores; since 15 Dec 2026 also published per 10° tile in g/<run>/sp/ for the place panel
+// (publishSpecies; the map does not change). pm25 itself is untouched. A
 // failure only leaves the file out (the shadow test then runs without Layer 1 and with the default transport fraction).
 const T_START = Date.now();
 export const SP = { maxStartMin: 25, budgetMin: 12, retryH: 6, stride: 3, chunk: 10, tries: 2, grid: { lat0: -90, dlat: 0.5, ny: 361, lon0: -180, dlon: 0.625, nx: 576 },
@@ -161,9 +162,33 @@ export async function writeSpecies(dataDir, run, natAt, times, nSteps = STEPS) {
     code: 'fraction of pm25 = code / 254, 255 missing; carbon = 1 - dust - salt - inorg; layout [step][group][row][column]', vars: SP.vars }));
   return idx.length;
 }
+/** the species codes of one run ([step][group][row][column] on SP.grid = GRID) -> the published files of the place panel: per 10°
+ *  tile, [cell (tileCells order)][step][dust, salt, inorg] deflated (owner, 15 Dec 2026: show what the PM2.5 is made of) */
+export function spTiles(codes, nS) {
+  const { ny, nx } = SP.grid, N = ny * nx, out = new Map();
+  for (let ty = 0; ty < 18; ty++) for (let tx = 0; tx < 36; tx++) {
+    const { rows, cols } = tileCells(ty, tx), u = new Uint8Array(rows.length * cols.length * nS * 3); let p = 0;
+    for (const j of rows) for (const i of cols) for (let s = 0; s < nS; s++) for (let g = 0; g < 3; g++) u[p++] = codes[s * 3 * N + g * N + j * nx + i];
+    out.set(`${ty}_${tx}`, zlib.deflateSync(u, { level: 9 }));
+  }
+  return out;
+}
+/** publishes the species of run (from data/arch/<run>/sp.bin) into data/g/<run>/sp/ while that run is the one on the page */
+export async function publishSpecies(dataDir, run) {
+  const ad = path.join(dataDir, 'arch', run), gd = path.join(dataDir, 'g', run);
+  if (!(await fs.access(gd).then(() => true, () => false))) return 0;
+  const meta = JSON.parse(await fs.readFile(path.join(ad, 'sp.json'), 'utf8')), codes = zlib.inflateSync(await fs.readFile(path.join(ad, 'sp.bin')));
+  const tiles = spTiles(codes, meta.times.length), tmp = path.join(gd, 'sp.tmp');
+  await fs.rm(tmp, { recursive: true, force: true }); await fs.mkdir(tmp, { recursive: true });
+  for (const [k, b] of tiles) await fs.writeFile(path.join(tmp, `${k}.bin`), b);
+  await fs.rm(path.join(gd, 'sp'), { recursive: true, force: true }); await fs.rename(tmp, path.join(gd, 'sp'));
+  await fs.writeFile(path.join(gd, 'sp.json'), JSON.stringify({ times: meta.times, groups: meta.groups, layout: '[cell of tileCells][step][dust, salt, inorg], fraction = code / 254, 255 missing; carbon and the rest = 1 - the three' }));
+  return tiles.size;
+}
 const speciesOf = async (dataDir, run, natAt, times) => {
   const t0 = Date.now();
-  try { const n = await writeSpecies(dataDir, run, natAt, times); console.log(`GEOS-FP global: run ${run}: species fractions for the HELD shadow test, ${n} steps, ${((Date.now() - t0) / 1e3).toFixed(0)} s`); return true; }
+  try { const n = await writeSpecies(dataDir, run, natAt, times), nt = await publishSpecies(dataDir, run);
+    console.log(`GEOS-FP global: run ${run}: species fractions for the HELD shadow test, ${n} steps, ${((Date.now() - t0) / 1e3).toFixed(0)} s; published for the place panel: ${nt} tiles`); return true; }
   catch (e) { warn(`run ${run}: species fractions not built (the HELD shadow test runs without them): ${e.message}`); return false; }
 };
 
@@ -186,6 +211,9 @@ async function main() {
         const natAt = k => { try { return zlib.inflateSync(require_(path.join(ad, `n${String(k).padStart(2, '0')}.bin`))); } catch (e) { return null; } };
         if (await speciesOf(DATA, L.model.run, natAt, times) && process.env.GITHUB_OUTPUT) await fs.appendFile(process.env.GITHUB_OUTPUT, 'built=1\n');
       }
+      // species built (now or before) but not yet published for the place panel (runs from before 15 Dec 2026): publish them
+      if (await fs.access(path.join(ad, 'sp.json')).then(() => true, () => false) && !(await fs.access(path.join(DATA, 'g', L.model.run, 'sp.json')).then(() => true, () => false)))
+        try { console.log(`GEOS-FP global: run ${L.model.run}: species published for the place panel, ${await publishSpecies(DATA, L.model.run)} tiles`); } catch (e) { warn(`run ${L.model.run}: species not published: ${e.message}`); }
       return console.log(`GEOS-FP global: run ${L.model.run} is the newest complete one already built`);
     }
     const t0 = Date.now();
