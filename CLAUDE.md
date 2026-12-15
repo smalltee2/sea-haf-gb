@@ -9,9 +9,23 @@ Global PM2.5 map: vanilla JS + Leaflet page (`index.html`), Node 22 pipeline (`s
 `scripts/ecmwf_global.py`, for the ECMWF GRIB of the rain, temperature and wind layers) run hourly by
 `.github/workflows/update.yml` and deployed to Cloudflare Pages. See `README.md`.
 
+## Other AI assistants (owner, 16 Dec 2026)
+
+The owner also works on this repository with other assistants (Gemini redesigned the map page on 15 Dec 2026). These rules hold
+for every assistant and every change, whoever makes it; `GEMINI.md` and `AGENTS.md` only point here. Before a push to main:
+
+- run `for f in scripts/*.mjs; do node --check "$f"; done && node --test scripts/*.test.mjs` (rule 9) and fix what fails;
+- `index.html`: every new text in Thai and English (rule 5); no new file loaded on the first load, and anything new loaded only
+  when the user asks for it (rule 4, with its list); the copies of `scripts/grid.mjs` and of `REGIONS` of `scripts/score.mjs`
+  stay identical (rule 3, tested); keep the element ids the code uses (`dSp`, `dAcc`, `qFi`, ... ): moving them is fine,
+  dropping them breaks a feature; check the page at 390 px wide in Thai and at a wide window, light and dark, with no errors
+  and no sideways scroll;
+- no change to the forecast values, a correction or a threshold without a test on the logs and the owner's decision (rules 6, 7);
+- commits: no model name and no AI co-author line; sign `Co-Authored-By: SEA-HAF <noreply@sea-haf.pages.dev>`.
+
 ## Rules
 
-1. **Keys stay only in GitHub Secrets** (`OPENAQ_API_KEY`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, later an ADS key
+1. **Keys stay only in GitHub Secrets** (`OPENAQ_API_KEY`, `FIRMS_MAP_KEY`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, later an ADS key
    for CAMS). They are read from `process.env` in the workflow. Never write a key, token or password into any file, data file,
    log line or commit message.
 2. **Don't turn off certificate checks** (`NODE_TLS_REJECT_UNAUTHORIZED=0`, `rejectUnauthorized: false`, `curl -k`, ...).
