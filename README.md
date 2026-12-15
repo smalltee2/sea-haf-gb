@@ -63,12 +63,14 @@ The page loads only what the viewer is looking at:
 
 | What | When | Size |
 |---|---|---|
-| `index.html` | first load | ~117 KB (~37 KB compressed) |
+| `index.html` | first load | ~201 KB (~62 KB compressed) |
 | `geo/w110.json` (coasts and borders, Natural Earth) | first load, kept 30 days | 72 KB (~30 KB compressed) |
 | `geo/w50.json` (the same, finer) | at zoom 5 and closer, kept 30 days | 547 KB (~200 KB compressed) |
 | fonts Inter and Noto Sans Thai (Google Fonts; text shows first in the system font) | first load, kept by the browser | ~50–100 KB |
 | `latest.json` (run, times, station index) | first load, then every 3 min while the page is in view (with `build.txt`, a few bytes) | ~4 KB |
-| one map step `g/<run>/sNN.bin` | the step shown (and the next one, prefetched) | tens of KB |
+| one map step `g/<run>/sNN.bin` | the step shown (and the next one, prefetched) | ~95 KB (already deflated) |
+| the 11 map steps before the one shown | in the AQI unit (the default), for the NowCast of the city strip, the ranking and My place | ~1.05 MB on the first load, then one new map per hour stepped |
+| `ds/x.json`, `ds/fit.json` (the 9-km tile list and the fit) | first load | ~7 KB (~2 KB compressed) |
 | one 10° tile `g/<run>/t/<ty>_<tx>.bin` (all 123 steps) | when a point is clicked | a few to tens of KB |
 | native tiles `g/<run>/n/<ty>_<tx>.bin` (28 km) | at zoom 5 and closer, the tiles in view, at most 16 | tens of KB |
 | one 30° station region `st/<ry>_<rx>.json` | at zoom 5 and closer | a few KB |
@@ -149,7 +151,8 @@ kept. **Rain: off since 15 Dec 2026 (owner)**, after a test against the 6- and 1
 the elevation factor made the error on ln(R + 0.2) significantly larger (station bootstrap, 95 % +0.0004..+0.010) and the CSI
 no better; where the station stands above the 0.25° cell ECMWF was already too wet (sum ratio 1.2) and the factor took it to
 1.6 with more false alarms. The 9-km rain is the ECMWF value interpolated, as at 28 km; retest in a rainy season before any use.
-`scripts/terrain.mjs` (called by `scripts/downscale.mjs`, rebuilt only when `data/static` changes) writes the tiles
+`scripts/terrain.mjs` (called by `scripts/downscale.mjs`; made to rebuild only when `data/static` changes, but rebuilt in every
+run, about 10 s, because the step runs after the data cache is saved, so `data/ds/x` and `data/ds/z` are never in it) writes the tiles
 `ds/z/` (Δz, slope east and north, curvature) and `ds/z.json`; the page loads only the tiles in view at zoom 5 and closer.
 SEA-HAF found the MicroMet wind adjustment changed nothing measurable at its SYNOP stations; the METAR logs (`wx/`) are where
 the temperature and wind detail can be tested here. The intercept (the model's
