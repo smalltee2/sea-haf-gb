@@ -764,7 +764,7 @@ async function detailSeries(lat, lng) {
 }
 async function coarseSeries(lat, lng) {
   const [j, i] = cellOf(lat, lng), [ty, tx] = tileOf(lat, lng), key = ty + '_' + tx, n = S.L.model.times.length;
-  if (!S.tiles.has(key)) S.tiles.set(key, inflate(S.L.model.dir + 't/' + key + '.bin'));
+  if (!S.tiles.has(key)) S.tiles.set(key, inflate(S.L.model.dir + 't/' + key + '.bin').catch(e => { S.tiles.delete(key); throw e; }));   // a failed load is tried again at the next click
   const u = await S.tiles.get(key), { rows, cols } = tileCells(ty, tx), r = rows.indexOf(j), c = cols.indexOf(i);
   if (r < 0 || c < 0) throw new Error('cell not in tile');
   const p = (r * cols.length + c) * n; return Array.from({ length: n }, (_, k) => decode(u[p + k]));
@@ -1053,7 +1053,7 @@ async function setStep(k) {
     if (S.lay === 'pm') { grid.g = GRID; grid.img = m.img; S.wcur = null; } else { const w = await wxMap(t).catch(() => null); if (S.step !== k && k >= 0 && k < tm.length) return; grid.g = WX0() ? WX0().grid : GRID; grid.img = w ? w.img : null; S.wcur = w ? w.codes : null; S.wkey = t; }
     scaleTicks(); grid.draw(); windParticles(); }
   catch (e) { $('when').textContent = T('The map could not be loaded.', 'โหลดแผนที่ไม่สำเร็จ'); }
-  loadStep(S.step + 1).catch(() => {});   // the next one ahead, for the next-step button and play
+  if (S.step + 1 < tm.length) loadStep(S.step + 1).catch(() => {});   // the next one ahead, for the next-step button and play (none after the last step)
   { const want = S.step; await loadWin(want); if (S.step !== want) return; }
   placePill(); cityStrip();
   if (!$('drawer').hidden) renderDrawer();
