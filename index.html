@@ -15,10 +15,10 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=Noto+Sans+Thai:wght@400..800&display=swap">
 <script>try{var t=localStorage.getItem('gb.theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
 <style>
-:root{--bg:#eef1f4;--surface:rgba(255,255,255,.86);--solid:#ffffff;--solid2:#f2f5f8;--ink:#0f1b2a;--muted:#4a5868;--line:#d3dae3;--accent:#0c3b66;--lgi:#33414F;--lge:#E5560F;--accent-ink:#ffffff;--chip:#e6ebf1;
+:root{--fr:#0F2942;--fs:#0284C7;--ft:#0D9488;--fi:#0F2942;--fd:#F97316;--bg:#eef1f4;--surface:rgba(255,255,255,.86);--solid:#ffffff;--solid2:#f2f5f8;--ink:#0f1b2a;--muted:#4a5868;--line:#d3dae3;--accent:#0c3b66;--lgi:#33414F;--lge:#E5560F;--accent-ink:#ffffff;--chip:#e6ebf1;
   --shadow:0 1px 2px rgba(15,27,42,.08),0 4px 12px rgba(15,27,42,.09),0 14px 34px rgba(15,27,42,.08);--hl:rgba(255,255,255,.65);--r:14px;--top:calc(10px + env(safe-area-inset-top));--dockH:118px;color-scheme:light}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b1017;--surface:rgba(16,23,32,.84);--solid:#121a24;--solid2:#182230;--ink:#e6edf5;--muted:#9aa8b8;--line:#2a3747;--accent:#60a5fa;--lgi:#C9D3DC;--lge:#FF7A33;--accent-ink:#06121f;--chip:#1c2735;--shadow:0 1px 2px rgba(0,0,0,.45),0 6px 18px rgba(0,0,0,.4),0 16px 36px rgba(0,0,0,.3);--hl:rgba(255,255,255,.07);color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#0b1017;--surface:rgba(16,23,32,.84);--solid:#121a24;--solid2:#182230;--ink:#e6edf5;--muted:#9aa8b8;--line:#2a3747;--accent:#60a5fa;--lgi:#C9D3DC;--lge:#FF7A33;--accent-ink:#06121f;--chip:#1c2735;--shadow:0 1px 2px rgba(0,0,0,.45),0 6px 18px rgba(0,0,0,.4),0 16px 36px rgba(0,0,0,.3);--hl:rgba(255,255,255,.07);color-scheme:dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--fr:#CBD5E1;--fs:#38BDF8;--ft:#2DD4BF;--fi:#E6F0FA;--fd:#FB923C;--bg:#0b1017;--surface:rgba(16,23,32,.84);--solid:#121a24;--solid2:#182230;--ink:#e6edf5;--muted:#9aa8b8;--line:#2a3747;--accent:#60a5fa;--lgi:#C9D3DC;--lge:#FF7A33;--accent-ink:#06121f;--chip:#1c2735;--shadow:0 1px 2px rgba(0,0,0,.45),0 6px 18px rgba(0,0,0,.4),0 16px 36px rgba(0,0,0,.3);--hl:rgba(255,255,255,.07);color-scheme:dark}}
+:root[data-theme="dark"]{--fr:#CBD5E1;--fs:#38BDF8;--ft:#2DD4BF;--fi:#E6F0FA;--fd:#FB923C;--bg:#0b1017;--surface:rgba(16,23,32,.84);--solid:#121a24;--solid2:#182230;--ink:#e6edf5;--muted:#9aa8b8;--line:#2a3747;--accent:#60a5fa;--lgi:#C9D3DC;--lge:#FF7A33;--accent-ink:#06121f;--chip:#1c2735;--shadow:0 1px 2px rgba(0,0,0,.45),0 6px 18px rgba(0,0,0,.4),0 16px 36px rgba(0,0,0,.3);--hl:rgba(255,255,255,.07);color-scheme:dark}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:14.5px/1.45 Inter,"Noto Sans Thai",system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;font-variant-numeric:tabular-nums}
@@ -266,7 +266,7 @@ table.aqi i{display:inline-block;width:12px;height:12px;border-radius:3px;vertic
 
 <div class="topbar">
   <button class="brand hud" id="brand" type="button" aria-label="About">
-    <svg class="globe" viewBox="0 0 64 64" fill="none" stroke-linecap="round" aria-hidden="true"><path d="M55.26 15.71A28.4 28.4 0 1 1 44.67 6.58" stroke="var(--lgi)" stroke-opacity=".45" stroke-width="2.4"/><path d="M4.6 39.5C20 45.5 44 45.5 59.4 39.5M4.6 24.5C20 18.5 44 18.5 59.4 24.5" stroke="var(--lgi)" stroke-opacity=".28" stroke-width="1.6"/><path d="M44 20A12 12 0 1 0 32 32" stroke="var(--lgi)" stroke-width="9"/><path d="M32 32A12 12 0 1 1 20 44" stroke="var(--lge)" stroke-width="9"/><circle cx="50.5" cy="10.5" r="4.5" fill="var(--lge)"/></svg>
+    <svg class="globe" viewBox="0 0 64 64" fill="none" stroke-linecap="round" aria-hidden="true"><path d="M54.8 18.2A26.5 26.5 0 1 1 43.2 8.1" stroke="var(--fr)" stroke-opacity=".35" stroke-width="2.4"/><path d="M9.5 41.5C21 47 43 47 54.5 41.5" stroke="var(--fr)" stroke-opacity=".22" stroke-width="1.6"/><path d="M18 22.5C24 18.5 34 18.5 43.5 21.5" stroke="var(--fs)" stroke-width="5.2"/><path d="M18 32.5C24 29.5 32 29.5 38.5 31.8" stroke="var(--ft)" stroke-width="5.2"/><path d="M18 22.5V43.5" stroke="var(--fi)" stroke-width="5.4"/><circle cx="50.5" cy="11.5" r="4.2" fill="var(--fd)"/></svg>
     <b>FAH Global</b><span class="runb tnum" id="runb">GEOS-FP</span>
   </button>
   <div class="search" role="combobox" aria-haspopup="listbox" aria-owns="sugg" aria-expanded="false" id="searchBox">
@@ -345,7 +345,7 @@ table.aqi i{display:inline-block;width:12px;height:12px;border-radius:3px;vertic
 <section class="home" id="home" hidden aria-labelledby="hTitle">
   <div class="hwrap">
     <div class="hhead">
-      <span class="hlogo"><svg viewBox="0 0 64 64" fill="none" stroke-linecap="round" aria-hidden="true"><path d="M44 20A12 12 0 1 0 32 32" stroke="var(--lgi)" stroke-width="9"/><path d="M32 32A12 12 0 1 1 20 44" stroke="var(--lge)" stroke-width="9"/><circle cx="50.5" cy="10.5" r="4.5" fill="var(--lge)"/></svg>FAH Global</span>
+      <span class="hlogo"><svg viewBox="0 0 64 64" fill="none" stroke-linecap="round" aria-hidden="true"><path d="M54.8 18.2A26.5 26.5 0 1 1 43.2 8.1" stroke="var(--fr)" stroke-opacity=".35" stroke-width="2.4"/><path d="M9.5 41.5C21 47 43 47 54.5 41.5" stroke="var(--fr)" stroke-opacity=".22" stroke-width="1.6"/><path d="M18 22.5C24 18.5 34 18.5 43.5 21.5" stroke="var(--fs)" stroke-width="5.2"/><path d="M18 32.5C24 29.5 32 29.5 38.5 31.8" stroke="var(--ft)" stroke-width="5.2"/><path d="M18 22.5V43.5" stroke="var(--fi)" stroke-width="5.4"/><circle cx="50.5" cy="11.5" r="4.2" fill="var(--fd)"/></svg>FAH Global</span>
       <button class="ib tnum" id="hUnit" type="button"></button>
       <button class="ib" id="hLang" type="button"></button>
       <button class="ib" id="hMap" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg><span id="hMapT"></span></button>
