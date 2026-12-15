@@ -2,8 +2,10 @@
 
 **FAH** (Thai ฟ้า, sky): **F**orecast of **A**ir quality, **H**ourly, a global hourly PM2.5 forecast (named by the owner on
 15 Dec 2026; until then "SEA-HAF Global"). "SEA" (Southeast Asia) did not fit a world map, and "HAF" (Hybrid Air-quality
-Forecast) would claim corrections this system does not make yet: its values are the raw model. The repository, the
-Cloudflare Pages project and the address (https://sea-haf-gb.pages.dev) keep the old name for now.
+Forecast) would claim corrections this system does not make yet: its values are the raw model. Address: https://fah-global.pages.dev
+(Cloudflare Pages project `fah-global`, since 15 Dec 2026). The old address https://sea-haf-gb.pages.dev serves only a move
+page (`redirect/`): it sends the visitor on and hands this browser's settings (places, theme, language) over in the URL
+fragment, which no server sees; the data paths answer 301. The repository keeps the name sea-haf-gb.
 
 A light global PM2.5 map: the newest **NASA GEOS-FP** 5-day forecast of surface PM2.5 on one page, plus the latest
 **OpenAQ** station values. It is the world-wide companion of [SEA-HAF](https://sea-haf.pages.dev), which covers mainland
@@ -94,7 +96,7 @@ Each cell is one byte, `round(8·√PM)` (255 = missing), deflated. The error is
 
 1. `scripts/geos_global.mjs` builds the newest complete 00 UTC run once (it is skipped while that run is already built);
 2. `scripts/storms.mjs` reads the official storm tracks (JTWC, NHC) into `latest.json`; `scripts/stations.mjs` fetches the OpenAQ latest values (secret `OPENAQ_API_KEY`), and `scripts/pairs.mjs` logs them beside the model (below);
-3. the site (`index.html` + `data/`) is deployed to the Cloudflare Pages project `sea-haf-gb` (secrets `CLOUDFLARE_API_TOKEN`,
+3. the site (`index.html` + `data/`) is deployed to the Cloudflare Pages project `fah-global` (the old project `sea-haf-gb` keeps the move page) (secrets `CLOUDFLARE_API_TOKEN`,
    `CLOUDFLARE_ACCOUNT_ID`). `data/` is carried between runs in the Actions cache and is not committed.
 
 Local preview with invented data: `node scripts/demo.mjs`, then serve the folder (`npx serve .` or similar).

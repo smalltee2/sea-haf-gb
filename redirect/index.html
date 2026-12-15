@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FAH Global has moved</title>
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://fah-global.pages.dev/">
+<style>:root{color-scheme:light dark}body{margin:0;min-height:100vh;display:grid;place-items:center;font:16px/1.5 system-ui,sans-serif;background:#eef1f4;color:#0f1b2a;padding:16px;box-sizing:border-box}
+@media (prefers-color-scheme:dark){body{background:#0b1017;color:#e6edf5}a{color:#38bdf8}}a{color:#0284c7;font-weight:600}</style>
+</head>
+<body>
+<main>
+<p><b>FAH Global</b> (formerly SEA-HAF Global) has moved to <a id="go" href="https://fah-global.pages.dev/">fah-global.pages.dev</a>.</p>
+<p lang="th">FAH Global (เดิมชื่อ SEA-HAF Global) ย้ายไปที่ <a href="https://fah-global.pages.dev/">fah-global.pages.dev</a> แล้ว</p>
+</main>
+<script>
+// the settings of this browser (places, theme, language: the gb.* keys of this address) go along in the fragment, which is never
+// sent to a server; the new address keeps them only where it has none of its own yet
+(function () {
+  var u = 'https://fah-global.pages.dev/' + location.search, o = {}, n = 0;
+  try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (/^gb\.[a-z]+$/.test(k)) { o[k] = localStorage.getItem(k); n++; } } } catch (e) {}
+  if (n) u += '#move=' + encodeURIComponent(JSON.stringify(o));
+  document.getElementById('go').href = u; location.replace(u);
+})();
+</script>
+</body>
+</html>

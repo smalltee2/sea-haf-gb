@@ -447,6 +447,11 @@ function ftileRange(ty, tx) {
 // ---- page
 const $ = id => document.getElementById(id);
 const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
+// moved from sea-haf-gb.pages.dev (owner, 15 Dec 2026): the old address hands this browser's settings (the gb.* keys) over once in
+// the #move= fragment (redirect/index.html; never sent to a server); a key is taken only where this address has none yet
+try { const m = /^#move=(.+)$/.exec(location.hash); if (m) { const o = JSON.parse(decodeURIComponent(m[1]));
+  for (const [k, v] of Object.entries(o)) if (/^gb\.[a-z]+$/.test(k) && typeof v === 'string' && v.length < 5000 && store.get(k) == null) store.set(k, v);
+  history.replaceState(null, '', location.pathname + location.search); } } catch (e) {}
 let LANG = store.get('gb.lang') || ((navigator.language || '').toLowerCase().startsWith('th') ? 'th' : 'en');
 const T = (en, th) => (LANG === 'th' ? th : en);
 const LOC = () => (LANG === 'th' ? 'th-TH' : 'en-GB');

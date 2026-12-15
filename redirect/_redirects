@@ -1,0 +1,11 @@
+# FAH Global moved from sea-haf-gb.pages.dev to fah-global.pages.dev (owner, 15 Dec 2026). The page itself ("/") is
+# index.html of this folder: it hands this browser's settings over in the #move= fragment; everything else moves for good.
+/latest.json https://fah-global.pages.dev/latest.json 301
+/build.txt https://fah-global.pages.dev/build.txt 301
+/score.json https://fah-global.pages.dev/score.json 301
+/g/* https://fah-global.pages.dev/g/:splat 301
+/w/* https://fah-global.pages.dev/w/:splat 301
+/ds/* https://fah-global.pages.dev/ds/:splat 301
+/st/* https://fah-global.pages.dev/st/:splat 301
+/geo/* https://fah-global.pages.dev/geo/:splat 301
+/assets/* https://fah-global.pages.dev/assets/:splat 301

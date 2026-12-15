@@ -159,7 +159,7 @@ jobs:
           echo "$BUILD" > _site/build.txt; grep -q "content=\"${BUILD}\"" _site/index.html || echo "::warning title=Build::the page version was not stamped"
           [ -f data/score.json ] && cp data/score.json _site/; [ -d data/ds ] && cp -r data/ds _site/; [ -d data/w ] && cp -r data/w _site/; true
           # the run folders g/<run>/ never change once written: let browsers keep them; latest.json and stations stay fresh
-          printf '%s\n' '/g/*' '  Cache-Control: public, max-age=86400, immutable' '/latest.json' '  Cache-Control: no-cache' '/build.txt' '  Cache-Control: no-cache' '/ds/x/*' '  Cache-Control: public, max-age=86400' '/ds/z/*' '  Cache-Control: public, max-age=86400' '/w/*' '  Cache-Control: public, max-age=86400, immutable' '/assets/*' '  Cache-Control: public, max-age=604800' '/geo/*' '  Cache-Control: public, max-age=2592000' '/st/*' '  Cache-Control: public, max-age=300' > _site/_headers
+          printf '%s\n' '/g/*' '  Cache-Control: public, max-age=86400, immutable' '/latest.json' '  Cache-Control: no-cache' '  Access-Control-Allow-Origin: *' '/build.txt' '  Cache-Control: no-cache' '  Access-Control-Allow-Origin: *' '/ds/x/*' '  Cache-Control: public, max-age=86400' '/ds/z/*' '  Cache-Control: public, max-age=86400' '/w/*' '  Cache-Control: public, max-age=86400, immutable' '/assets/*' '  Cache-Control: public, max-age=604800' '/geo/*' '  Cache-Control: public, max-age=2592000' '/st/*' '  Cache-Control: public, max-age=300' > _site/_headers
           du -sh _site; find _site -type f | wc -l
       # wrangler runs in a folder outside the repository; a Cloudflare failure never fails the run
       - name: Deploy to Cloudflare Pages
@@ -172,9 +172,17 @@ jobs:
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then echo "::warning title=Cloudflare::secrets not set: not deployed"; exit 0; fi
           D="$RUNNER_TEMP/cfpages"; rm -rf "$D"; mkdir -p "$D" && cp -r _site "$D/site" && cd "$D"
           W="npx -y wrangler@4.160.1"
-          $W pages project list 2>/dev/null | grep -q 'sea-haf-gb' || $W pages project create sea-haf-gb --production-branch main || true
+          # the site is FAH Global at fah-global.pages.dev (owner, 15 Dec 2026); the old project sea-haf-gb keeps only the move page
+          # (redirect/: the page hands the browser's settings over, the data paths answer 301), deployed until the old address redirects
+          $W pages project list 2>/dev/null | grep -q 'fah-global' || $W pages project create fah-global --production-branch main || true
+          ok=0
           for i in 1 2 3; do
-            $W pages deploy site --project-name sea-haf-gb --branch main --commit-dirty=true && exit 0
+            $W pages deploy site --project-name fah-global --branch main --commit-dirty=true && { ok=1; break; }
             echo "Cloudflare deploy attempt $i failed"; [ $i -lt 3 ] && sleep $((20 * i))
           done
-          echo "::warning title=Cloudflare::deploy failed 3 times; the next run tries again"; exit 1
+          [ $ok = 1 ] || { echo "::warning title=Cloudflare::deploy failed 3 times; the next run tries again"; exit 1; }
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-redirs 0 https://sea-haf-gb.pages.dev/build.txt || true)
+          if [ "$code" != "301" ]; then
+            cp -r "$GITHUB_WORKSPACE/redirect" old && $W pages deploy old --project-name sea-haf-gb --branch main --commit-dirty=true \
+              || echo "::warning title=Cloudflare::the move page of sea-haf-gb.pages.dev was not deployed; the next run tries again"
+          fi

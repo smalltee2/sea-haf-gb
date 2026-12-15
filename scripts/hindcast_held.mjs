@@ -8,7 +8,7 @@
 //   asked for (winds and rain with a margin for the back-trajectories), every --stride grid point and every --step-h hours,
 //   binary DAP2 answers of at most 10 steps each, retried;
 //   OpenAQ archive on S3 (records/csv.gz/locationid=<id>/year=<y>/month=<m>/location-<id>-<YYYYMMDD>.csv.gz), the pm25 rows,
-//   for stations in the box (by default the locations the live site lists, https://sea-haf-gb.pages.dev/st/).
+//   for stations in the box (by default the locations the live site lists, https://fah-global.pages.dev/st/).
 // For each run: the issue time t0 = run 00 UTC + --issue-h (default 6 h, about when the run is out), the innovations of the
 // station values of the 3 h before t0, and the forecasts of lead days 1–5 from t0 (HELD's adjustment decays toward 0 over days
 // 4–5 and stops at 120 h):
@@ -113,10 +113,10 @@ export function sampler(F, scale = 1) {
 // ---- stations and their values
 async function stations(a) {
   if (a.locs) return JSON.parse(await fs.readFile(a.locs, 'utf8')).filter(([lat, lon]) => inBox(lat, lon, a.bbox)).slice(0, a.maxStations);
-  const L = JSON.parse(await get('https://sea-haf-gb.pages.dev/latest.json')), all = [];
+  const L = JSON.parse(await get('https://fah-global.pages.dev/latest.json')), all = [];
   for (const r of L.stations.regions) { const [ry, rx] = r.split('_').map(Number), la = -90 + 30 * ry, lo = -180 + 30 * rx;
     if (la > a.bbox[2] || la + 30 < a.bbox[0] || lo > a.bbox[3] || lo + 30 < a.bbox[1]) continue;
-    for (const [lat, lon, , , id] of JSON.parse(await get(`https://sea-haf-gb.pages.dev/st/${r}.json`))) if (inBox(lat, lon, a.bbox)) all.push([lat, lon, id]); }
+    for (const [lat, lon, , , id] of JSON.parse(await get(`https://fah-global.pages.dev/st/${r}.json`))) if (inBox(lat, lon, a.bbox)) all.push([lat, lon, id]); }
   return sampleStations(all, a.maxStations);
 }
 /** a spread-out sample: sorted by a hash of the id, so the same stations come back each time */
