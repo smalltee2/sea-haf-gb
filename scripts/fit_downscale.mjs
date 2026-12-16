@@ -126,9 +126,10 @@ async function main() {
     else if (W.km9.hit < B.km9.hit) aodReason = `fewer high hours caught with AOD (${W.km9.hit} vs ${B.km9.hit})`;
     else if ((W.km9.far ?? 0) > (B.km9.far ?? 0)) aodReason = `larger false-alarm share with AOD (${W.km9.far} vs ${B.km9.far})`;
     else { aodGain = true; aodReason = 'AOD lowers the left-out RMSE'; } }
-  const res = aodGain ? withAod : base, times = rows.map(r => r.t);
+  // the time range by a loop: Math.min(...times) overflows the call stack beyond about 120 000 pairs (it did from 15 Dec 2026 19 UTC)
+  const res = aodGain ? withAod : base; let t0 = Infinity, t1 = -Infinity; for (const r of rows) { if (r.t < t0) t0 = r.t; if (r.t > t1) t1 = r.t; }
   res.aod = { rows: aodRows, gain: aodGain, reason: aodReason, fitted: withAod ? withAod.fitted : null, cv: W };
-  const json = { built: Date.now(), from: new Date(Math.min(...times)).toISOString().slice(0, 13), to: new Date(Math.max(...times)).toISOString().slice(0, 13),
+  const json = { built: Date.now(), from: new Date(t0).toISOString().slice(0, 13), to: new Date(t1).toISOString().slice(0, 13),
     pairs: rows.length, names: XNAMES, high: HIGH, ...res };
   await fs.mkdir(path.dirname(out), { recursive: true }); await fs.writeFile(out, JSON.stringify(json));
   const P = res.cv.pooled;
