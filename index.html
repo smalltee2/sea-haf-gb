@@ -1209,7 +1209,7 @@ function chart(svg, ser, tm, lng) {   // ser: the series as shown (NowCast for t
   if (!aq) s += `<line x1="${Pd.l}" x2="${W - Pd.r}" y1="${y(15)}" y2="${y(15)}" stroke="var(--accent)" stroke-width="1.2"/><text x="${W - Pd.r - 2}" y="${y(15) - 3}" text-anchor="end" fill="var(--accent)">WHO 15</text>`;
   ser.forEach((v, k) => { if (v == null) return; s += `<rect data-k="${k}" x="${x(k) - w / 2}" y="${y(val(v))}" width="${w}" height="${H - Pd.b - y(val(v))}" fill="${bandOf(v)[2]}" stroke="rgba(0,0,0,.35)" stroke-width=".5" opacity="${k === S.step ? 1 : 0.85}"/>`; });
   s += `<line x1="${x(S.step)}" x2="${x(S.step)}" y1="${Pd.t}" y2="${H - Pd.b}" stroke="var(--accent)" stroke-width="2"/>`;
-  tm.forEach((t, k) => { if (k > 0 && dayKey(t) !== dayKey(tm[k - 1])) s += `<text x="${x(k)}" y="${H - 5}" text-anchor="middle">${esc(new Date(t).toLocaleDateString(LOC(), { weekday: 'short', day: 'numeric', timeZone: TZ() }))}</text>`; });
+  tm.forEach((t, k) => { if (k > 0 && x(k) < W - Pd.r - 16 && dayKey(t) !== dayKey(tm[k - 1])) s += `<text x="${x(k)}" y="${H - 5}" text-anchor="middle">${esc(new Date(t).toLocaleDateString(LOC(), { weekday: 'short', day: 'numeric', timeZone: TZ() }))}</text>`; });
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = s;
   svg.setAttribute('aria-label', stepH() < 3 ? (aq ? T('PM2.5 forecast as hourly NowCast AQI, 5 days. Click a bar to show that time on the map.', 'พยากรณ์ PM2.5 เป็น NowCast AQI รายชั่วโมง 5 วัน คลิกแท่งเพื่อแสดงเวลานั้นบนแผนที่') : T('PM2.5 forecast, hourly model values, 5 days, with the WHO 24-h guideline of 15 µg/m³. Click a bar to show that time on the map.', 'พยากรณ์ PM2.5 ค่าแบบจำลองรายชั่วโมง 5 วัน พร้อมเส้นค่าแนะนำ WHO 15 µg/m³ (เฉลี่ย 24 ชม.) คลิกแท่งเพื่อแสดงเวลานั้นบนแผนที่')) : T('PM2.5 forecast, 3-hour means, 5 days. Click a bar to show that time on the map.', 'พยากรณ์ PM2.5 ค่าเฉลี่ยทุก 3 ชม. 5 วัน คลิกแท่งเพื่อแสดงเวลานั้นบนแผนที่'));
   const kAt = e => { const r = svg.getBoundingClientRect(), px = (e.clientX - r.left) * W / r.width; return Math.max(0, Math.min(ser.length - 1, Math.round((px - Pd.l) / (W - Pd.l - Pd.r) * (ser.length - 1)))); };
@@ -1244,7 +1244,7 @@ function wxChart(svg, wx, tm) {
   s += `<path d="${d}" fill="none" stroke="#e5560f" stroke-width="2"/>`;
   s += `<text x="2" y="${yT(t1) + 10}" fill="#e5560f">${t1}°</text><text x="2" y="${yT(t0) - 2}" fill="#e5560f">${t0}°</text><text x="${W - 2}" y="${Pd.t + 10}" text-anchor="end" fill="#3b82f6">${rTop < 10 ? rTop.toFixed(1) : Math.round(rTop)} mm</text>`;
   s += `<line x1="${x(S.step)}" x2="${x(S.step)}" y1="${Pd.t}" y2="${H - Pd.b}" stroke="var(--accent)" stroke-width="2"/>`;
-  tm.forEach((t, k) => { if (k > 0 && dayKey(t) !== dayKey(tm[k - 1])) s += `<text x="${x(k)}" y="${H - 3}" text-anchor="middle">${esc(dayName(t))}</text>`; });
+  tm.forEach((t, k) => { if (k > 0 && x(k) < W - Pd.r - 16 && dayKey(t) !== dayKey(tm[k - 1])) s += `<text x="${x(k)}" y="${H - 3}" text-anchor="middle">${esc(dayName(t))}</text>`; });
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = s;
   svg.setAttribute('aria-label', T('Temperature (line) and rain per hour (bars), ECMWF IFS. Click to show that time on the map.', 'อุณหภูมิ (เส้น) และฝนรายชั่วโมง (แท่ง) จาก ECMWF IFS คลิกเพื่อแสดงเวลานั้นบนแผนที่'));
   svg.onclick = e => { const r = svg.getBoundingClientRect(), px = (e.clientX - r.left) * W / r.width; play(false); setStep(Math.max(0, Math.min(n - 1, Math.round((px - Pd.l) / (W - Pd.l - Pd.r) * (n - 1))))); };
@@ -1612,6 +1612,13 @@ const resBadge = () => { const r = RES(); $('resBadge').textContent = r === '9' 
 map.on('zoomend', resBadge);
 for (const b of $('resRow').children) b.onclick = () => setRes(b.dataset.res);
 map.on('moveend', resNote);
+// the reason of scripts/fit_downscale.mjs (English in ds/fit.json) in Thai: its fixed sentences, numbers kept
+const whyTh = r => String(r || '').replace(/^too few stations \(day (\d+), night (\d+); (\d+) needed\)$/, 'สถานีน้อยเกินไป (กลางวัน $1 กลางคืน $2 ต้องมี $3)')
+  .replace(/^fewer than 2 regions to leave out$/, 'มีภูมิภาคให้ตัดออกทดสอบน้อยกว่า 2')
+  .replace(/^RMSE not lower( with AOD)? \((.+) vs (.+)\)$/, (_, a, x, y) => `RMSE ไม่ลดลง${a ? 'เมื่อใช้ AOD' : ''} (${x} เทียบ ${y})`)
+  .replace(/^fewer high hours caught( with AOD)? \((.+) vs (.+)\)$/, (_, a, x, y) => `จับชั่วโมงค่าสูงได้น้อยลง${a ? 'เมื่อใช้ AOD' : ''} (${x} เทียบ ${y})`)
+  .replace(/^larger false-alarm share( with AOD)? \((.+) vs (.+)\)$/, (_, a, x, y) => `สัดส่วนแจ้งเกินมากขึ้น${a ? 'เมื่อใช้ AOD' : ''} (${x} เทียบ ${y})`)
+  .replace(/^no VIIRS AOD files yet$/, 'ยังไม่มีไฟล์ AOD ของ VIIRS');
 async function resNote() {
   const el = $('resNote'), z = map.getZoom(); let t = '';
   if (S.res === 'auto') t = S.dsOK ? T('Auto: 55 km for the world, 9 km (downscaling) at zoom 5 and closer.', 'อัตโนมัติ: 55 กม. เมื่อดูทั้งโลก และ 9 กม. (ย่อส่วน) เมื่อซูมระดับ 5 ขึ้นไป')
@@ -1627,9 +1634,9 @@ async function resNote() {
     t += (t ? ' ' : '') + (!f ? (S.res === 'auto' ? '' : T('9 km: no fit yet, so it equals the 28-km cells interpolated.', '9 กม.: ยังไม่มีผล fit จึงเท่ากับค่า 28 กม. ที่ประมาณค่าระหว่างจุด'))
       : f.used ? T(`9 km: population, terrain and night lights${a && a.gain ? ' and satellite AOD' : ''}, fitted on ${f.stations.day} stations; tested region by region: RMSE ${f.cv.pooled.rmse9km} vs ${f.cv.pooled.rmseModel} µg/m³.`,
         `9 กม.: ใช้ความหนาแน่นประชากร ภูมิประเทศ แสงกลางคืน${a && a.gain ? ' และ AOD จากดาวเทียม' : ''} fit จาก ${f.stations.day} สถานี ทดสอบแบบตัดทีละภูมิภาค RMSE ${f.cv.pooled.rmse9km} เทียบ ${f.cv.pooled.rmseModel} µg/m³`)
-      : S.res === 'auto' ? T(`9-km test: not passed yet (${f.reason}).`, `การทดสอบ 9 กม.: ยังไม่ผ่าน (${f.reason})`)
-      : T(`9 km: statistical downscaling (population, terrain, night lights) fitted on ${f.stations.day} stations; its accuracy test has not passed yet (${f.reason}): check it against the stations.`, `9 กม.: ย่อส่วนเชิงสถิติ (ประชากร ภูมิประเทศ แสงกลางคืน) fit จาก ${f.stations.day} สถานี ความถูกต้องยังไม่ผ่านการทดสอบ (${f.reason}) ควรเทียบกับสถานี`));
-    if (f && a) t += ' ' + (a.gain ? T('Satellite AOD: kept (it lowered the left-out error).', 'AOD ดาวเทียม: ใช้ (ลดความคลาดเคลื่อนในการทดสอบ)') : T(`Satellite AOD: not used (${a.reason}).`, `AOD ดาวเทียม: ยังไม่ใช้ (${a.reason})`));
+      : S.res === 'auto' ? T(`9-km test: not passed yet (${f.reason}).`, `การทดสอบ 9 กม.: ยังไม่ผ่าน (${whyTh(f.reason)})`)
+      : T(`9 km: statistical downscaling (population, terrain, night lights) fitted on ${f.stations.day} stations; its accuracy test has not passed yet (${f.reason}): check it against the stations.`, `9 กม.: ย่อส่วนเชิงสถิติ (ประชากร ภูมิประเทศ แสงกลางคืน) fit จาก ${f.stations.day} สถานี ความถูกต้องยังไม่ผ่านการทดสอบ (${whyTh(f.reason)}) ควรเทียบกับสถานี`));
+    if (f && a) t += ' ' + (a.gain ? T('Satellite AOD: kept (it lowered the left-out error).', 'AOD ดาวเทียม: ใช้ (ลดความคลาดเคลื่อนในการทดสอบ)') : T(`Satellite AOD: not used (${a.reason}).`, `AOD ดาวเทียม: ยังไม่ใช้ (${whyTh(a.reason)})`));
   }
   el.textContent = t; el.hidden = !t;
 }
@@ -1716,7 +1723,7 @@ function texts() {
   const fiTip = F && F.n ? T(`Active fires: ${F.n.toLocaleString('en')} detections (24 h, NASA FIRMS VIIRS)`, `จุดความร้อน: ${F.n.toLocaleString('th')} จุด (24 ชม. NASA FIRMS VIIRS)`) : T('Active fires (NASA FIRMS 24 h)', 'จุดความร้อน (NASA FIRMS 24 ชม.)');
   const tcTip = tl.length ? T(`Storm tracks: ${tl.length} active (${tl.map(s => s.name || s.num).join(', ')}) · JTWC / NHC`, `เส้นทางพายุ: ${tl.length} ลูก (${tl.map(s => s.name || s.num).join(', ')}) · JTWC / NHC`) : T('Storm tracks · no active tropical cyclone (JTWC / NHC)', 'เส้นทางพายุ · ขณะนี้ไม่มีพายุหมุนเขตร้อน (JTWC / NHC)');
   const stTip = (st ? T(`OpenAQ stations: ${st.n.toLocaleString('en')} stations · `, `สถานี OpenAQ: ${st.n.toLocaleString('th')} สถานี · `) : T('OpenAQ stations · ', 'สถานี OpenAQ · ')) + T('zoom 5 and closer', 'แสดงเมื่อซูมระดับ 5 ขึ้นไป');
-  $('qFiT').textContent = T('Fires', 'ไฟป่า'); $('qFi').title = fiTip; $('qFi').setAttribute('aria-label', fiTip);
+  $('qFiT').textContent = T('Fires', 'จุดความร้อน'); $('qFi').title = fiTip; $('qFi').setAttribute('aria-label', fiTip);
   $('qTcT').textContent = T('Storms', 'พายุ'); $('qTc').title = tcTip; $('qTc').setAttribute('aria-label', tcTip);
   $('qStT').textContent = T('Stations', 'สถานี'); $('qSt').title = stTip; $('qSt').setAttribute('aria-label', stTip);
   syncRail(); layNote();
@@ -1731,7 +1738,7 @@ function texts() {
   $('ovNote').textContent = [
     st ? T(`OpenAQ: ${st.n.toLocaleString('en')} stations (zoom ≥ 5)`, `OpenAQ: ${st.n.toLocaleString('th')} สถานี (ซูม ≥ 5)`) : '',
     tl.length ? T(`Storms: ${tl.map(s => s.name || s.num).join(', ')}`, `พายุ: ${tl.map(s => s.name || s.num).join(', ')}`) : T('Storms: none active', 'พายุ: ไม่มีพายุ'),
-    F && F.n ? T(`Fires 24 h: ${F.n.toLocaleString('en')} (VIIRS)`, `ไฟป่า 24 ชม.: ${F.n.toLocaleString('th')} จุด (VIIRS)`) : ''
+    F && F.n ? T(`Fires 24 h: ${F.n.toLocaleString('en')} (VIIRS)`, `จุดความร้อน 24 ชม.: ${F.n.toLocaleString('th')} จุด (VIIRS)`) : ''
   ].filter(Boolean).join(' · ');
   $('dispT').textContent = T('Display', 'การแสดงผล');
   const sh = stepH(); $('prev').textContent = T(`‹ ${sh}h`, `‹ ${sh} ชม.`); $('next').textContent = T(`${sh}h ›`, `${sh} ชม. ›`);
