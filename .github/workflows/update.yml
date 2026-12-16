@@ -111,8 +111,10 @@ jobs:
           elif [ $rc = 2 ]; then
             git worktree add -q --detach "$H"; (cd "$H" && git checkout -q --orphan history && git rm -rq --cached . && find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +); NEW=1
           else echo "::warning title=History::cannot reach the repository; the logs wait for the next run"; exit 0; fi
-          mkdir -p "$H/pairs"; [ -d data/newpairs ] && cp -a data/newpairs/. "$H/pairs/"
-          mkdir -p "$H/wx"; [ -d data/newwx ] && cp -a data/newwx/. "$H/wx/"
+          # a file of an hour already on the branch (a second run in the same UTC hour) is appended to without its header, never replaced
+          addlog() { mkdir -p "$2"; for f in "$1"/*.csv.gz; do [ -e "$f" ] || continue; t="$2/$(basename "$f")"
+            if [ -e "$t" ]; then zcat "$f" | tail -n +2 | gzip -n >> "$t"; else cp -a "$f" "$t"; fi; done; }
+          addlog data/newpairs "$H/pairs"; addlog data/newwx "$H/wx"
           # the day sums of the HELD shadow scores (rewritten each hour while the day fills; scripts/held_shadow.mjs)
           mkdir -p "$H/held"; [ -d data/held/stats ] && cp -a data/held/stats/. "$H/held/"
           [ -f data/held/species.json ] && cp data/held/species.json "$H/held/species.json"

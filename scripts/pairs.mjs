@@ -85,7 +85,9 @@ async function main() {
   if (lines.length) {
     const od = path.join(DATA, 'newpairs'), stamp = new Date(now).toISOString().slice(0, 13).replace(/[-T]/g, '').replace(/^(\d{8})(\d{2})$/, '$1-$2');
     await fs.mkdir(od, { recursive: true });
-    await fs.writeFile(path.join(od, `pairs-${stamp}.csv.gz`), zlib.gzipSync('t,loc,lat,lon,obs,' + [...Array(LEADS).keys()].map(d => 'b' + d).join(',') + '\n' + lines.join('\n') + '\n'));
+    // a second run in the same UTC hour (its file not pushed yet) appends a gzip member without the header, never overwrites
+    const of = path.join(od, `pairs-${stamp}.csv.gz`), had = await fs.stat(of).then(() => true, () => false);
+    await fs.appendFile(of, zlib.gzipSync((had ? '' : 't,loc,lat,lon,obs,' + [...Array(LEADS).keys()].map(d => 'b' + d).join(',') + '\n') + lines.join('\n') + '\n'));
   }
   await fs.mkdir(path.dirname(sp), { recursive: true }); await fs.writeFile(sp, JSON.stringify(logged));
   const per = [...Array(LEADS).keys()].map(d => lines.filter(l => l.split(',')[5 + d] !== '').length);

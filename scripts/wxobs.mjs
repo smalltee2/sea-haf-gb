@@ -89,7 +89,9 @@ async function main() {
   const od = path.join(DATA, 'newwx'), stamp = new Date(now).toISOString().slice(0, 13).replace(/[-T]/g, '').replace(/^(\d{8})(\d{2})$/, '$1-$2');
   await fs.mkdir(od, { recursive: true });
   const head = 't,id,lat,lon,elev,obs_t,obs_ws,obs_wd,obs_p1,run,lead,mod_t,mod_u,mod_v,mod_r';
-  await fs.writeFile(path.join(od, `wxpairs-${stamp}.csv.gz`), zlib.gzipSync(head + '\n' + rows.join('\n') + '\n'));
+  // a second run in the same UTC hour (its file not pushed yet) appends a gzip member without the header, never overwrites
+  const of = path.join(od, `wxpairs-${stamp}.csv.gz`), had = await fs.stat(of).then(() => true, () => false);
+  await fs.appendFile(of, zlib.gzipSync((had ? '' : head + '\n') + rows.join('\n') + '\n'));
   console.log(`weather obs: ${rep.length} METAR reports, ${rows.length} new beside ECMWF run ${w.run}`);
 }
 
