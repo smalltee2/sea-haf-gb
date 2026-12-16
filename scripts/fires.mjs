@@ -45,8 +45,8 @@ export function build(rows, now) {
     if (!tiles.has(tk)) tiles.set(tk, []);
     tiles.get(tk).push([Math.round(lat * 1e3) / 1e3, Math.round(lon * 1e3) / 1e3, Math.round(frp * 10) / 10, Math.round(t / 60e3), sat, day]);
   }
-  const ts = r.map(x => x[3]);
-  const w = { built: now, from: ts.length ? Math.min(...ts) : null, to: ts.length ? Math.max(...ts) : null, n: r.length,
+  let t0 = Infinity, t1 = -Infinity; for (const x of r) { if (x[3] < t0) t0 = x[3]; if (x[3] > t1) t1 = x[3]; }   // a loop: Math.min(...) overflows beyond ~120 000
+  const w = { built: now, from: r.length ? t0 : null, to: r.length ? t1 : null, n: r.length,
     cells: [...cells.values()].map(c => [c[0], c[1], c[2], Math.round(c[3])]) };
   return { w, tiles };
 }
@@ -66,9 +66,9 @@ async function main() {
   const old = JSON.parse(await fs.readFile(path.join(dir, 'w.json'), 'utf8').catch(() => 'null'));
   const now = Date.now();
   if (old && now - old.built < EVERY) { log(`read ${Math.round((now - old.built) / 60e3)} min ago: kept`); return; }
-  const rows = []; let ok = 0;
+  const rows = []; let ok = 0, got = 0;
   for (const [src, sat] of SRC) {
-    try { const t = await get(`https://firms.modaps.eosdis.nasa.gov/api/area/csv/${key}/${src}/world/2`), r = parseCsv(t, sat); rows.push(...r); ok++; log(`${src}: ${r.length} detections`); }
+    try { const t = await get(`https://firms.modaps.eosdis.nasa.gov/api/area/csv/${key}/${src}/world/2`), r = parseCsv(t, sat); for (const x of r) rows.push(x); ok++; if (r.length) got++; log(`${src}: ${r.length} detections`); }
     catch (e) { warn(`${src}: ${e.message}`); }
   }
   if (!ok) { warn('no source read: the last fire data are kept'); return; }
@@ -79,7 +79,7 @@ async function main() {
   await fs.rm(dir, { recursive: true, force: true }); await fs.rename(tmp, dir);
   const L = JSON.parse(await fs.readFile(lp, 'utf8').catch(() => 'null'));
   if (L) { L.fires = { built: w.built, from: w.from, to: w.to, n: w.n, src: ok, tiles: [...tiles.keys()].sort() }; await fs.writeFile(lp + '.tmp', JSON.stringify(L)); await fs.rename(lp + '.tmp', lp); }
-  log(`${w.n} detections of the last 24 h (${ok} of ${SRC.length} satellites), ${w.cells.length} 1° cells, ${tiles.size} tiles`);
+  log(`${w.n} detections of the last 24 h (${ok} of ${SRC.length} satellites read, ${got} with detections), ${w.cells.length} 1° cells, ${tiles.size} tiles`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)) main().catch(e => warn(e.message.replace(/[0-9a-f]{32}/gi, '<key>')));
