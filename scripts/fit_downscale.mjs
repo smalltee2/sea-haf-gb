@@ -10,7 +10,8 @@
 // Test, leave one region out: for each region of scripts/score.mjs with at least MIN_REG stations, β is fitted on the other
 // regions and applied to the region's station-hours. The β are published (used = true) only when, pooled over the left-out
 // regions, the downscaled values have a lower RMSE than the bilinear model, catch at least as many hours above 35.4 µg/m³ and
-// have no larger false-alarm share. Otherwise β = 0 (the 9-km layer then equals the interpolated model) and the reason is kept.
+// have no larger false-alarm share. Otherwise "beta" is 0, used = false and the reason is kept: "Auto" then stays at GEOS-FP's
+// 28-km cells, while the 9-km grid chosen by hand still shows the fitted β ("fitted"; owner, 14 Dec 2026).
 // Writes <DATA>/ds/fit.json (published; the page shows the test beside the 9-km layer).
 // Run: node scripts/fit_downscale.mjs <folder of pairs-*.csv.gz> [--force]
 import fs from 'node:fs/promises';
@@ -60,10 +61,13 @@ export function ridge(X, y, lambda = LAMBDA) {
 function stationMeans(rows) {
   const M = new Map();
   for (const r of rows) { const k = `${r.loc}|${r.day ? 1 : 0}`; let s = M.get(k);
-    if (!s) M.set(k, s = { loc: r.loc, reg: r.reg, day: r.day, x: r.x.map(v => v), y: 0, n: 0 });
+    if (!s) M.set(k, s = { loc: r.loc, reg: r.reg, day: r.day, x: r.x.map(() => 0), y: 0, n: 0 });
+    // x is summed too: the static inputs are the same every hour, but the AOD input changes from day to day (it was the first
+    // hour's value until 17 Dec 2026)
+    for (let q = 0; q < r.x.length; q++) s.x[q] += r.x[q];
     s.y += Math.log(r.obs + 1) - Math.log(r.m + 1); s.n++; }
   const out = { day: [], night: [] };
-  for (const s of M.values()) { s.y /= s.n; out[s.day ? 'day' : 'night'].push(s); }
+  for (const s of M.values()) { s.y /= s.n; s.x = s.x.map(v => v / s.n); out[s.day ? 'day' : 'night'].push(s); }
   return out;
 }
 // m: the number of leading inputs fitted (3: population, elevation, lights; 4: with the AOD); the others keep β = 0
