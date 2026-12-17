@@ -2,9 +2,9 @@
 // data/static (scripts/build_cov.py) and writes, for each 10° tile with land, the anomaly codes of its fine cells to
 // <DATA>/ds/x/<ty>_<tx>.bin (deflated Int8 [k][row][col], the layout of ftileRange) and <DATA>/ds/x.json (the list of tiles).
 // The static layers depend only on data/static; the AOD layer (VIIRS, the 10 days before today, from the folder GB_AOD) changes
-// once a day, so the tiles are rebuilt when either changes. The page multiplies the
-// bilinear GEOS-FP value by exp(Σ β x) with the β of data/downscale.json (scripts/fit_downscale.mjs); a tile without a file has
-// factor 1 (sea, ice).
+// once a day, so the tiles are rebuilt when either changes (in the hourly workflow in every run: the step runs after the data
+// cache is saved, so data/ds/x is never restored). The page multiplies the bilinear GEOS-FP value by exp(Σ β x) with the β of
+// <DATA>/ds/fit.json (scripts/fit_downscale.mjs); a tile without a file has factor 1 (sea, ice).
 // Run: node scripts/downscale.mjs [--force]
 import fs from 'node:fs/promises';
 import path from 'node:path';
