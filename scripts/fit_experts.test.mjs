@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { readPairs, withFit, EX } from './experts.mjs';
 import { fit } from './fit_experts.mjs';
 
-// days of hourly values at 8 stations: the raw model is (obs + 1) / 3 - 1, and the error moves slowly from day to day
+// days of hourly values at 8 stations (centred 2.1 below the old 45 so the cases sit the same way about HIGH = 35.4 as they did about 37.5): the raw model is (obs + 1) / 3 - 1, and the error moves slowly from day to day
 function logs(nDays, drift = 0.3) {
   const t0 = Date.parse('2026-12-01T00:00:00Z'), lines = ['t,loc,lat,lon,obs,b0,b1,b2,b3,b4,b5,b6,b7,b8,b9'];
   for (let h = 1; h <= nDays * 24; h++) for (let s = 0; s < 8; s++) {
-    const t = t0 + h * 3600e3, obs = 45 + 30 * Math.sin(h / 7 + s), f = 3 * (1 + drift * Math.sin(h / 90)), m = (obs + 1) / f - 1;
+    const t = t0 + h * 3600e3, obs = 42.9 + 30 * Math.sin(h / 7 + s), f = 3 * (1 + drift * Math.sin(h / 90)), m = (obs + 1) / f - 1;
     lines.push([new Date(t).toISOString(), 'L' + s, 18.7 + s * 0.05, 98.9, obs.toFixed(2), ...Array(10).fill(m.toFixed(3))].join(','));
   }
   return [lines.join('\n')];

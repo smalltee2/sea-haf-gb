@@ -9,16 +9,17 @@
 // Causal: the run of day D is taken as issued at D 00 UTC + ISSUE_H (the run reaches NASA's server at about 10-11 UTC). The filter
 // is updated, in time order, with the newest run that was issued before each value; the forecast of run D uses the filter as it was
 // at D's issue time, and only values after the issue time are scored (lead day 1 = the hours after issue on the run's own day).
-// Scores by lead day and region, raw against corrected: n, bias, RMSE, and hours above 37.5 µg/m³ (> 37.5; SEA-HAF's high hour):
+// Scores by lead day and region, raw against corrected: n, bias, RMSE, and hours above 35.4 µg/m³ (> 35.4, the US AQI band the page colours; owner 17 Dec 2026):
 // caught (hits), missed, false alarms, POD, false-alarm ratio.
 // Run: node scripts/kalman_replay.mjs <folder of pairs-*.csv.gz> [--json out.json]
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { regionName } from './score.mjs';
+import { regionName, HIGH } from './score.mjs';
 
 export const KF = { Q: 0.02, R: 0.15, P0: 0.5, maxGapH: 48, efoldH: 48 };
-export const ISSUE_H = 12, HIGH = 37.5, LEADS = 10;
+export { HIGH }; // one threshold for the whole site: score.mjs (35.4 µg/m³)
+export const ISSUE_H = 12, LEADS = 10;
 const H = 3600e3, DAY = 864e5;
 
 export function kfStep(st, y, t, par = KF) {

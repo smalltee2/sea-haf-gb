@@ -26,8 +26,8 @@
 // start with SEA-HAF's, then adjust to the real data); --cfg <its file> then uses them.
 // Causal: run D is issued at D 00 UTC + ISSUE_H; it uses only values before that time and only later values are scored.
 //
-// Scores (µg/m³) by lead day and region, for the raw model, each expert and the ensemble: n, bias, RMSE, and hours above 37.5
-// (SEA-HAF's high hour, as kalman_replay.mjs): caught, missed, false alarms, POD, false-alarm ratio.
+// Scores (µg/m³) by lead day and region, for the raw model, each expert and the ensemble: n, bias, RMSE, and hours above 35.4
+// (the site's high hour, HIGH of score.mjs, as kalman_replay.mjs): caught, missed, false alarms, POD, false-alarm ratio.
 // Run: node scripts/experts.mjs <folder of pairs-*.csv.gz> [--json out.json] [--days <folder for the day sums>] [--cfg <fit file>]
 import fs from 'node:fs/promises';
 import path from 'node:path';

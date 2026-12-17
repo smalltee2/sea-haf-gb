@@ -135,7 +135,7 @@ fixed-share exponential weights (eta 2, share 0.05; one set per region and lead 
 the day before) and the combined correction is limited to a factor of 2. These constants are SEA-HAF's to start with; once a
 week (03 UTC run, from 14 scored days on) `scripts/fit_experts.mjs` fits them (Kalman Q, R and fade, the shrinkage, eta, share
 and limit) on the earlier two thirds of the scored days and keeps them only where the later third, which the fit did not see,
-has a lower RMSE, at least as many hours above 37.5 caught and no larger false-alarm ratio (`data/experts-fit.json`). Causal like the Kalman replay; the first 7 days of
+has a lower RMSE, at least as many hours above 35.4 caught and no larger false-alarm ratio (`data/experts-fit.json`). Causal like the Kalman replay; the first 7 days of
 logs only train. Every 6 h it writes `data/experts.json` (not published) and the day sums of complete days to `experts/` on the
 branch `history`. Nothing on the page uses it; it is judged on high hours caught, false alarms and RMSE before any use.
 
@@ -222,7 +222,7 @@ The pieces:
 - `scripts/kalman_replay.mjs` (offline, owner 15 Dec 2026) replays SEA-HAF's station Kalman bias (log-ratio bias, Q 0.02,
   R 0.15, P0 0.5, restart after 48 h, fade with lead e-folding 48 h; constants copied, not fitted) from the pair logs, causally
   (a run counts as issued at 12 UTC of its day; only later hours are scored), and scores raw against corrected by lead day and
-  region (bias, RMSE, hours above 37.5 caught, false-alarm ratio). The pair logs are all it needs, so nothing new is logged and
+  region (bias, RMSE, hours above 35.4 caught, false-alarm ratio). The pair logs are all it needs, so nothing new is logged and
   nothing on the page changes. Run: `node scripts/kalman_replay.mjs <folder of pairs-*.csv.gz>`.
 - `scripts/hindcast_held.mjs` is an offline hindcast (never touches `data/`): archived GEOS-FP 00 UTC 5-day runs (the server
   keeps about 16 days) and OpenAQ archive values (S3, no key), cached in `--work`, a box or `--global` (0.5° × 0.625°, every

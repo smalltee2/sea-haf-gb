@@ -6,7 +6,7 @@
 // Method: the scored days of the replay (after the 7 days of warm-up) are split in time: the earlier two thirds fit, the later
 // third tests. Coordinate search on the fit days, each constant over a few values with the others held (two passes), minimising
 // the ensemble's RMSE (µg/m³) at lead days 1-5 (the days the page shows). The test then compares the fitted constants with
-// SEA-HAF's on the test days, which neither saw: they pass only with a lower RMSE, at least as many hours above 37.5 caught and
+// SEA-HAF's on the test days, which neither saw: they pass only with a lower RMSE, at least as many hours above 35.4 caught and
 // a false-alarm ratio no larger (the gate of SEA-HAF's fits; CLAUDE.md rule 6). Where they do not pass, SEA-HAF's stay.
 // The search stops after 25 min with the best so far (the hourly job has 75 min). Needs at least MIN_DAYS scored days (fewer: nothing is written and SEA-HAF's stay).
 // Writes <out> (default data/experts-fit.json, kept in the cache, not published): { built, pass, note, cfg, days, fit, test }.
