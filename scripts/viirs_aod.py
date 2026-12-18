@@ -138,6 +138,10 @@ def main():
                 mb += r[2] / 1e6
                 s += np.bincount(r[0], weights=r[1], minlength=NY * NX)
                 n += np.bincount(r[0], minlength=NY * NX)
+    # no file for a day without data: aod.yml copies every file in <out> to the branch with the next day built, and a day on
+    # the branch is never built again
+    if used == 0:
+        sys.exit(f'no granule could be read ({done} listed)')
     m = np.where(n > 0, s / np.maximum(n, 1), np.nan)
     code = np.where(np.isnan(m), 255, np.clip(np.rint(m * 50), 0, 254)).astype(np.uint8)
     path = os.path.join(out, f'aod-{day:%Y%m%d}.bin')
@@ -146,8 +150,6 @@ def main():
     cov = (n > 0).mean()
     log(f'aod {day}: {used} of {done} granules read ({mb / 1e3:.2f} GB fetched), {cov * 100:.1f}% of the fine cells, '
         f'mean AOD {np.nanmean(m):.3f}, {os.path.getsize(path) / 1e6:.1f} MB, {time.time() - t0:.0f} s')
-    if used == 0:
-        sys.exit('no granule could be read')
 
 
 if __name__ == '__main__':
