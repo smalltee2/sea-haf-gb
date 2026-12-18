@@ -75,7 +75,7 @@ The page loads only what the viewer is looking at:
 | one 10° tile `g/<run>/t/<ty>_<tx>.bin` (all 123 steps) | when a point is clicked | a few to tens of KB |
 | native tiles `g/<run>/n/<ty>_<tx>.bin` (28 km) | at zoom 5 and closer, the tiles in view, at most 16 | tens of KB |
 | one 30° station region `st/<ry>_<rx>.json` | at zoom 5 and closer | a few KB |
-| `score.json` (the raw model's scores) | once, when a place is opened | ~16 KB (~4 KB compressed; grows as lead days 6–10 fill) |
+| `score.json` (the raw model's scores) | once, when a place is opened | ~19 KB (~5 KB compressed; grows as lead days 6–10 fill) |
 | `g/<run>/sp.json`, `g/<run>/sp/<ty>_<tx>.bin` (PM2.5 composition of a 10° tile, every 3 h) | when a place is opened | ~1 KB + up to ~30 KB |
 | `fires/w.json` (fires of 24 h on 1° cells), `fires/t/<ty>_<tx>.json` (each detection) | only with the fire layer on: below zoom 6 / from zoom 6 the tiles in view, at most 16 | tens to hundreds of KB |
 
@@ -181,8 +181,15 @@ run, about 10 s, because the step runs after the data cache is saved, so `data/d
 `ds/z/` (Δz, slope east and north, curvature) and `ds/z.json`; the page loads only the tiles in view at zoom 5 and closer.
 SEA-HAF found the MicroMet wind adjustment changed nothing measurable at its SYNOP stations; the METAR logs (`wx/`) are where
 the temperature and wind detail can be tested here. The intercept (the model's
-mean bias) is never applied: the factor only spreads the model's value inside its cells. A daily satellite AOD pattern is the
-next input to test; it is kept only if the same test gains.
+mean bias) is never applied: the factor only spreads the model's value inside its cells.
+
+A fourth input is under test: satellite aerosol optical depth. Once a day (`.github/workflows/aod.yml`, started by the clock
+after 05 UTC) `scripts/viirs_aod.py` averages the NOAA JRR-AOD 550 nm retrievals of NOAA-20 and NOAA-21 (high and medium
+quality, the granules of one UTC day, NOAA Open Data Dissemination on AWS, no key) on the fine grid into `aod/aod-YYYYMMDD.bin`
+on the branch `history` (35 days). The 4-input fit uses the anomaly of the mean of the 10 days before each station-hour's UTC day
+(the page's tiles: the 10 days before today), and the AOD is kept only where the 4-input fit beats the 3-input fit in the same
+leave-one-region-out test (lower RMSE, at least as many high hours caught, no larger false-alarm share); `ds/fit.json` "aod"
+holds that result.
 
 ## Two-layer shadow test (not published)
 
@@ -241,6 +248,7 @@ The raw model stays the forecast on the page until the logged leave-station-out 
 - Active fires: NASA FIRMS (Fire Information for Resource Management System), VIIRS 375 m NRT; LANCE FIRMS, NASA EOSDIS
 - Places of the search box: GeoNames cities15000 (geonames.org, CC BY 4.0, via the geonamescache package); Thai provinces and
   districts: Royal Thai Survey Department (2022) via OCHA HDX COD-AB Thailand (CC BY-IGO)
-- GHS-POP R2023A: European Commission, Joint Research Centre (CC BY 4.0); ETOPO 2022: NOAA NCEI; VIIRS Black Marble: NASA (GIBS)
+- GHS-POP R2023A: European Commission, Joint Research Centre (CC BY 4.0); ETOPO 2022: NOAA NCEI; VIIRS Black Marble: NASA (GIBS); VIIRS
+  aerosol optical depth JRR-AOD: NOAA (NOAA Open Data Dissemination on AWS)
 - Base map: Esri World Light/Dark Gray Canvas (© Esri, HERE, Garmin, © OpenStreetMap contributors); "Satellite": Esri World Imagery
   (© Esri, Maxar, Earthstar Geographics) with Esri World Boundaries and Places; Leaflet
