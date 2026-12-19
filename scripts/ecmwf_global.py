@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Rain and 2-m temperature maps of the whole world from ECMWF IFS HRES open data (CC BY 4.0), for the page's weather layers.
+"""Rain, 2-m temperature and 10-m wind maps of the whole world from ECMWF IFS HRES open data (CC BY 4.0), for the page's weather layers.
 
 Owner, 14 Dec 2026: the same weather model as SEA-HAF (ECMWF IFS). The open data are the 0.25° grid (about 28 km) every 3 h
-to 144 h, then every 6 h; this step reads the newest complete 00 or 12 UTC run to 144 h, only the two fields (byte ranges from
+to 144 h, then every 6 h; this step reads the newest complete 00 or 12 UTC run to 144 h, only these four fields (2t, tp, 10u, 10v: byte ranges from
 the .index files, as SEA-HAF's scripts/ecmwf_pr.py) from the public mirrors, and writes one byte per cell:
 
   <DATA>/w/<YYYYMMDDHH>/t<kk>.bin  2-m temperature at the step time: code = round((T °C + 60) × 2), 0.5 °C, -60 to +66.5 °C
@@ -23,8 +23,8 @@ STEPS = list(range(0, 145, 3))
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 DATA = os.environ.get('GB_DATA') or os.path.join(ROOT, 'data')
 NX, NY = 1440, 721
-MAX_AGE_H = 48
-WANT = ('2t', 'tp', '10u', '10v')   # an older run is taken off the page rather than shown as the forecast
+MAX_AGE_H = 48   # an older run is taken off the page rather than shown as the forecast
+WANT = ('2t', 'tp', '10u', '10v')
 
 
 def warn(msg):
@@ -54,7 +54,7 @@ def run_path(day, hh, step):
 
 
 def ranges(day, hh, step):
-    """byte ranges of 2t and tp in the GRIB file of one step"""
+    """byte ranges of the fields of WANT (2t, tp, 10u, 10v) in the GRIB file of one step"""
     out = {}
     for line in get(run_path(day, hh, step) + '.index').decode().splitlines():
         o = json.loads(line)

@@ -68,14 +68,14 @@ The page loads only what the viewer is looking at:
 | `geo/w50.json` (the same, finer) | at zoom 5 and closer, kept 30 days | 547 KB (~200 KB compressed) |
 | `geo/places.tsv` (the search box's places: 35 010 lines, GeoNames and the Thai provinces and districts; `scripts/places.mjs`) | once, when the search box is first typed into, kept 30 days | 1.1 MB (~490 KB compressed) |
 | fonts Inter and Noto Sans Thai (Google Fonts; text shows first in the system font) | first load, kept by the browser | ~50–100 KB |
-| `latest.json` (run, times, station index, storm tracks, fire summary) | first load, then every 3 min while the page is in view (with `build.txt`, a few bytes) | ~9 KB (~3 KB compressed) |
+| `latest.json` (run, times, station index, storm tracks, fire summary) | first load, then every 3 min while the page is in view (with `build.txt`, a few bytes) | ~5 KB on 19 Dec 2026 (more with active storms; ~2 KB compressed) |
 | one map step `g/<run>/sNN.bin` | the step shown (and the next one, prefetched) | ~95 KB (already deflated) |
 | the 11 map steps before the one shown | in the AQI unit (the default), for the NowCast of the city strip, the ranking and My place | ~1.05 MB on the first load, then one new map per hour stepped |
 | `ds/x.json`, `ds/fit.json` (the 9-km tile list and the fit) | first load | ~7 KB (~2 KB compressed) |
 | one 10° tile `g/<run>/t/<ty>_<tx>.bin` (all 123 steps) | when a point is clicked | a few to tens of KB |
 | native tiles `g/<run>/n/<ty>_<tx>.bin` (28 km) | at zoom 5 and closer, the tiles in view, at most 16 | tens of KB |
 | one 30° station region `st/<ry>_<rx>.json` | at zoom 5 and closer | a few KB |
-| `score.json` (the raw model's scores) | once, when a place is opened | ~19 KB (~5 KB compressed; grows as lead days 6–10 fill) |
+| `score.json` (the raw model's scores) | once, when a place is opened | ~23 KB on 19 Dec 2026 (~6 KB compressed; grows as lead days 7–10 fill) |
 | `g/<run>/sp.json`, `g/<run>/sp/<ty>_<tx>.bin` (PM2.5 composition of a 10° tile, every 3 h) | when a place is opened | ~1 KB + up to ~30 KB |
 | `fires/w.json` (fires of 24 h on 1° cells), `fires/t/<ty>_<tx>.json` (each detection) | only with the fire layer on: below zoom 6 / from zoom 6 the tiles in view, at most 16 | tens to hundreds of KB |
 
