@@ -114,7 +114,7 @@ async function main() {
     qc: { suspectNow: Object.keys(ids).length, stationDays: [...sus.values()].reduce((a, m) => a + m.size, 0) }, ...s };
   await fs.writeFile(path.join(DATA, 'score.json'), JSON.stringify(out));
   const w = s.hourly.World?.[0], wd = s.daily.World?.[0];
-  console.log(`score: ${from}-${to}, ${s.pairs} pairs (${s.skipped} of ${out.qc.stationDays} suspect station-days left out; ${out.qc.suspectNow} stations suspect on ${newest}); day 1 hourly n ${w?.n} bias ${w?.bias} RMSE ${w?.rmse} r ${w?.r}` +
+  console.log(`score: ${from}-${to}, ${s.pairs} pairs (${s.skipped} pairs of ${out.qc.stationDays} suspect station-days left out; ${out.qc.suspectNow} stations suspect on ${newest}); day 1 hourly n ${w?.n} bias ${w?.bias} RMSE ${w?.rmse} r ${w?.r}` +
     (wd ? `; daily n ${wd.n} high days POD ${wd.pod} FAR ${wd.far}` : ''));
   for (const [reg, v] of Object.entries(s.hourly)) { const x = v[0]; if (x) console.log(`  ${reg}: n ${x.n} (${x.stations} st) obs ${x.obs} model ${x.model} bias ${x.bias} RMSE ${x.rmse} r ${x.r}`); }
 }
