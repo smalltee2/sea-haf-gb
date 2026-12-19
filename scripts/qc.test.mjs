@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { suspects, neighbours, badPosition, placesOf } from './qc.mjs';
+import { score } from './score.mjs';
+import { toRegions } from './stations.mjs';
+
+const head = 't,loc,lat,lon,obs,b0,b1,b2,b3,b4,b5,b6,b7,b8,b9\n';
+// hourly rows of one station: days 'YYYY-MM-DD' list, value per day (function of the day index), 24 reports a day
+const rows = (loc, lat, lon, days, val) => days.flatMap((d, k) => Array.from({ length: 24 }, (_, h) => `${d}T${String(h).padStart(2, '0')}:00Z,${loc},${lat},${lon},${val(k)},,20,,,,,,,,`));
+const D = ['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18'];
+
+test('qc: a station far above its neighbours on 3 of 7 days is suspect from the third day; high values its neighbours share are not', () => {
+  const town = [[1, 0, 0], [2, 0.05, 0], [3, 0, 0.05], [4, 0.05, 0.05]];   // about 5 km apart
+  const lines = [...town.flatMap(([i, a, o]) => rows(i, 33.5 + a, -101.8 + o, D, () => 8)), ...rows(9, 33.52, -101.82, D, () => 140)];
+  // a polluted city: every station high, one twice its neighbours (a factor below 3): not suspect
+  lines.push(...[[11, 0, 0], [12, 0.05, 0], [13, 0, 0.05], [14, 0.05, 0.05]].flatMap(([i, a, o]) => rows(i, 42.87 + a, 74.6 + o, D, () => 170)), ...rows(15, 42.9, 74.62, D, () => 340));
+  const s = suspects([head + lines.join('\n') + '\n']);
+  assert.deepEqual([...s.keys()], ['9']);
+  assert.equal(s.get('9').has('2026-12-15'), false); assert.equal(s.get('9').get('2026-12-16'), 'h'); assert.equal(s.get('9').get('2026-12-18'), 'h');
+});
+
+test('qc: stuck at 0-1 while the neighbours read above 30 is suspect at once; a clean place reading 0 is not', () => {
+  const nb = [[1, 0, 0], [2, 0.05, 0], [3, 0, 0.05]], lines = [];
+  lines.push(...nb.flatMap(([i, a, o]) => rows(i, 43.2 + a, 76.9 + o, D, () => 60)), ...rows(5, 43.22, 76.92, D, k => (k < 3 ? 40 : 0.2)));
+  lines.push(...nb.flatMap(([i, a, o]) => rows(10 + i, 64 + a, -21 + o, D, () => 0.5)), ...rows(20, 64.02, -21.02, D, () => 0));
+  const s = suspects([head + lines.join('\n') + '\n']);
+  assert.deepEqual([...s.keys()], ['5']); assert.equal(s.get('5').get('2026-12-17'), 'z'); assert.equal(s.get('5').has('2026-12-16'), false);
+});
+
+test('qc: impossible positions: (0, 0) and latitude and longitude swapped into Antarctica; a real Antarctic station is kept', () => {
+  const places = placesOf('Valdosta\t\tUS\t30.83\t-83.28\t\t\nBangkok\t\tTH\t13.75\t100.5\t\t\n');
+  assert.equal(badPosition(-83.2253, 30.8893, places), true);    // OpenAQ 3349927: Valdosta, Georgia
+  assert.equal(badPosition(-65.2451, -64.2579, places), false);  // Vernadsky station
+  assert.equal(badPosition(0, 0, places), true); assert.equal(badPosition(13.75, 100.5, places), false);
+  const s = suspects([head + rows(7, -83.2253, 30.8893, D.slice(0, 1), () => 20).join('\n') + '\n'], places);
+  assert.equal(s.get('7').get('2026-12-14'), 'p');
+});
+
+test('qc: neighbours within 50 km, the same site (under 0.2 km) excluded, across the date line', () => {
+  const nb = neighbours(new Map([['a', [10, 179.9]], ['b', [10, -179.9]], ['c', [10, 179.9005]], ['d', [10.6, 179.9]]]));
+  assert.deepEqual(nb.get('a'), ['b']); assert.deepEqual(nb.get('d'), []);
+});
+
+test('qc: the scores leave the suspect station-days out; the station files mark the suspects', () => {
+  const txt = head + [...rows(1, 10, 10, D.slice(0, 1), () => 30), ...rows(2, 20, 20, D.slice(0, 1), () => 30)].join('\n') + '\n';
+  const all = score([txt]), cut = score([txt], 10, new Map([['2', new Map([['2026-12-14', 'h']])]]));
+  assert.equal(all.pairs, 48); assert.equal(cut.pairs, 24); assert.equal(cut.skipped, 24); assert.equal(cut.hourly.World[1].stations, 1);
+  const m = (id, v) => ({ datetime: { utc: new Date(Date.UTC(2026, 11, 19, 7)).toISOString() }, value: v, coordinates: { latitude: 33.5, longitude: -101.8 }, locationsId: id });
+  const R = [...toRegions([m(1, 8), m(2, 140)], Date.UTC(2026, 11, 19, 8), { 2: 'h' }).values()][0];
+  assert.equal(R.find(r => r[4] === 1).length, 5); assert.equal(R.find(r => r[4] === 2)[5], 'h');
+});

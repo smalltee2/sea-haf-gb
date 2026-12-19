@@ -38,6 +38,7 @@ a{color:var(--accent)}
 /* luminous micro-halo station dots (keeps city labels legible) */
 .st{width:10px;height:10px;border-radius:50%;border:1.5px solid rgba(255,255,255,.92);box-shadow:0 0 0 1px rgba(15,23,42,.55),0 0 7px currentColor}
 :root[data-theme="dark"] .st{border-color:rgba(248,250,252,.88);box-shadow:0 0 0 1px rgba(5,11,20,.65),0 0 9px currentColor}
+.st.sx{border-style:dashed;opacity:.6;box-shadow:0 0 0 1px rgba(15,23,42,.55)}
 /* frosted observatory surfaces */
 .hud{background:var(--surface);backdrop-filter:blur(16px) saturate(1.25);-webkit-backdrop-filter:blur(16px) saturate(1.25);border:1px solid var(--line);box-shadow:var(--shadow),inset 0 1px 0 var(--hl)}
 .solid{background:var(--glass);backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2);border:1px solid var(--line);box-shadow:var(--shadow),inset 0 1px 0 var(--hl)}
@@ -1067,8 +1068,14 @@ map.on('moveend', () => { if (S.fiOn) drawFires(); });
 // ---- stations: region files of 30°, loaded once each; on the map at zoom 5 and closer
 const stLayer = L.layerGroup().addTo(map);
 const stRegion = k => { if (!S.stRegions.has(k)) S.stRegions.set(k, fetch('st/' + k + '.json').then(r => (r.ok ? r.json() : [])).catch(() => [])); return S.stRegions.get(k); };
-const stPopup = (v, tm, id) => `<b>${UV(v)}</b> · ${T(bandOf(v)[3], bandOf(v)[4])}<br>${T('Measured', 'วัดได้')} ${fmtT(tm * 60e3)}<br>` +
-  `<a href="https://explore.openaq.org/locations/${id}" target="_blank" rel="noopener">OpenAQ ${id}</a><br><small>${T('As reported by the provider; some report 24-h means.', 'ค่าตามที่ผู้ให้ข้อมูลรายงาน บางแห่งเป็นค่าเฉลี่ย 24 ชม.')}</small>`;
+// a sixth element of a station row: the automatic station check (scripts/qc.mjs) finds it suspect; it is shown, marked
+const QC_WHY = { h: ['reads far higher than the stations around it', 'ค่าสูงกว่าสถานีรอบข้างมาก'], l: ['reads far lower than the stations around it', 'ค่าต่ำกว่าสถานีรอบข้างมาก'],
+  z: ['reads 0–1 µg/m³ while the stations around it read high', 'วัดได้ 0–1 µg/m³ ขณะที่สถานีรอบข้างค่าสูง'], p: ['its reported position is impossible (latitude and longitude swapped?)', 'ตำแหน่งที่รายงานเป็นไปไม่ได้ (สลับละติจูดกับลองจิจูด?)'] };
+const qcNote = q => (QC_WHY[q] ? `${T('Suspect', 'น่าสงสัย')}: ${T(...QC_WHY[q])} ` + (q === 'p' ? T('(left out of the scores).', '(ไม่นำมาคิดคะแนน)') :
+  T('(checked against the stations within 50 km over 7 days; left out of the scores).', '(เทียบกับสถานีในรัศมี 50 กม. ช่วง 7 วัน ไม่นำมาคิดคะแนน)')) : '');
+const stPopup = (v, tm, id, q) => `<b>${UV(v)}</b> · ${T(bandOf(v)[3], bandOf(v)[4])}<br>${T('Measured', 'วัดได้')} ${fmtT(tm * 60e3)}<br>` +
+  `<a href="https://explore.openaq.org/locations/${id}" target="_blank" rel="noopener">OpenAQ ${id}</a><br><small>${T('As reported by the provider; some report 24-h means.', 'ค่าตามที่ผู้ให้ข้อมูลรายงาน บางแห่งเป็นค่าเฉลี่ย 24 ชม.')}</small>` +
+  (q ? `<br><small><b>${qcNote(q)}</b></small>` : '');
 async function drawStations() {
   const gen = (S.stGen = (S.stGen || 0) + 1), st = S.L && S.L.stations; if (!st || !S.stOn || map.getZoom() < 5) { stLayer.clearLayers(); return; }
   const z = map.getZoom(), b = map.getBounds().pad(0.15), R = st.region, want = [];
@@ -1086,10 +1093,12 @@ async function drawStations() {
   }
   stLayer.clearLayers();
   for (const g of sq.values()) {
-    g.sort((x, y) => x[0][2] - y[0][2]); const [[lat, lon, v, tm, id], o] = g[Math.floor((g.length - 1) / 2)];
-    const col = bandOf(v)[2], ic = L.divIcon({ className: '', html: `<div class="st" style="background:${col};color:${col}"></div>`, iconSize: [10, 10] });
+    // the middle value of the square, from the stations the check does not find suspect when there are any
+    const gg = g.some(x => !x[0][5]) ? g.filter(x => !x[0][5]) : g;
+    gg.sort((x, y) => x[0][2] - y[0][2]); const [[lat, lon, v, tm, id, q], o] = gg[Math.floor((gg.length - 1) / 2)];
+    const col = bandOf(v)[2], ic = L.divIcon({ className: '', html: `<div class="st${q ? ' sx' : ''}" style="background:${col};color:${col}"></div>`, iconSize: [10, 10] });
     const more = g.length > 1 ? T(` (1 of ${g.length} here: zoom in)`, ` (1 จาก ${g.length} สถานีตรงนี้ ซูมเข้าเพื่อดูทั้งหมด)`) : '';
-    L.marker([lat, lon + o], { icon: ic, keyboard: false, title: UV(v) + more }).addTo(stLayer).bindPopup(() => stPopup(v, tm, id) + (more ? `<br><small>${more.trim()}</small>` : ''));
+    L.marker([lat, lon + o], { icon: ic, keyboard: false, title: UV(v) + (q ? ' · ' + T('suspect', 'น่าสงสัย') : '') + more }).addTo(stLayer).bindPopup(() => stPopup(v, tm, id, q) + (more ? `<br><small>${more.trim()}</small>` : ''));
   }
 }
 map.on('moveend zoomend', drawStations);
@@ -1266,13 +1275,13 @@ function fillWx(W, tm) {
 }
 function stHTML(ns) {
   if (!ns) return `<p class="small muted" style="margin:0">${T('No OpenAQ station has reported within 25 km in the last 3 hours.', 'ไม่มีสถานี OpenAQ ในรัศมี 25 กม. ที่รายงานใน 3 ชม. ที่ผ่านมา')}</p>`;
-  const [, , v, tm, id] = ns.row, b = bandOf(v);
+  const [, , v, tm, id, q] = ns.row, b = bandOf(v);
   // the raw model at the step nearest to the measurement (within half a step), beside the station: a difference shown, nothing corrected
   let dl = ''; const T0 = S.L.model.times, ks = T0.reduce((q, t, k) => (Math.abs(t - tm * 60e3) < Math.abs(T0[q] - tm * 60e3) ? k : q), 0), mv = S.ser && Math.abs(T0[ks] - tm * 60e3) <= stepH() * 1800e3 ? S.ser[ks] : null;
   if (mv != null) { const d = AQ() ? aqiOf(mv) - aqiOf(v) : mv - v, ds = (d >= 0 ? '+' : '−') + (AQ() ? Math.abs(d) : fmt(Math.abs(d)) + ' µg/m³');
     dl = `<p style="margin:8px 0 0"><span class="delta" title="${T('Raw model minus station, at the time of the measurement. Shown for comparison; the model is not adjusted.', 'ค่าแบบจำลองดิบ ลบ ค่าสถานี ณ เวลาที่วัด แสดงเพื่อเปรียบเทียบ ไม่ได้ปรับค่าแบบจำลอง')}">${T(`Model ${UV(mv)} · ${ds} vs station`, `แบบจำลอง ${UV(mv)} · ${ds} เทียบสถานี`)}</span></p>`; }
   return `<div class="hrow" style="gap:8px"><span class="band tnum" style="background:${b[2]};color:${inkOn(b)}">${UV(v)}</span><span class="small">${T(b[3], b[4])}</span></div>${dl}
-    <p class="small muted tnum" style="margin:6px 0 0">${T(`${ns.d.toFixed(0)} km away, measured ${fmtH(tm * 60e3)}`, `ห่าง ${ns.d.toFixed(0)} กม. วัดเมื่อ ${fmtH(tm * 60e3)}`)} · <a href="https://explore.openaq.org/locations/${id}" target="_blank" rel="noopener">OpenAQ ${id}</a><br>
+    <p class="small muted tnum" style="margin:6px 0 0">${T(`${ns.d.toFixed(0)} km away, measured ${fmtH(tm * 60e3)}`, `ห่าง ${ns.d.toFixed(0)} กม. วัดเมื่อ ${fmtH(tm * 60e3)}`)} · <a href="https://explore.openaq.org/locations/${id}" target="_blank" rel="noopener">OpenAQ ${id}</a><br>${q ? `<b>${qcNote(q)}</b><br>` : ''}
     ${T('As reported by the provider (low-cost sensors and monitors mixed; some report 24-h means).', 'ค่าตามที่ผู้ให้ข้อมูลรายงาน (มีทั้งเซนเซอร์ราคาประหยัดและสถานีมาตรฐาน บางแห่งเป็นค่าเฉลี่ย 24 ชม.)')}</p>`;
 }
 const aqiTable = () => `<table class="aqi tnum"><tr><th>${T('Category', 'ระดับ')}</th><th>µg/m³ (24 h)</th></tr>` +
@@ -1877,7 +1886,7 @@ async function renderHome() {
       if (te.length) el.querySelector('.hdw').textContent = `${Math.round(Math.max(...te))}°/${Math.round(Math.min(...te))}° · ${fmtMM(r)}`; }
   }).catch(() => { if (gen === H.gen) $('hWx').insertAdjacentHTML('beforeend', `<p class="small muted" style="grid-column:1/-1;margin:0">${T('The weather forecast could not be loaded.', 'โหลดพยากรณ์อากาศไม่สำเร็จ')}</p>`); });
   nearestStation(p.lat, p.lng).then(ns => { if (gen !== H.gen || !$('hSt')) return; if (!ns) { $('hSt').textContent = T('No station within 25 km reported in the last 3 hours.', 'ไม่มีสถานีในรัศมี 25 กม. ที่รายงานใน 3 ชม. ที่ผ่านมา'); return; }
-    const [, , sv, st] = ns.row; $('hSt').textContent = T(`Measured nearby: ${UV(sv)}, ${T(bandOf(sv)[3], bandOf(sv)[4])} (${ns.d.toFixed(0)} km, ${fmtH(st * 60e3)}, OpenAQ)`, `ค่าวัดใกล้เคียง: ${UV(sv)} ${bandOf(sv)[4]} (ห่าง ${ns.d.toFixed(0)} กม. วัดเมื่อ ${fmtH(st * 60e3)} OpenAQ)`); });
+    const [, , sv, st, , q] = ns.row; $('hSt').textContent = T(`Measured nearby: ${UV(sv)}, ${T(bandOf(sv)[3], bandOf(sv)[4])} (${ns.d.toFixed(0)} km, ${fmtH(st * 60e3)}, OpenAQ)`, `ค่าวัดใกล้เคียง: ${UV(sv)} ${bandOf(sv)[4]} (ห่าง ${ns.d.toFixed(0)} กม. วัดเมื่อ ${fmtH(st * 60e3)} OpenAQ)`) + (q ? ' · ' + qcNote(q) : ''); });
 }
 $('btnHome').onclick = () => setView('home');
 $('hMap').onclick = () => setView('map');

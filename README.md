@@ -126,6 +126,16 @@ days above 35.4 µg/m³ caught and missed and the false alarms. Rerun any time w
 the branch. The station values are taken as reported (low-cost sensors and reference monitors mixed), so the scores describe
 the model against what the page shows beside it, not against reference monitors only.
 
+**Station check (test, owner 19 Dec 2026).** `scripts/qc.mjs`, run with the scores, compares each station with its neighbours
+(other stations 0.2–50 km away, at least 3), never with the model. A station-day is suspect when in the 7 days ending that day
+its daily median differed from the neighbours' median by more than a factor 3 and more than 15 µg/m³ on at least 3 days (higher
+or lower), or it read 1 µg/m³ or less all day while the neighbours' median was above 30, or its position is impossible ((0, 0), or
+south of 60° S with latitude and longitude swapped onto a place of the search list). The scores leave suspect station-days out;
+the page still shows the station, marked "suspect" (dashed dot, a note in the popup, the place panel and Home). Logs of 14–19 Dec
+2026: 92 of 10,043 stations suspect on 19 Dec (Europe 27, North America 26, South Asia 18, Africa 7, Southeast Asia 6, Middle
+East 4, North & Central Asia 3, Antarctica 1), among them every station of the daily check's hand list except one Beijing sensor with too few neighbours;
+none in Bishkek, Karaganda, Khujand, Strumica, Sofia or Bucharest, and none of the UK sensors that report whole numbers.
+
 ### Multi-level experts (silent test)
 
 `scripts/experts.mjs` (owner, 16 Dec 2026) replays, from the same pair logs, an ensemble of bias experts at seven levels: the
