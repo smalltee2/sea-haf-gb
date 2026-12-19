@@ -82,12 +82,25 @@ a{color:var(--accent)}
 .rail{position:fixed;z-index:1150;right:10px;top:50%;transform:translateY(-54%);display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-height:calc(100dvh - var(--top) - 56px - var(--dockH) - 24px)}
 .rgrp{display:flex;flex-direction:column;border-radius:14px;padding:4px;gap:3px;width:62px}
 .rbtn{border:1px solid transparent;border-radius:10px;background:transparent;padding:6px 3px 5px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:10.5px;font-weight:700;line-height:1.1;color:var(--muted);transition:background .15s,color .15s,border-color .15s}
-.rbtn svg{width:17px;height:17px}
+.rbtn svg{width:18px;height:18px;flex:0 0 auto}
+.rbtn .ic-on{display:none}
+.rbtn[aria-pressed="true"] .ic-off{display:none}
+.rbtn[aria-pressed="true"] .ic-on{display:block}
 .rbtn:hover{background:var(--chip);color:var(--ink)}
-.rbtn[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
-.rbtn.ov[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 20%,transparent);color:var(--ink);border-color:var(--accent)}
-.rbtn.ov-fire[aria-pressed="true"]{background:rgba(249,115,22,.22);color:#fb923c;border-color:rgba(251,146,60,.65)}
-:root[data-theme="light"] .rbtn.ov-fire[aria-pressed="true"]{background:rgba(234,88,12,.14);color:#c2410c;border-color:rgba(234,88,12,.5)}
+.rbtn[aria-pressed="true"]{color:var(--ink);background:var(--rbg,rgba(56,189,248,.16));border-color:var(--rbd,rgba(56,189,248,.58))}
+.rbtn[data-qlay="pm"]{--rbg:rgba(168,85,247,.18);--rbd:rgba(192,132,252,.62)}
+.rbtn[data-qlay="wind"]{--rbg:rgba(56,189,248,.18);--rbd:rgba(56,189,248,.62)}
+.rbtn[data-qlay="rain"]{--rbg:rgba(59,130,246,.20);--rbd:rgba(96,165,250,.65)}
+.rbtn[data-qlay="temp"]{--rbg:rgba(249,115,22,.18);--rbd:rgba(251,146,60,.65)}
+.rbtn#qFi{--rbg:rgba(249,115,22,.20);--rbd:rgba(251,146,60,.68)}
+.rbtn#qTc{--rbg:rgba(244,63,94,.18);--rbd:rgba(251,113,133,.62)}
+.rbtn#qSt{--rbg:rgba(16,185,129,.18);--rbd:rgba(52,211,153,.62)}
+:root[data-theme="light"] .rbtn[data-qlay="pm"]{--rbg:rgba(147,51,234,.12);--rbd:rgba(147,51,234,.48)}
+:root[data-theme="light"] .rbtn[data-qlay="wind"]{--rbg:rgba(2,132,199,.12);--rbd:rgba(2,132,199,.48)}
+:root[data-theme="light"] .rbtn[data-qlay="rain"]{--rbg:rgba(37,99,235,.12);--rbd:rgba(37,99,235,.48)}
+:root[data-theme="light"] .rbtn[data-qlay="temp"],:root[data-theme="light"] .rbtn#qFi{--rbg:rgba(234,88,12,.12);--rbd:rgba(234,88,12,.5)}
+:root[data-theme="light"] .rbtn#qTc{--rbg:rgba(225,29,72,.11);--rbd:rgba(225,29,72,.45)}
+:root[data-theme="light"] .rbtn#qSt{--rbg:rgba(5,150,105,.12);--rbd:rgba(5,150,105,.48)}
 .rsep{height:1px;background:var(--line);margin:2px 5px}
 .rctrl{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
 .zoom{display:flex;flex-direction:column;border-radius:12px;overflow:hidden;width:38px}
@@ -214,11 +227,12 @@ table.aqi i{display:inline-block;width:11px;height:11px;border-radius:3px;vertic
 .hlogo{display:flex;align-items:center;gap:8px;font-size:17px;font-weight:800;margin-right:auto}.hlogo svg{width:30px;height:30px}
 .hhead .ib{box-shadow:none}
 .hchips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 0 12px}
-.hchip{flex:0 0 auto;min-height:40px;padding:0 15px;border-radius:999px;border:1px solid var(--line);background:var(--solid);font-weight:650;font-size:14px;color:var(--ink)}
+.hchip{flex:0 0 auto;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--solid);font-weight:650;font-size:14px;color:var(--ink);display:inline-flex;align-items:center;gap:6px}
+.hchip svg,.hhero .hl svg,.hask .btn svg,.hsrc summary svg{width:15px;height:15px;flex:0 0 auto}
 .hchip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .hchip.add{border-style:dashed;background:transparent}
 .hhero{border-radius:22px;padding:18px 16px 16px;text-align:center;background:var(--hb,var(--solid));color:var(--hi,var(--ink));box-shadow:var(--shadow)}
-.hhero .hl{font-size:13px;opacity:.85}
+.hhero .hl{font-size:13px;opacity:.88;display:inline-flex;align-items:center;justify-content:center;gap:5px}
 .hhero h2{margin:4px 0 8px;font-size:23px;line-height:1.25}
 .hbig{display:flex;align-items:center;justify-content:center;gap:12px}
 .hbig svg{width:62px;height:62px;flex:0 0 auto;background:rgba(255,255,255,.9);border-radius:50%;padding:3px}
@@ -240,20 +254,26 @@ table.aqi i{display:inline-block;width:11px;height:11px;border-radius:3px;vertic
 .hstrip b{font-size:14px}
 .htiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
 .htile{border-radius:14px;padding:10px;background:var(--solid);border:1px solid var(--line);min-width:0}
-.htile small{display:block;color:var(--muted);font-size:12px}
+.ht-top{display:flex;align-items:center;gap:6px;margin-bottom:4px}
+.ht-ic{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;flex:0 0 auto;background:var(--ib-bg);color:var(--ib-fg)}
+.ht-ic svg{width:15px;height:15px}
+.htile small{display:block;color:var(--muted);font-size:11.5px;line-height:1.2;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .htile b{display:block;font-size:18px;margin-top:2px}
-.htile i{display:block;font-style:normal;font-size:12px;color:var(--muted)}
+.htile i{display:block;font-style:normal;font-size:11.5px;color:var(--muted);margin-top:1px}
 .hdays{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .hday{border-radius:14px;padding:10px 6px;text-align:center;background:var(--solid2);border:1px solid var(--line);color:inherit;font:inherit;cursor:pointer;min-width:0}
 .hday b{display:block;font-size:13px}
 .hday .dv{display:block;margin:6px auto 4px;font-size:22px;font-weight:800;border-radius:10px;padding:2px 0;max-width:74px}
 .hday small{display:block;color:var(--muted);font-size:12px;line-height:1.4}
 .hlinks{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
-.hlink{display:flex;gap:10px;align-items:center;text-align:left;border-radius:14px;padding:12px;background:var(--solid);border:1px solid var(--line);color:inherit;font:inherit;cursor:pointer}
-.hlink>span{font-size:22px}.hlink b{display:block;font-size:14px}.hlink small{color:var(--muted);font-size:12px}
-.hsrc{margin-top:12px;font-size:13px;color:var(--muted)}.hsrc summary{cursor:pointer;padding:6px 0}.hsrc p{margin:6px 0}
+.hlink{display:flex;gap:10px;align-items:center;text-align:left;border-radius:14px;padding:11px;background:var(--solid);border:1px solid var(--line);color:inherit;font:inherit;cursor:pointer;min-width:0}
+.hlink:hover{border-color:var(--line-hi)}
+.hico{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;flex:0 0 auto;background:var(--ib-bg);color:var(--ib-fg)}
+.hico svg{width:20px;height:20px}
+.hlink b{display:block;font-size:14px;line-height:1.25}.hlink small{color:var(--muted);font-size:12px;display:block;line-height:1.3}
+.hsrc{margin-top:12px;font-size:13px;color:var(--muted)}.hsrc summary{cursor:pointer;padding:6px 0;display:inline-flex;align-items:center;gap:6px}.hsrc p{margin:6px 0}
 .hask{display:grid;gap:8px;justify-items:center;padding:10px 0}
-.hask .btn{min-height:44px;font-size:15px;padding:0 18px}
+.hask .btn{min-height:44px;font-size:15px;padding:0 18px;display:inline-flex;align-items:center;gap:7px}
 @media (max-width:380px){.hbig>b{font-size:56px}.htiles{grid-template-columns:repeat(2,1fr)}}
 /* phones & compact screens */
 @media (max-width:899px){
@@ -329,14 +349,14 @@ table.aqi i{display:inline-block;width:11px;height:11px;border-radius:3px;vertic
 
 <div class="rail">
   <div class="rgrp hud" id="qRail" role="group">
-    <button class="rbtn" type="button" data-qlay="pm" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="9" r="2"/><circle cx="15.5" cy="7.5" r="2.5"/><circle cx="11.5" cy="15.5" r="3"/><circle cx="18.5" cy="16" r="1.5"/></svg><span data-qlbl="pm">PM2.5</span></button>
-    <button class="rbtn" type="button" data-qlay="wind" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h11a2.5 2.5 0 1 0-2.5-2.5"/><path d="M3 12h15a2.5 2.5 0 1 1-2.5 2.5"/><path d="M3 16h8a2 2 0 1 1-2 2"/></svg><span data-qlbl="wind"></span></button>
-    <button class="rbtn" type="button" data-qlay="rain" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5C12 3.5 6 10.2 6 14.5a6 6 0 0 0 12 0C18 10.2 12 3.5 12 3.5z"/></svg><span data-qlbl="rain"></span></button>
-    <button class="rbtn" type="button" data-qlay="temp" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 14.76V5a2 2 0 0 0-4 0v9.76a4 4 0 1 0 4 0z"/></svg><span data-qlbl="temp"></span></button>
+    <button class="rbtn" type="button" data-qlay="pm" aria-pressed="true"><svg class="ic-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="8.5" r="2"/><circle cx="15.5" cy="7.5" r="2.5"/><circle cx="11.5" cy="14.8" r="3.4"/><circle cx="18.5" cy="15.8" r="1.5"/></svg><svg class="ic-on" viewBox="0 0 24 24" aria-hidden="true"><defs><radialGradient id="gi-p1" cx="35%" cy="30%" r="70%"><stop offset="0%" stop-color="#E9D5FF"/><stop offset="55%" stop-color="#A855F7"/><stop offset="100%" stop-color="#6B21A8"/></radialGradient><radialGradient id="gi-p2" cx="35%" cy="30%" r="70%"><stop offset="0%" stop-color="#BAE6FD"/><stop offset="60%" stop-color="#38BDF8"/><stop offset="100%" stop-color="#0369A1"/></radialGradient></defs><circle cx="11" cy="14.5" r="4.8" fill="url(#gi-p1)"/><circle cx="16.4" cy="7.6" r="3.2" fill="url(#gi-p2)"/><circle cx="6.3" cy="8.5" r="2.4" fill="#FB923C"/><circle cx="18.6" cy="16" r="1.8" fill="#FDE047"/></svg><span data-qlbl="pm">PM2.5</span></button>
+    <button class="rbtn" type="button" data-qlay="wind" aria-pressed="false"><svg class="ic-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5h10.5a2.5 2.5 0 1 0-2.5-2.5"/><path d="M3 12.5h15a2.5 2.5 0 1 1-2.5 2.5"/><path d="M3 16.5h7.5a2 2 0 1 1-2 2"/></svg><svg class="ic-on" viewBox="0 0 24 24" fill="none" aria-hidden="true"><defs><linearGradient id="gi-w" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#38BDF8"/><stop offset="100%" stop-color="#2DD4BF"/></linearGradient></defs><path d="M3 8.5h10.5a2.5 2.5 0 1 0-2.5-2.5M3 12.5h15a2.5 2.5 0 1 1-2.5 2.5M3 16.5h7.5a2 2 0 1 1-2 2" stroke="url(#gi-w)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-qlbl="wind"></span></button>
+    <button class="rbtn" type="button" data-qlay="rain" aria-pressed="false"><svg class="ic-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2S6 10 6 14.4a6 6 0 0 0 12 0C18 10 12 3.2 12 3.2z"/></svg><svg class="ic-on" viewBox="0 0 24 24" aria-hidden="true"><defs><radialGradient id="gi-r" cx="35%" cy="28%" r="72%"><stop offset="0%" stop-color="#BAE6FD"/><stop offset="48%" stop-color="#38BDF8"/><stop offset="100%" stop-color="#1D4ED8"/></radialGradient></defs><path d="M12 2.6S5.6 9.8 5.6 14.5a6.4 6.4 0 0 0 12.8 0C18.4 9.8 12 2.6 12 2.6z" fill="url(#gi-r)"/><ellipse cx="9.8" cy="13.2" rx="1.2" ry="2.2" transform="rotate(-18 9.8 13.2)" fill="#FFF" fill-opacity=".55"/></svg><span data-qlbl="rain"></span></button>
+    <button class="rbtn" type="button" data-qlay="temp" aria-pressed="false"><svg class="ic-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.2 14.4V5.2a2.2 2.2 0 0 0-4.4 0v9.2a3.8 3.8 0 1 0 4.4 0z"/><path d="M12 10.5v6"/></svg><svg class="ic-on" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gi-t" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#FDE047"/><stop offset="55%" stop-color="#F97316"/><stop offset="100%" stop-color="#DC2626"/></linearGradient></defs><path d="M14.6 13.8V5a2.6 2.6 0 0 0-5.2 0v8.8a4.4 4.4 0 1 0 5.2 0z" fill="#94A3B8" fill-opacity=".22" stroke="#94A3B8" stroke-width="1.3"/><path d="M12 8.2v8.2" stroke="url(#gi-t)" stroke-width="2.7" stroke-linecap="round"/><circle cx="12" cy="17.1" r="3" fill="url(#gi-t)"/></svg><span data-qlbl="temp"></span></button>
     <span class="rsep" aria-hidden="true"></span>
-    <button class="rbtn ov ov-fire" type="button" id="qFi" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c.5 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.3 1.3-4.2 2.6-5.5.2 1.5 1.1 2.4 2.1 2.7C11.4 7.7 11.4 5.2 12 3z"/></svg><span id="qFiT"></span></button>
-    <button class="rbtn ov" type="button" id="qTc" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 9c2.5-4 7-4 8-2M12 15c-2.5 4-7 4-8 2"/></svg><span id="qTcT"></span></button>
-    <button class="rbtn ov" type="button" id="qSt" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7.5" stroke-opacity=".5"/></svg><span id="qStT"></span></button>
+    <button class="rbtn ov ov-fire" type="button" id="qFi" aria-pressed="false"><svg class="ic-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.2 3c.6 3.5 5 5.4 5 10.2a5.2 5.2 0 0 1-10.4 0c0-2.4 1.3-4.3 2.7-5.6.2 1.5 1.1 2.3 2 2.6-.1-2.5 0-4.8.7-7.2z"/></svg><svg class="ic-on" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gi-f" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#FDE047"/><stop offset="50%" stop-color="#F97316"/><stop offset="100%" stop-color="#DC2626"/></linearGradient></defs><path d="M12.3 2.5c.7 3.8 5.7 5.7 5.7 10.9a6 6 0 0 1-12 0c0-2.7 1.4-4.8 3-6.2.3 1.7 1.2 2.6 2.2 2.9-.1-2.8 0-5.2 1.1-7.6z" fill="url(#gi-f)"/><path d="M12 12.2c1.6 1.4 2.4 2.8 2.4 4.3a2.4 2.4 0 0 1-4.8 0c0-1.5.8-2.9 2.4-4.3z" fill="#FEF08A"/></svg><span id="qFiT"></span></button>
+    <button class="rbtn ov" type="button" id="qTc" aria-pressed="true"><svg class="ic-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 9c2.5-4 7-4 8-2M12 15c-2.5 4-7 4-8 2"/></svg><svg class="ic-on" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gi-s" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38BDF8"/><stop offset="100%" stop-color="#F43F5E"/></linearGradient></defs><path d="M12 8.2c2.8-4.5 7.8-4.5 9.2-2M12 15.8c-2.8 4.5-7.8 4.5-9.2 2" fill="none" stroke="url(#gi-s)" stroke-width="2.5" stroke-linecap="round"/><circle cx="12" cy="12" r="4.3" fill="url(#gi-s)"/><circle cx="12" cy="12" r="1.6" fill="#FFF"/></svg><span id="qTcT"></span></button>
+    <button class="rbtn ov" type="button" id="qSt" aria-pressed="true"><svg class="ic-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="2.8"/><circle cx="12" cy="12" r="7.5" stroke-opacity=".55" stroke-dasharray="3.5 3"/></svg><svg class="ic-on" viewBox="0 0 24 24" aria-hidden="true"><defs><radialGradient id="gi-st" cx="40%" cy="35%" r="65%"><stop offset="0%" stop-color="#A7F3D0"/><stop offset="55%" stop-color="#10B981"/><stop offset="100%" stop-color="#047857"/></radialGradient></defs><circle cx="12" cy="12" r="8.8" fill="#10B981" fill-opacity=".18"/><circle cx="12" cy="12" r="6" fill="#10B981" fill-opacity=".28"/><circle cx="12" cy="12" r="3.7" fill="url(#gi-st)" stroke="#ECFDF5" stroke-width="1.2"/></svg><span id="qStT"></span></button>
   </div>
   <div class="rctrl">
     <div class="zoom hud"><button id="zIn" type="button">+</button><button id="zOut" type="button">−</button></div>
@@ -1810,10 +1830,26 @@ function homeLocate(quiet) {
 }
 // where the browser already allows it, my location is renewed without asking
 function quietLocate() { if (navigator.permissions && navigator.permissions.query) navigator.permissions.query({ name: 'geolocation' }).then(r => { if (r.state === 'granted') homeLocate(true); }).catch(() => {}); }
+// cohesive inline SVG icon set for Home view (Style 6: tinted squircle badges, zero external requests)
+const IC = (body, sz = 16) => `<svg viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+const ICONS = {
+  loc: IC('<circle cx="12" cy="12" r="3.8"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/>'),
+  pin: IC('<path d="M12 3.2l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.5l-5.2 2.8 1-5.8-4.3-4.1 5.9-.9z"/>'),
+  plus: IC('<path d="M12 5v14M5 12h14"/>'),
+  map: IC('<path d="M3.5 6.3l6-1.8 5 1.8 6-1.8v13.2l-6 1.8-5-1.8-6 1.8zM9.5 4.5v13.2M14.5 6.3v13.2"/>', 20),
+  rank: IC('<path d="M5 20v-7M12 20V5M19 20v-10"/>', 20),
+  info: IC('<circle cx="12" cy="12" r="9"/><path d="M12 11v5.2"/><circle cx="12" cy="7.8" r="1" fill="currentColor" stroke="none"/>'),
+  temp: IC('<path d="M14.2 14.4V5.2a2.2 2.2 0 0 0-4.4 0v9.2a3.8 3.8 0 1 0 4.4 0zM12 10.5v6"/>', 15),
+  rain: IC('<path d="M12 3.2S6.2 10 6.2 14.3a5.8 5.8 0 0 0 11.6 0C17.8 10 12 3.2 12 3.2z"/>', 15),
+  wind: IC('<path d="M3 8.5h10.5a2.5 2.5 0 1 0-2.5-2.5M3 12.5h15a2.5 2.5 0 1 1-2.5 2.5M3 16.5h7.5a2 2 0 1 1-2 2"/>', 15),
+  hum: IC('<path d="M12 3.5S6.5 10 6.5 14.2a5.5 5.5 0 0 0 11 0C17.5 10 12 3.5 12 3.5zM9.5 15.8l5-5"/><circle cx="10" cy="11.3" r=".9" fill="currentColor" stroke="none"/><circle cx="14" cy="15.3" r=".9" fill="currentColor" stroke="none"/>', 15),
+  heat: IC('<circle cx="12" cy="12" r="4"/><path d="M12 2.8v2.2M12 19v2.2M4.8 4.8l1.6 1.6M17.6 17.6l1.6 1.6M2.8 12H5M19 12h2.2M4.8 19.2l1.6-1.6M17.6 6.4l1.6-1.6"/>', 15),
+  raind: IC('<path d="M6.8 14.5h10.8a3.4 3.4 0 0 0 .4-6.8 5 5 0 0 0-9.6-1.3A3.8 3.8 0 0 0 6.8 14.5zM8.5 18l-1 2.2M12.5 18l-1 2.2M16.5 18l-1 2.2"/>', 15),
+};
 function homeChips() {
-  const p = homePlace(), c = [`<button class="hchip" type="button" data-hp="loc" aria-pressed="${!!p && p.kind === 'loc'}">📍 ${T('My location', 'ตำแหน่งของฉัน')}</button>`];
-  if (S.here) c.push(`<button class="hchip" type="button" data-hp="mine" aria-pressed="${!!p && p.kind === 'mine'}">★ ${esc(S.here.name ? (LANG === 'th' && S.here.nameTh ? S.here.nameTh : S.here.name) : T('My place', 'ที่ของฉัน'))}</button>`);
-  c.push(`<button class="hchip add" type="button" data-hp="add">＋ ${S.here ? T('Change My place', 'เปลี่ยนที่ของฉัน') : T('Add a place', 'เพิ่มสถานที่')}</button>`);
+  const p = homePlace(), c = [`<button class="hchip" type="button" data-hp="loc" aria-pressed="${!!p && p.kind === 'loc'}">${ICONS.loc}<span>${T('My location', 'ตำแหน่งของฉัน')}</span></button>`];
+  if (S.here) c.push(`<button class="hchip" type="button" data-hp="mine" aria-pressed="${!!p && p.kind === 'mine'}">${ICONS.pin}<span>${esc(S.here.name ? (LANG === 'th' && S.here.nameTh ? S.here.nameTh : S.here.name) : T('My place', 'ที่ของฉัน'))}</span></button>`);
+  c.push(`<button class="hchip add" type="button" data-hp="add">${ICONS.plus}<span>${S.here ? T('Change My place', 'เปลี่ยนที่ของฉัน') : T('Add a place', 'เพิ่มสถานที่')}</span></button>`);
   $('hChips').innerHTML = c.join(''); $('hChips').setAttribute('aria-label', T('Place shown', 'สถานที่ที่แสดง'));
   for (const b of $('hChips').children) b.onclick = () => {
     const k = b.dataset.hp;
@@ -1827,11 +1863,11 @@ function homeTexts() {
   $('hLang').textContent = LANG === 'th' ? 'EN' : 'ไทย'; $('hLang').setAttribute('aria-label', T('ภาษาไทย', 'English'));
   $('hMapT').textContent = T('Map', 'แผนที่'); $('hMap').setAttribute('aria-label', T('Open the map', 'เปิดแผนที่'));
   $('btnHome').title = T('Home: the forecast where you are', 'หน้าหลัก: พยากรณ์ ณ ที่ของคุณ'); $('btnHome').setAttribute('aria-label', T('Home', 'หน้าหลัก'));
-  $('hLinks').innerHTML = `<button class="hlink" type="button" id="hlMap"><span aria-hidden="true">🗺️</span><span><b>${T('Open the PM2.5 map', 'เปิดแผนที่ฝุ่น')}</b><small>${T('The world, rain, temperature, wind', 'ทั้งโลก ฝน อุณหภูมิ ลม')}</small></span></button>` +
-    `<button class="hlink" type="button" id="hlRank"><span aria-hidden="true">📊</span><span><b>${T('City ranking', 'อันดับเมือง')}</b><small>${T('Where the air is worst now', 'ที่ไหนอากาศแย่ที่สุดตอนนี้')}</small></span></button>`;
+  $('hLinks').innerHTML = `<button class="hlink" type="button" id="hlMap"><span class="hico" style="--ib-bg:rgba(14,165,233,.15);--ib-fg:#0284c7" aria-hidden="true">${ICONS.map}</span><span><b>${T('Open the PM2.5 map', 'เปิดแผนที่ฝุ่น')}</b><small>${T('The world, rain, temperature, wind', 'ทั้งโลก ฝน อุณหภูมิ ลม')}</small></span></button>` +
+    `<button class="hlink" type="button" id="hlRank"><span class="hico" style="--ib-bg:rgba(249,115,22,.15);--ib-fg:#ea580c" aria-hidden="true">${ICONS.rank}</span><span><b>${T('City ranking', 'อันดับเมือง')}</b><small>${T('Where the air is worst now', 'ที่ไหนอากาศแย่ที่สุดตอนนี้')}</small></span></button>`;
   $('hlMap').onclick = () => { const p = homePlace(); setView('map'); if (p) openPlace({ lat: p.lat, lng: p.lng, name: p.name || null, nameTh: p.nameTh || null, mine: p.kind === 'loc' }, 6); };
   $('hlRank').onclick = () => { setView('map'); toggleRank(true); };
-  $('hSrc').innerHTML = `<summary>ⓘ ${T('Where these values come from', 'ที่มาของค่าเหล่านี้')}</summary>
+  $('hSrc').innerHTML = `<summary>${ICONS.info}<span>${T('Where these values come from', 'ที่มาของค่าเหล่านี้')}</span></summary>
     <p>${T('PM2.5: NASA GMAO GEOS-FP, the hourly forecast of the cell holding this place (grid as on the map), raw model, not corrected with measurements. The big number is the US EPA NowCast of the last 12 hours (the hourly AQI of AirNow); with µg/m³ it is the hourly model value. Day cards: the 24-h mean, as the US EPA categories are set for it.', 'PM2.5: NASA GMAO GEOS-FP พยากรณ์รายชั่วโมงของช่องกริดที่มีจุดนี้ (กริดเดียวกับแผนที่) เป็นค่าแบบจำลองดิบ ยังไม่ปรับแก้ด้วยค่าตรวจวัด ตัวเลขใหญ่คือ NowCast ของ US EPA จาก 12 ชม. ล่าสุด (AQI รายชั่วโมงแบบ AirNow) เมื่อเลือกหน่วย µg/m³ เป็นค่าแบบจำลองรายชั่วโมง การ์ดรายวันเป็นค่าเฉลี่ย 24 ชม. เพราะเกณฑ์ของ US EPA กำหนดไว้สำหรับค่าเฉลี่ยนี้')}</p>
     <p>${T('Weather: ECMWF IFS HRES (9 km, hourly) through Open-Meteo, raw model; the heat index is the NWS formula with its levels, from that temperature and humidity, not checked against measurements here. Measured nearby: the nearest OpenAQ station within 25 km, as reported.', 'อากาศ: ECMWF IFS HRES (9 กม. รายชั่วโมง) ผ่าน Open-Meteo เป็นค่าแบบจำลองดิบ ดัชนีความร้อนใช้สูตรและระดับของ NWS จากอุณหภูมิและความชื้นนั้น ยังไม่ได้ตรวจกับค่าตรวจวัดในระบบนี้ ค่าวัดใกล้เคียง: สถานี OpenAQ ที่ใกล้ที่สุดในรัศมี 25 กม. ตามที่รายงาน')}</p>`;
 }
@@ -1843,14 +1879,14 @@ async function renderHome() {
   const p = homePlace();
   if (!p) { homeOff(false);
     hero.innerHTML = `<h2 id="hTitle">${T('PM2.5 where you are', 'PM2.5 ที่ที่คุณอยู่')}</h2><div class="hask">
-      <button class="btn" type="button" id="hLoc">${H.locBusy ? T('Finding your location…', 'กำลังหาตำแหน่ง…') : '📍 ' + T('Show PM2.5 at my location', 'แสดง PM2.5 ที่ตำแหน่งของฉัน')}</button>
+      <button class="btn" type="button" id="hLoc">${H.locBusy ? T('Finding your location…', 'กำลังหาตำแหน่ง…') : ICONS.loc + '<span>' + T('Show PM2.5 at my location', 'แสดง PM2.5 ที่ตำแหน่งของฉัน') + '</span>'}</button>
       ${H.locErr ? `<p class="small" style="margin:0">${T('Your location could not be found. Allow location for this page, or pick a place on the map.', 'หาตำแหน่งของคุณไม่ได้ อนุญาตตำแหน่งให้หน้านี้ หรือเลือกสถานที่บนแผนที่')}</p>` : ''}
       <p class="small muted" style="margin:0">${T('Your location stays in this browser; it is not sent anywhere except to the weather service, rounded, for the forecast.', 'ตำแหน่งของคุณเก็บไว้ในเบราว์เซอร์นี้เท่านั้น ส่งไปที่บริการพยากรณ์อากาศแบบปัดเศษเพื่อขอพยากรณ์เท่านั้น')}</p></div>`;
     $('hLoc').onclick = () => homeLocate(false); return; }
   const m = S.L.model, key = `${p.lat},${p.lng}|${m.run}|${m.built}|${SRES()}`, gen = ++H.gen;
   if (H.key !== key || !H.pr) { H.key = key; H.pr = seriesAt(p.lat, p.lng); H.pr.catch(() => { if (H.key === key) H.pr = null; }); }
   const city = p.name ? null : nearCity(p.lat, p.lng), title = p.name ? (LANG === 'th' && p.nameTh ? p.nameTh : p.name) : city ? T(`Near ${city.c[0]}`, `ใกล้${city.c[1]}`) : coordName(p.lat, p.lng);
-  const top = `<div class="hl">${p.kind === 'loc' ? '📍 ' + T('My location', 'ตำแหน่งของฉัน') : '★ ' + T('My place', 'ที่ของฉัน')} · ${coordName(p.lat, p.lng)}</div><h2 id="hTitle">${esc(title)}</h2>`;
+  const top = `<div class="hl">${p.kind === 'loc' ? ICONS.loc + '<span>' + T('My location', 'ตำแหน่งของฉัน') + '</span>' : ICONS.pin + '<span>' + T('My place', 'ที่ของฉัน') + '</span>'} · ${coordName(p.lat, p.lng)}</div><h2 id="hTitle">${esc(title)}</h2>`;
   let ser; try { ser = await H.pr; } catch (e) { ser = null; } if (gen !== H.gen) return;
   if (!ser) { homeOff(false); hero.innerHTML = top + `<p>${T('The forecast for this place could not be loaded.', 'โหลดพยากรณ์ของจุดนี้ไม่สำเร็จ')}</p>`; return; }
   const tm = m.times, k0 = nearestStep(tm), disp = shown(ser), v = disp[k0];
@@ -1874,13 +1910,15 @@ async function renderHome() {
   $('hDays').innerHTML = `<h3>${T('The next 3 days', 'PM2.5 ล่วงหน้า 3 วัน')}<small>${T('24-h mean', 'เฉลี่ย 24 ชม.')}</small></h3><div class="hdays">${days.map(x => { const bb = bandOf(x.m);
     return `<button class="hday" type="button" data-day="${x.d}"><b>${x.d === today ? T('Today', 'วันนี้') : x.d === tomorrow ? T('Tomorrow', 'พรุ่งนี้') : esc(dayName(x.t))}</b><span class="dv tnum" style="background:${bb[2]};color:${inkOn(bb)}">${UN(x.m)}</span><small>${T(bb[3], bb[4])}</small><small class="tnum">${AQ() && stepH() < 3 ? T('peak NowCast', 'NowCast สูงสุด') : T('peak hour', 'สูงสุดรายชม.')} ${UN(x.pk)}</small><small class="tnum hdw"></small></button>`; }).join('')}</div>`;
   for (const x of $('hDays').querySelectorAll('[data-day]')) x.onclick = () => { setView('map'); openPlace({ lat: p.lat, lng: p.lng, name: p.name || null, nameTh: p.nameTh || null, mine: p.kind === 'loc' }, 6); goDay(+x.dataset.day); };
-  // the weather of this hour
-  const tile = (lbl, val, note) => `<div class="htile"><small>${lbl}</small><b class="tnum">${val}</b>${note ? `<i>${note}</i>` : ''}</div>`;
+  // the weather of this hour (Style 6 tinted squircle badges)
+  const tile = (ic, bg, fg, lbl, val, note) => `<div class="htile"><div class="ht-top"><span class="ht-ic" style="--ib-bg:${bg};--ib-fg:${fg}">${ic}</span><small>${lbl}</small></div><b class="tnum">${val}</b>${note ? `<i>${note}</i>` : ''}</div>`;
   const wxTiles = q => { const hi = q ? heatIdx(q[0], q[4]) : null;
-    return tile(T('Temperature', 'อุณหภูมิ'), q && q[0] != null ? Math.round(q[0]) + ' °C' : '–') + tile(T('Rain, 1 h', 'ฝน 1 ชม.'), fmtMM(q && q[1])) +
-      tile(T('Wind, 10 m', 'ลม 10 ม.'), q && q[2] != null ? q[2].toFixed(1) + ' ' + T('m/s', 'ม./วิ.') : '–', q && q[2] != null && q[3] != null ? T('from', 'จากทิศ') + ' ' + fromDir(q[3]) : '') +
-      tile(T('Humidity', 'ความชื้น'), q && q[4] != null ? Math.round(q[4]) + ' %' : '–') + tile(T('Heat index', 'ดัชนีความร้อน'), hi != null ? Math.round(hi) + ' °C' : '–', hi != null ? heatLvTxt(hi) : '') +
-      tile(T('Rain today', 'ฝนวันนี้'), q && q.day != null ? fmtMM(q.day) : '–'); };
+    return tile(ICONS.temp, 'rgba(249,115,22,.15)', '#f97316', T('Temperature', 'อุณหภูมิ'), q && q[0] != null ? Math.round(q[0]) + ' °C' : '–') +
+      tile(ICONS.rain, 'rgba(59,130,246,.15)', '#3b82f6', T('Rain, 1 h', 'ฝน 1 ชม.'), fmtMM(q && q[1])) +
+      tile(ICONS.wind, 'rgba(14,165,233,.15)', '#0ea5e9', T('Wind, 10 m', 'ลม 10 ม.'), q && q[2] != null ? q[2].toFixed(1) + ' ' + T('m/s', 'ม./วิ.') : '–', q && q[2] != null && q[3] != null ? T('from', 'จากทิศ') + ' ' + fromDir(q[3]) : '') +
+      tile(ICONS.hum, 'rgba(20,184,166,.15)', '#14b8a6', T('Humidity', 'ความชื้น'), q && q[4] != null ? Math.round(q[4]) + ' %' : '–') +
+      tile(ICONS.heat, 'rgba(239,68,68,.15)', '#ef4444', T('Heat index', 'ดัชนีความร้อน'), hi != null ? Math.round(hi) + ' °C' : '–', hi != null ? heatLvTxt(hi) : '') +
+      tile(ICONS.raind, 'rgba(99,102,241,.15)', '#6366f1', T('Rain today', 'ฝนวันนี้'), q && q.day != null ? fmtMM(q.day) : '–'); };
   $('hWx').innerHTML = wxTiles(null); homeOff(true);
   wxAt(p.lat, p.lng).then(W => { if (gen !== H.gen) return; const t = Math.floor(Date.now() / 3600e3) * 3600e3, q = W.m.get(t) ? [...W.m.get(t)] : null;
     if (q) { let r = 0, n = 0; for (const [tt, x] of W.m) if (dayKey(tt) === today && tt <= t) { r += x[1] || 0; n++; } q.day = n ? r : null; }
