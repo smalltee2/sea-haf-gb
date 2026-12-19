@@ -122,7 +122,12 @@ Tests: `node --test scripts/*.test.mjs`.
 Every hour `scripts/pairs.mjs` puts each new OpenAQ value beside the GEOS-FP value at the station (bilinear on the model's own 0.25° × 0.3125° grid; the first logs of 13 Dec 2026 took the 0.5° map cell and are no longer scored) and time in the runs kept
 in the cache (the newest 11: lead days 1–10; the page shows days 1–5, days 6–10 are only scored), and the workflow adds the file to the branch `history` (`pairs/pairs-YYYYMMDD-HH.csv.gz`,
 last 35 days). Every 6 h `scripts/score.mjs` scores them by region and lead day into `score.json` (published; the place panel shows the hourly part): bias, RMSE and correlation of the hourly pairs, and of the 24-h means (station-days with at least 18 hours) the high
-days above 35.4 µg/m³ caught and missed and the false alarms. Rerun any time with `node scripts/score.mjs <folder>` on a copy of
+days above 35.4 µg/m³ caught and missed and the false alarms. The lead day is counted from when the run was available (test,
+owner 19 Dec 2026): day 1 is hours 1–24 after the run came out (the end of the hour of the first pair log holding it; the 00 UTC
+run is built about 13 UTC), day 2 hours 25–48, and so on, so the daily score of day 1 has whole 24-h windows (until then the UTC
+calendar day from the run's 00 UTC was used, and day 1 held only the hours after about 13 UTC: 63 station-days against 35,172 on
+day 2 on 19 Dec; with the new count 27,829 and 29,716). The place panel names the lead day the same way, from the run's build
+time in `latest.json`. Rerun any time with `node scripts/score.mjs <folder>` on a copy of
 the branch. The station values are taken as reported (low-cost sensors and reference monitors mixed), so the scores describe
 the model against what the page shows beside it, not against reference monitors only.
 

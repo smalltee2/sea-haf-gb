@@ -1331,10 +1331,14 @@ const REG_TH = { 'Europe': 'ยุโรป', 'Middle East': 'ตะวันอ
   'North & Central Asia': 'เอเชียเหนือและเอเชียกลาง', 'North America': 'อเมริกาเหนือ', 'South & Central America': 'อเมริกากลางและใต้', 'Oceania': 'โอเชียเนีย', 'Other': 'ภูมิภาคอื่น', 'World': 'ทั้งโลก' };
 function accHTML(p, tShown) {
   if (!SC || !SC.hourly) return `<p class="small muted" style="margin:0">${T('The scores could not be loaded.', 'โหลดคะแนนไม่สำเร็จ')}</p>`;
-  const run = S.L.model.run, r0 = Date.UTC(+run.slice(0, 4), +run.slice(4, 6) - 1, +run.slice(6, 8)), d = Math.max(0, Math.floor((tShown - r0) / 864e5));
+  // lead day as scored: hours after the run was available (score.json "lead": "avail"; the end of the hour the run was built), day 1
+  // = 1-24 h; older score files: the UTC calendar day from the run's 00 UTC
+  const run = S.L.model.run, r0 = Date.UTC(+run.slice(0, 4), +run.slice(4, 6) - 1, +run.slice(6, 8)), av = SC.lead === 'avail' && S.L.model.built;
+  const d = av ? Math.max(0, Math.ceil((tShown - Math.ceil(av / 36e5) * 36e5) / 864e5) - 1) : Math.max(0, Math.floor((tShown - r0) / 864e5));
+  const dl = av ? T(` (${d * 24 + 1}–${d * 24 + 24} h after the run came out)`, ` (${d * 24 + 1}–${d * 24 + 24} ชม. หลังรอบพยากรณ์ออก)`) : '';
   let reg = scRegion(p.lat, p.lng), x = SC.hourly[reg] && SC.hourly[reg][d];
   if (!x || x.n < 200) { reg = 'World'; x = SC.hourly.World && SC.hourly.World[d]; }
-  if (!x) return `<p class="small muted" style="margin:0">${T(`Forecast day ${d + 1} has not been scored yet.`, `ยังไม่มีคะแนนของพยากรณ์วันที่ ${d + 1}`)}</p>`;
+  if (!x) return `<p class="small muted" style="margin:0">${T(`Forecast day ${d + 1}${dl} has not been scored yet.`, `ยังไม่มีคะแนนของพยากรณ์วันที่ ${d + 1}${dl}`)}</p>`;
   const f = v => (Math.round(v * 10) / 10).toFixed(1), pc = v => v == null ? '–' : Math.round(v * 100) + '%', sg = v => (v >= 0 ? '+' : '−') + f(Math.abs(v));
   const dd = s => `${s.slice(6, 8)}/${s.slice(4, 6)}`, rn = T(reg, REG_TH[reg] || reg);
   return `<div class="tnum small" style="display:grid;grid-template-columns:auto 1fr;gap:3px 10px">
@@ -1342,8 +1346,8 @@ function accHTML(p, tShown) {
       <span class="muted">${T('Typical error (RMSE)', 'ความคลาดเคลื่อน (RMSE)')}</span><b>${f(x.rmse)} µg/m³</b>
       ${x.pod != null || x.far != null ? `<span class="muted">${T(`Hours above ${SC.high} caught`, `ชั่วโมงเกิน ${SC.high} ที่จับได้`)}</span><b>${pc(x.pod)}</b>
       <span class="muted">${T('False alarms', 'แจ้งเกิน')}</span><b>${pc(x.far)}</b>` : ''}</div>
-    <p class="small muted" style="margin:6px 0 0">${T(`${rn}, forecast day ${d + 1}: ${x.n.toLocaleString()} station-hours at ${x.stations.toLocaleString()} OpenAQ stations, ${dd(SC.from)}–${dd(SC.to)}. Hourly values; stations as reported (low-cost sensors and monitors mixed).`,
-      `${rn} พยากรณ์วันที่ ${d + 1}: ${x.n.toLocaleString()} สถานี-ชั่วโมง จาก ${x.stations.toLocaleString()} สถานี OpenAQ ช่วง ${dd(SC.from)}–${dd(SC.to)} ค่ารายชั่วโมง สถานีตามที่รายงาน (มีทั้งเซนเซอร์ราคาถูกและเครื่องมาตรฐาน)`)}</p>`;
+    <p class="small muted" style="margin:6px 0 0">${T(`${rn}, forecast day ${d + 1}${dl}: ${x.n.toLocaleString()} station-hours at ${x.stations.toLocaleString()} OpenAQ stations, ${dd(SC.from)}–${dd(SC.to)}. Hourly values; stations as reported (low-cost sensors and monitors mixed).`,
+      `${rn} พยากรณ์วันที่ ${d + 1}${dl}: ${x.n.toLocaleString()} สถานี-ชั่วโมง จาก ${x.stations.toLocaleString()} สถานี OpenAQ ช่วง ${dd(SC.from)}–${dd(SC.to)} ค่ารายชั่วโมง สถานีตามที่รายงาน (มีทั้งเซนเซอร์ราคาถูกและเครื่องมาตรฐาน)`)}</p>`;
 }
 const rawNote = () => T('Raw GEOS-FP model, not corrected with measurements: in tests over Southeast Asia it read higher than the monitors.', 'แบบจำลอง GEOS-FP ดิบ ยังไม่ปรับแก้ด้วยค่าตรวจวัด จากการทดสอบในเอเชียตะวันออกเฉียงใต้ ค่าสูงกว่าสถานีตรวจวัด');
 const samePlace = (a, b) => a && b && Math.abs(a.lat - b.lat) < 1e-4 && Math.abs(a.lng - b.lng) < 1e-4;

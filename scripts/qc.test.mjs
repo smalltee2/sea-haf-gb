@@ -43,7 +43,7 @@ test('qc: neighbours within 50 km, the same site (under 0.2 km) excluded, across
 
 test('qc: the scores leave the suspect station-days out; the station files mark the suspects', () => {
   const txt = head + [...rows(1, 10, 10, D.slice(0, 1), () => 30), ...rows(2, 20, 20, D.slice(0, 1), () => 30)].join('\n') + '\n';
-  const all = score([txt]), cut = score([txt], 10, new Map([['2', new Map([['2026-12-14', 'h']])]]));
+  const all = score([txt]), cut = score([txt], 10, null, new Map([['2', new Map([['2026-12-14', 'h']])]]));
   assert.equal(all.pairs, 48); assert.equal(cut.pairs, 24); assert.equal(cut.skipped, 24); assert.equal(cut.hourly.World[1].stations, 1);
   const m = (id, v) => ({ datetime: { utc: new Date(Date.UTC(2026, 11, 19, 7)).toISOString() }, value: v, coordinates: { latitude: 33.5, longitude: -101.8 }, locationsId: id });
   const R = [...toRegions([m(1, 8), m(2, 140)], Date.UTC(2026, 11, 19, 8), { 2: 'h' }).values()][0];

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { stepAt, weightsAt, leadDay, pairRows } from './pairs.mjs';
-import { score, regionName } from './score.mjs';
+import { score, regionName, availability } from './score.mjs';
 import { NGRID, encode } from './grid.mjs';
 
 const H = 3600e3, r0 = Date.UTC(2026, 11, 13);
@@ -50,4 +50,27 @@ test('score: bias, RMSE, duplicates once, daily high days need 18 hours', () => 
   const d = s.daily.World[0]; assert.equal(d.n, 2); assert.equal(d.hit, 1); assert.equal(d.fa, 1); assert.equal(d.miss, 0);
   assert.equal(d.pod, 1); assert.equal(d.far, 0.5); assert.equal(s.hourly.World[1], null);
   assert.equal(regionName(-33.9, 151.2), 'Oceania'); assert.equal(regionName(39.9, 116.4), 'East Asia'); assert.equal(regionName(28.6, 77.2), 'South Asia');
+});
+
+test('score: lead day by hours after the run was available; the run first seen in the first log takes the median delay', () => {
+  const head = 't,loc,lat,lon,obs,b0,b1,b2,b3,b4,b5,b6,b7,b8,b9\n', row = (t, b) => `${t},1,13.7,100.5,40,${b.join(',')}`;
+  const pad = a => [...a, ...Array(10 - a.length).fill('')];
+  // log of 13 Dec 13 UTC: the run of the 12th (day 2 of it) is already out; the 13th's appears in the log of 14 UTC (built 13-14 UTC)
+  const f = ['pairs-20261213-13.csv.gz', 'pairs-20261213-14.csv.gz', 'pairs-20261214-14.csv.gz'];
+  const t = [head + row('2026-12-13T13:00Z', pad(['', 50])) + '\n',
+    head + row('2026-12-13T14:00Z', pad([45, 50])) + '\n',
+    head + row('2026-12-14T14:00Z', pad([60, 70, 80])) + '\n' + row('2026-12-14T15:00Z', pad([60, 70, 80])) + '\n'];
+  const A = availability(f, t), r13 = Date.UTC(2026, 11, 13), r12 = Date.UTC(2026, 11, 12);
+  assert.equal(A.get(r13), r13 + 15 * H);                       // end of the 14 UTC hour
+  assert.equal(A.get(r12), r12 + 15 * H);                       // first seen in the first log: the median delay (15 h)
+  const s = score(t, 10, A), w = s.hourly.World;
+  // 13 Dec 13:00Z / 14:00Z: the 12th run at 22 h / 23 h (day 1); the 13th was not out yet at 14:00Z (h = -1, not scored)
+  // 14 Dec 14:00Z / 15:00Z: the 14th run not out (h = -1 / 0), the 13th at 23 h / 24 h (day 1), the 12th at 47 h / 48 h (day 2)
+  assert.equal(w[0].n, 4); assert.equal(w[1].n, 2); assert.equal(w[2], null);
+  const old = score(t); assert.equal(old.hourly.World[0].n, 3); assert.equal(old.hourly.World[1].n, 4); assert.equal(old.hourly.World[2].n, 2);
+  // daily windows: 18 hourly values in hours 1-24 after availability make a station-day, whatever the UTC calendar day (the
+  // column is the calendar day of t - 30 min: 00:00Z of the 14th is still day 1 of the 13th run)
+  const rows = Array.from({ length: 20 }, (_, k) => row(new Date(r13 + (16 + k) * H).toISOString().slice(0, 16) + 'Z', pad([k < 9 ? 50 : '', k < 9 ? '' : 50])));
+  const fd = ['pairs-20261213-14.csv.gz', 'pairs-20261214-12.csv.gz'], td = [head + row('2026-12-13T14:00Z', pad([45])) + '\n', head + rows.join('\n') + '\n'];
+  const sd = score(td, 10, availability(fd, td)); assert.equal(sd.daily.World[0].n, 1); assert.equal(score(td).daily.World, undefined);   // by UTC calendar day: 9 and 11 hours, no station-day
 });

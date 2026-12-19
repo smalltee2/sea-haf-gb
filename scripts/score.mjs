@@ -3,7 +3,13 @@
 //
 // Hourly pairs: n, stations, mean observed, mean model, bias (model - observed), RMSE, correlation, and the hours above 35.4
 // µg/m³ (hits, misses, false alarms, POD, false-alarm ratio, frequency bias; shown in the page's place panel since 15 Dec 2026).
-// Daily means (UTC day, a station-day counts when it has at least 18 hourly pairs at that lead): the same, plus the high days
+// Lead day (owner's test, 19 Dec 2026): hours after the run was available, as the page's user meets it: day 1 = hours 1-24 after
+// the run came out, day 2 = 25-48, ... A run is available at the end of the hour of the first pair log that holds a value of it
+// (the hourly job builds the run and logs the pairs together; GEOS-FP's 00 UTC run is built about 13 UTC). Hours before that are
+// not scored (no forecast was out). Until 19 Dec 2026 the lead day was the UTC calendar day from the run's 00 UTC, so day 1 held
+// only the hours after about 13 UTC and its daily score almost never had 18 hours (63 station-days against 35,172 on day 2).
+// The pair logs keep their calendar columns b0-b9; the run of column d at time t is the UTC day of t - 30 min minus d days.
+// Daily means (a 24-h lead window of a run, a station-day counts when it has at least 18 hourly pairs in it): the same, plus the high days
 // (24-h mean > 35.4 µg/m³, the start of the US AQI band "unhealthy for sensitive groups", the band the page colours):
 // hits, misses, false alarms, POD, false-alarm ratio and frequency bias.
 // Station values are taken as reported: low-cost sensors and reference monitors are mixed, as on the page. Station-days that the
@@ -46,18 +52,40 @@ function fin(s, daily) {
   return out;
 }
 
-/** CSV texts of pair logs -> { hourly: {region: [lead stats]}, daily: {...} } (duplicates of loc + time counted once);
+const DAY = 864e5, HOUR = 3600e3;
+const runOf = (t, d) => Math.floor((Date.parse(t) - 30 * 60e3) / DAY) * DAY - d * DAY;   // 00 UTC of the run of column d (ms)
+
+/** pair-log file names (pairs-YYYYMMDD-HH...) and texts -> Map run 00 UTC (ms) -> availability (ms): the end of the hour of the
+ *  first log with a value of the run. A run first seen in the first log was out before it: the median delay of the others. */
+export function availability(files, texts) {
+  const first = new Map(), stamp = f => Date.UTC(+f.slice(6, 10), +f.slice(10, 12) - 1, +f.slice(12, 14), +f.slice(15, 17)) + HOUR;
+  const order = files.map((f, k) => [stamp(f), k]).sort((a, b) => a[0] - b[0]);
+  for (const [s, k] of order) for (const line of texts[k].split('\n').slice(1)) {
+    if (!line) continue; const c = line.split(',');
+    for (let d = 0; d < 10; d++) if (c[5 + d] !== '' && c[5 + d] != null) { const r = runOf(c[0], d); if (!first.has(r)) first.set(r, s); }
+  }
+  const s0 = order.length ? order[0][0] : 0, lag = [...first].filter(([, s]) => s !== s0).map(([r, s]) => s - r).sort((a, b) => a - b);
+  const med = lag.length ? lag[Math.floor((lag.length - 1) / 2)] : 14 * HOUR;
+  return new Map([...first].map(([r, s]) => [r, s === s0 ? r + med : s]));
+}
+
+/** CSV texts of pair logs -> { hourly: {region: [lead stats]}, daily: {...} } (duplicates of loc + time counted once).
+ *  avail (availability()): lead day by hours after the run was available; without it the UTC calendar day of the run (before 19 Dec 2026).
  *  skip: Map loc -> Map day -> code of the suspect station-days (qc.mjs), left out */
-export function score(texts, leads = 10, skip = null) {
+export function score(texts, leads = 10, avail = null, skip = null) {
   const seen = new Set(), H = new Map(), D = new Map(), days = new Map(); let skipped = 0;
   const get = (M, reg, d) => { if (!M.has(reg)) M.set(reg, Array.from({ length: leads }, acc)); return M.get(reg)[d]; };
   for (const txt of texts) for (const line of txt.split('\n').slice(1)) {
     if (!line) continue; const c = line.split(','), key = c[1] + '|' + c[0]; if (seen.has(key)) continue; seen.add(key);
     if (skip && skip.get(c[1])?.has(c[0].slice(0, 10))) { skipped++; continue; }
     const lat = +c[2], lon = +c[3], o = +c[4], reg = regionName(lat, lon);
-    for (let d = 0; d < leads; d++) { if (c[5 + d] === '' || c[5 + d] == null) continue; const m = +c[5 + d];
+    for (let col = 0; col < 10; col++) { if (c[5 + col] === '' || c[5 + col] == null) continue; const m = +c[5 + col];
+      let d = col, dk = `${c[1]}|${c[0].slice(0, 10)}|${col}`;
+      if (avail) { const r = runOf(c[0], col), A = avail.get(r); if (A == null) continue;
+        const h = (Date.parse(c[0]) - A) / HOUR; if (h <= 0) continue; d = Math.ceil(h / 24) - 1; dk = `${c[1]}|${r}|${d}`; }
+      if (d >= leads) continue;
       for (const R of [reg, 'World']) { const h = get(H, R, d); add(h, o, m, c[1]); if (o > HIGH && m > HIGH) h.hit++; else if (o > HIGH) h.miss++; else if (m > HIGH) h.fa++; }
-      const dk = `${c[1]}|${c[0].slice(0, 10)}|${d}`; let x = days.get(dk); if (!x) days.set(dk, x = { reg, loc: c[1], d, n: 0, o: 0, m: 0 });
+      let x = days.get(dk); if (!x) days.set(dk, x = { reg, loc: c[1], d, n: 0, o: 0, m: 0 });
       x.n++; x.o += o; x.m += m; }
   }
   for (const x of days.values()) { if (x.n < MIN_HOURS) continue; const o = x.o / x.n, m = x.m / x.n;
@@ -79,8 +107,10 @@ async function main() {
   const sus = suspects(texts, places), newest = [...sus.values()].flatMap(m => [...m.keys()]).sort().at(-1), ids = {};
   for (const [loc, m] of sus) if (newest && m.has(newest)) ids[loc] = m.get(newest);
   await fs.writeFile(path.join(DATA, 'qc.json'), JSON.stringify({ built: Date.now(), day: newest || null, rule: QC, ids }));
-  const s = score(texts, 10, sus), from = files[0].slice(6, 14), to = files.at(-1).slice(6, 14);
+  const avail = availability(files, texts), s = score(texts, 10, avail, sus), from = files[0].slice(6, 14), to = files.at(-1).slice(6, 14);
   const out = { built: Date.now(), from, to, model: 'GEOS-FP (raw)', obs: 'OpenAQ latest values, as reported', high: HIGH, minHours: MIN_HOURS,
+    lead: 'avail', leadNote: 'lead day = hours after the run was available: day 1 = 1-24 h, day 2 = 25-48 h, ...',
+    avail: Object.fromEntries([...avail].sort((a, b) => a[0] - b[0]).map(([r, a]) => [new Date(r).toISOString().slice(0, 10).replace(/-/g, ''), a])),
     qc: { suspectNow: Object.keys(ids).length, stationDays: [...sus.values()].reduce((a, m) => a + m.size, 0) }, ...s };
   await fs.writeFile(path.join(DATA, 'score.json'), JSON.stringify(out));
   const w = s.hourly.World?.[0], wd = s.daily.World?.[0];
