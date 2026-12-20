@@ -275,6 +275,8 @@ table.aqi i{display:inline-block;width:11px;height:11px;border-radius:3px;vertic
 .hask{display:grid;gap:8px;justify-items:center;padding:10px 0}
 .hask .btn{min-height:44px;font-size:15px;padding:0 18px;display:inline-flex;align-items:center;gap:7px}
 @media (max-width:380px){.hbig>b{font-size:56px}.htiles{grid-template-columns:repeat(2,1fr)}}
+/* phones in 3 columns: the badge above its label, so the label has the tile's whole width (owner, 20 Dec 2026: no cut labels at 390 px) */
+@media (max-width:520px){.ht-top{flex-direction:column;align-items:flex-start;gap:4px}}
 /* phones & compact screens */
 @media (max-width:899px){
   .zoom{display:none}
