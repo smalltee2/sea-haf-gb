@@ -63,7 +63,7 @@ The page loads only what the viewer is looking at:
 
 | What | When | Size |
 |---|---|---|
-| `index.html` | first load | ~228 KB (~70 KB compressed) |
+| `index.html` | first load | ~238 KB (~73 KB compressed) |
 | `geo/w110.json` (coasts and borders, Natural Earth) | first load, kept 30 days | 72 KB (~30 KB compressed) |
 | `geo/w50.json` (the same, finer) | at zoom 5 and closer, kept 30 days | 547 KB (~200 KB compressed) |
 | `geo/places.tsv` (the search box's places: 35 010 lines, GeoNames and the Thai provinces and districts; `scripts/places.mjs`) | once, when the search box is first typed into, kept 30 days | 1.1 MB (~490 KB compressed) |
@@ -75,7 +75,7 @@ The page loads only what the viewer is looking at:
 | one 10° tile `g/<run>/t/<ty>_<tx>.bin` (all 123 steps) | when a point is clicked | a few to tens of KB |
 | native tiles `g/<run>/n/<ty>_<tx>.bin` (28 km) | at zoom 5 and closer, the tiles in view, at most 16 | tens of KB |
 | one 30° station region `st/<ry>_<rx>.json` | at zoom 5 and closer | a few KB |
-| `score.json` (the raw model's scores) | once, when a place is opened | ~23 KB on 19 Dec 2026 (~6 KB compressed; grows as lead days 7–10 fill) |
+| `score.json` (the raw model's scores) | once, when a place is opened | ~25 KB on 20 Dec 2026 (~6 KB compressed; grows as lead days 7–10 fill) |
 | `g/<run>/sp.json`, `g/<run>/sp/<ty>_<tx>.bin` (PM2.5 composition of a 10° tile, every 3 h) | when a place is opened | ~1 KB + up to ~30 KB |
 | `fires/w.json` (fires of 24 h on 1° cells), `fires/t/<ty>_<tx>.json` (each detection) | only with the fire layer on: below zoom 6 / from zoom 6 the tiles in view, at most 16 | tens to hundreds of KB |
 
@@ -107,11 +107,18 @@ Each cell is one byte, `round(8·√PM)` (255 = missing), deflated. The error is
 
 ## Pipeline
 
-`.github/workflows/update.yml` runs every hour (Node 22, no dependencies):
+`.github/workflows/update.yml` runs every hour (Node 22, no dependencies; one Python step, `scripts/ecmwf_global.py`, which
+installs `pygrib` to read the ECMWF GRIB files). It is started by `.github/workflows/clock.yml`: a chain that waits for minute
+23, starts the update unless one began in the last 20 minutes, starts the daily AOD workflow after 05 UTC and then starts itself
+again (GitHub's own schedule fires only in some hours in this repository). In the order of the workflow:
 
-1. `scripts/geos_global.mjs` builds the newest complete 00 UTC run once (it is skipped while that run is already built);
-2. `scripts/storms.mjs` reads the official storm tracks (JTWC, NHC) into `latest.json`, `scripts/fires.mjs` the FIRMS fires (secret `FIRMS_MAP_KEY`); `scripts/stations.mjs` fetches the OpenAQ latest values (secret `OPENAQ_API_KEY`), and `scripts/pairs.mjs` logs them beside the model (below);
-3. the site (`index.html` + `data/`) is deployed to the Cloudflare Pages project `fah-global` (the old project `sea-haf-gb` keeps the move page) (secrets `CLOUDFLARE_API_TOKEN`,
+1. `scripts/geos_global.mjs` builds the newest complete 00 UTC run once (it is skipped while that run is already built), and
+   `scripts/ecmwf_global.py` the newest complete ECMWF run of the weather layers; `scripts/wxobs.mjs` logs the METAR reports;
+2. `scripts/storms.mjs` reads the official storm tracks (JTWC, NHC) into `latest.json`, `scripts/fires.mjs` the FIRMS fires (secret `FIRMS_MAP_KEY`); `scripts/stations.mjs` fetches the OpenAQ latest values (secret `OPENAQ_API_KEY`), `scripts/pairs.mjs` logs them beside the model (below), and `scripts/held_shadow.mjs` runs the two-layer shadow test;
+3. the new logs are pushed to the branch `history`; every 6 h `scripts/score.mjs` (with the station check) and
+   `scripts/experts.mjs` run on them, once a day `scripts/fit_downscale.mjs`; the data cache is saved and
+   `scripts/downscale.mjs` writes the 9-km tiles;
+4. the site (`index.html` + `data/`) is deployed to the Cloudflare Pages project `fah-global` (the old project `sea-haf-gb` keeps the move page) (secrets `CLOUDFLARE_API_TOKEN`,
    `CLOUDFLARE_ACCOUNT_ID`). `data/` is carried between runs in the Actions cache and is not committed.
 
 Local preview with invented data: `node scripts/demo.mjs`, then serve the folder (`npx serve .` or similar).
