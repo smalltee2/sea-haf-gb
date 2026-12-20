@@ -15,6 +15,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { readPairs, replay, sumDays, EX } from './experts.mjs';
+import { dropSuspects, loadPlaces } from './qc.mjs';
 
 export const MIN_DAYS = 14;
 export const GRID = { 'kf.Q': [0.005, 0.01, 0.02, 0.05, 0.1], 'kf.R': [0.05, 0.15, 0.4], 'kf.efoldH': [24, 48, 96, 240], shrinkK: [5, 20, 80],
@@ -50,7 +51,10 @@ async function main() {
   const dir = process.argv[2], out = process.argv[3] || path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'data', 'experts-fit.json');
   if (!dir) { console.log('usage: node scripts/fit_experts.mjs <folder of pairs-*.csv.gz> [out.json]'); process.exit(1); }
   const files = (await fs.readdir(dir)).filter(f => /^pairs-\d{8}-\d{2}\.csv\.gz$/.test(f)).sort();
-  const P = readPairs(await Promise.all(files.map(async f => zlib.gunzipSync(await fs.readFile(path.join(dir, f))).toString())));
+  // suspect station-days of the station check left out, as in the scores (owner, 20 Dec 2026)
+  const D = dropSuspects(await Promise.all(files.map(async f => zlib.gunzipSync(await fs.readFile(path.join(dir, f))).toString())), await loadPlaces());
+  const P = readPairs(D.texts); D.texts.length = 0;
+  console.log(`fit_experts: ${D.dropped} pairs of ${D.stationDays} suspect station-days left out (scripts/qc.mjs)`);
   const t0 = Date.now(), r = fit(P, GRID, MIN_DAYS, console.log, 25 * 60e3);
   if (!r.cfg) { console.log(`fit_experts: ${r.note}; SEA-HAF's constants stay`); return; }
   const f = s => `RMSE ${s.rmse}, caught ${s.hits} of ${s.hits + s.miss}, false-alarm ratio ${s.far}`;

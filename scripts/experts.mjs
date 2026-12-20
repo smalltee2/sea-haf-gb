@@ -34,6 +34,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { REGIONS, regionName } from './score.mjs';
 import { KF, ISSUE_H, HIGH, LEADS, kfStep } from './kalman_replay.mjs';
+import { dropSuspects, loadPlaces } from './qc.mjs';
 
 export const EX = { windows: { station: 7, stHour: 7, cell: 3, box: 3, region: 7, world: 7 }, shrinkK: 20, eta: 2, share: 0.05, clip: Math.LN2,
   minUpdate: 30, warmDays: 7, kf: { ...KF } };
@@ -147,7 +148,9 @@ async function main() {
   const dir = process.argv[2]; if (!dir) { console.log('usage: node scripts/experts.mjs <folder of pairs-*.csv.gz> [--json out.json] [--days <folder>]'); process.exit(1); }
   const files = (await fs.readdir(dir)).filter(f => /^pairs-\d{8}-\d{2}\.csv\.gz$/.test(f)).sort();
   const texts = await Promise.all(files.map(async f => zlib.gunzipSync(await fs.readFile(path.join(dir, f))).toString()));
-  const P = readPairs(texts); texts.length = 0;
+  // suspect station-days of the station check left out, as in the scores (owner, 20 Dec 2026)
+  const D = dropSuspects(texts, await loadPlaces()), P = readPairs(D.texts); texts.length = 0; D.texts.length = 0;
+  console.log(`experts: ${D.dropped} pairs of ${D.stationDays} suspect station-days left out (scripts/qc.mjs)`);
   const arg = k => { const j = process.argv.indexOf(k); return j > 0 ? process.argv[j + 1] : null; };
   // constants: SEA-HAF's, or those of scripts/fit_experts.mjs where its held-out test passed (owner, 16 Dec 2026)
   const fit = arg('--cfg') ? JSON.parse(await fs.readFile(arg('--cfg'), 'utf8').catch(() => 'null')) : null, par = withFit(fit);

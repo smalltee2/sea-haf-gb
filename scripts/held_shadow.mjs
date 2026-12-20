@@ -223,7 +223,9 @@ async function main() {
   const L = JSON.parse(await fs.readFile(path.join(DATA, 'latest.json'), 'utf8').catch(() => '{}'));
   const stDir = path.join(DATA, 'st'), files = (await fs.readdir(stDir).catch(() => [])).filter(f => f.endsWith('.json'));
   if (!files.length) return warn('no station files');
-  const rows = []; for (const f of files) rows.push(...JSON.parse(await fs.readFile(path.join(stDir, f), 'utf8')));
+  // a sixth element marks a station the station check finds suspect (scripts/stations.mjs, qc.mjs): left out of the innovations
+  // and the scores, as in score.mjs (owner, 20 Dec 2026)
+  const rows = []; let nSus = 0; for (const f of files) for (const r of JSON.parse(await fs.readFile(path.join(stDir, f), 'utf8'))) if (r.length > 5) nSus++; else rows.push(r);
   const runs = new Map();
   for (const r of await fs.readdir(path.join(DATA, 'arch')).catch(() => [])) { const R = archRun(path.join(DATA, 'arch', r)); if (await R.init()) runs.set(r, R); }
   const run = L.model?.run && runs.has(L.model.run) ? L.model.run : [...runs.keys()].sort().at(-1); if (!run) return warn('no model run in data/arch');
@@ -307,7 +309,7 @@ async function main() {
     status: 'shadow only: not published',
     layer1: SW ? { fitted: SW.fitted, rows: SW.rows, days: SW.days, mode: SW.mode, active: SW.active, w: SW.w, anthro_floor: l1('anthro_floor'), natural: l1('natural') } : null, ...sum }));
   const W = d => sum.hourly.World?.[d], g = d => sum.gate.hourly?.World?.[d];
-  console.log(`HELD shadow: issue ${new Date(t0).toISOString().slice(0, 13)}Z, run ${run}, ${pts.length} stations with innovations (mean |r| ${meanAbs(pts.map(p => p.r)).toFixed(2)}), ` +
+  console.log(`HELD shadow: issue ${new Date(t0).toISOString().slice(0, 13)}Z, run ${run}, ${pts.length} stations with innovations, ${nSus} suspect left out (mean |r| ${meanAbs(pts.map(p => p.r)).toFixed(2)}), ` +
     `wind ${wx ? L.wx.dir : 'none'}, species ${SPF ? 'from the run' : `none (fTrans ${HELD.fTransDefault})`}, Layer 1 ${isUnit(w) ? 'off' : `[${w.join(', ')}]`}; ` +
     `snapshot ${(buf.length / 1e3).toFixed(0)} kB (mean |adj| lead 1 ${meanAbs(Array.from({ length: pts.length }, (_, s) => A.op[s * nl])).toFixed(3)}), ${((t2 - t1) / 1e3).toFixed(0)} s; ` +
     `scored ${fresh.length} new values against ${snaps.length} snapshots: ${pairs} pairs, ${closed} daily windows closed; ${nrow} Layer-1 rows logged`);

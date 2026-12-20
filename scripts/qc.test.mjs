@@ -49,3 +49,11 @@ test('qc: the scores leave the suspect station-days out; the station files mark 
   const R = [...toRegions([m(1, 8), m(2, 140)], Date.UTC(2026, 11, 19, 8), { 2: 'h' }).values()][0];
   assert.equal(R.find(r => r[4] === 1).length, 5); assert.equal(R.find(r => r[4] === 2)[5], 'h');
 });
+
+test('qc: dropSuspects leaves out exactly the rows of the suspect station-days', async () => {
+  const { dropSuspects } = await import('./qc.mjs');
+  const txt = 't,loc,lat,lon,obs,b0\n2026-12-14T01:00Z,a,1,1,10,9\n2026-12-14T02:00Z,b,1,1,11,9\n2026-12-15T01:00Z,a,1,1,12,9\n';
+  const sus = new Map([['a', new Map([['2026-12-14', 'h']])]]), d = dropSuspects([txt], [], sus);
+  assert.equal(d.dropped, 1); assert.equal(d.stationDays, 1);
+  assert.equal(d.texts[0], 't,loc,lat,lon,obs,b0\n2026-12-14T02:00Z,b,1,1,11,9\n2026-12-15T01:00Z,a,1,1,12,9\n');
+});

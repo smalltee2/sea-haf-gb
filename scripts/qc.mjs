@@ -12,7 +12,10 @@
 // the neighbours agree (tested on Bishkek, Karaganda, Khujand, Strumica, Sofia, Bucharest, 14-19 Dec 2026); stations without 3
 // neighbours (most of China in OpenAQ) cannot be checked by rules h, l and z.
 // Test on the logs of 14-19 Dec 2026: README "Station check". Used by score.mjs (the scores leave suspect station-days out)
-// and stations.mjs (the page marks the station; it is still shown).
+// and stations.mjs (the page marks the station; it is still shown); the fits and shadow tests leave them out too (owner, 20 Dec 2026:
+// dropSuspects in fit_downscale.mjs, experts.mjs, fit_experts.mjs, kalman_replay.mjs; held_shadow.mjs skips the marked stations).
+import { readFile } from 'node:fs/promises';
+
 export const QC = { days: 7, km: 50, sameKm: 0.2, minNb: 3, minDayN: 6, factor: 3, absDiff: 15, minBad: 3, lowV: 1, lowNb: 30, lowDayN: 12 };
 
 const median = a => { const s = Float64Array.from(a).sort(), n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null; };
@@ -84,3 +87,17 @@ export function suspects(texts, places = [], cfg = QC) {
 
 /** geo/places.tsv text -> [[lat, lon], ...] */
 export const placesOf = txt => txt.split('\n').filter(Boolean).map(l => { const c = l.split('\t'); return [+c[3], +c[4]]; }).filter(p => Number.isFinite(p[0]) && Number.isFinite(p[1]));
+
+/** the places of geo/places.tsv for the position rule ([] when the file cannot be read) */
+export const loadPlaces = async () => placesOf(await readFile(new URL('../geo/places.tsv', import.meta.url), 'utf8').catch(() => ''));
+
+/** fits and shadow tests leave the suspect station-days out too (owner, 20 Dec 2026), as score.mjs does:
+ *  pair-log texts -> { texts without the rows of suspect station-days, dropped: rows left out, stationDays } */
+export function dropSuspects(texts, places = [], sus = suspects(texts, places)) {
+  let dropped = 0;
+  const out = texts.map(txt => { const L = txt.split('\n'), keep = [L[0]];
+    for (let k = 1; k < L.length; k++) { const l = L[k]; if (!l) continue; const a = l.indexOf(','), b = l.indexOf(',', a + 1);
+      if (sus.get(l.slice(a + 1, b))?.has(l.slice(0, 10))) dropped++; else keep.push(l); }
+    return keep.join('\n') + '\n'; });
+  return { texts: out, dropped, stationDays: [...sus.values()].reduce((a, m) => a + m.size, 0) };
+}

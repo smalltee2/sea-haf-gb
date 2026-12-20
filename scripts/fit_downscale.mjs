@@ -20,6 +20,7 @@ import zlib from 'node:zlib';
 import { FGRID, XNAMES, XSCALE, dsFactor, fineOf, isDay } from './grid.mjs';
 import { loadCov, anomalyCodes, aodComposite, aodCodes, xAt } from './downscale.mjs';
 import { HIGH, REGIONS, regionName } from './score.mjs';
+import { QC, dropSuspects, loadPlaces } from './qc.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'), DATA = process.env.GB_DATA || path.join(ROOT, 'data');
 export const FIT_DAYS = 14, MIN_ST = 100, MIN_REG = 5, LAMBDA = 0.01;
@@ -114,9 +115,13 @@ async function main() {
   const out = path.join(DATA, 'ds', 'fit.json'), old = JSON.parse(await fs.readFile(out, 'utf8').catch(() => 'null'));
   if (old && Date.now() - old.built < 20 * 3600e3 && !process.argv.includes('--force')) return;
   const cut = new Date(Date.now() - FIT_DAYS * 86400e3).toISOString().slice(0, 10).replace(/-/g, '');
-  const files = (await fs.readdir(dir).catch(() => [])).filter(f => /^pairs-\d{8}-\d{2}\.csv\.gz$/.test(f) && f.slice(6, 14) >= cut).sort();
+  // 6 days more are read for the station check's 7-day window; its suspect station-days are left out (owner, 20 Dec 2026)
+  const cutQc = new Date(Date.now() - (FIT_DAYS + QC.days - 1) * 86400e3).toISOString().slice(0, 10).replace(/-/g, '');
+  const files = (await fs.readdir(dir).catch(() => [])).filter(f => /^pairs-\d{8}-\d{2}\.csv\.gz$/.test(f) && f.slice(6, 14) >= cutQc).sort();
   const texts = []; for (const f of files) texts.push(zlib.gunzipSync(await fs.readFile(path.join(dir, f))).toString());
-  const rows = readPairs(texts); if (!rows.length) return console.log('fit_downscale: no native pair logs yet');
+  const D = dropSuspects(texts, await loadPlaces()), t0cut = Date.parse(cut.slice(0, 4) + '-' + cut.slice(4, 6) + '-' + cut.slice(6) + 'T00:00Z');
+  const rows = readPairs(D.texts).filter(r => r.t >= t0cut); if (!rows.length) return console.log('fit_downscale: no native pair logs yet');
+  console.log(`fit_downscale: ${D.dropped} pairs of ${D.stationDays} suspect station-days left out (scripts/qc.mjs)`);
   const X = anomalyCodes(await loadCov()), ka = XNAMES.indexOf('aod');
   // the AOD input of a station-hour is the anomaly of the 10-day VIIRS mean before its UTC day (as a forecast would have it)
   const aodDir = process.env.GB_AOD || path.join(dir, '..', 'aod'), A = new Map(); let aodRows = 0;
