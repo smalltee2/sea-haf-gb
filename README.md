@@ -98,7 +98,14 @@ Each cell is one byte, `round(8·√PM)` (255 = missing), deflated. The error is
 - **Active fires (owner, 15 Dec 2026):** Layers → Active fires (off by default). NASA FIRMS VIIRS 375 m detections of S-NPP,
   NOAA-20 and NOAA-21 in the last 24 h (low confidence left out), read at most once an hour by `scripts/fires.mjs` (secret
   `FIRMS_MAP_KEY`). Below zoom 6 the counts per 1° square, from zoom 6 each detection coloured by its fire radiative power.
-  Shown as reported; not used by the model.
+  Shown as reported; not used by the model. The layer's texts name only the satellites that deliver (owner, 21 Dec 2026): one
+  whose newest detection is 12 h old or more counts as not delivering ("NOAA-21 only; NOAA-20, S-NPP: no new data"), whether
+  FIRMS answers with nothing or with the same old set; the run warns once a day for a week when a satellite falls silent
+  (`data/fires-sat.json` keeps each satellite's newest detection; `sat` in the "fires" part of `latest.json`). 12 h because a
+  healthy VIIRS is never that late: an orbit takes 101 min and FIRMS publishes within about 3 h (NOAA-21 on 21 Dec 2026: newest
+  detection 0.9 h old, no gap above 1.6 h in 24 h). On 21 Dec 2026 only NOAA-21 delivered (about 27–37 thousand detections a
+  day against about 85 thousand with three satellites), so fewer fires are seen until the other two return (the three fly the same early-afternoon
+  and night orbit some 25–50 min apart: a place is now passed about twice a day instead of about six times).
 - **Place panel:** besides the forecast, the weather and the nearest station, how the raw model did in the place's region (from
   `score.json`: bias, RMSE, hours above 35.4 µg/m³ caught and false alarms at the lead day shown; the world when the region has
   fewer than 200 pairs) and what the model's PM2.5 is made of at the hour shown (GEOS-FP species every 3 h on the 0.5° grid:

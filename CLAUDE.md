@@ -69,7 +69,7 @@ for every assistant and every change, whoever makes it; `GEMINI.md` and `AGENTS.
    the page draws them (`drawStorms`). Don't move, smooth, extend or re-rate them; a track of our own or another agency (JMA,
    TMD) is a new method and goes to the owner first.
 6c. **Fires and composition are shown as given** (owner, 15 Dec 2026, "1-3"): the fire layer is NASA FIRMS VIIRS detections of the
-   last 24 h as reported (`scripts/fires.mjs`, secret `FIRMS_MAP_KEY`; skipped without it), the place panel's composition is
+   last 24 h as reported (`scripts/fires.mjs`, secret `FIRMS_MAP_KEY`; skipped without it; its texts name only the satellites whose newest detection is under 12 h old, `satStatus`, and the run warns when one falls silent), the place panel's composition is
    GEOS-FP's own species shares (`publishSpecies` in `scripts/geos_global.mjs`; nitrate and other aerosol fall in "carbon and
    other") and its accuracy section is `score.json` as scored (raw model, the region of `scripts/score.mjs`, whose `REGIONS`
    the page copies as `SC_REGIONS`, tested). None of them feeds the model or a correction; using fires in the forecast is a

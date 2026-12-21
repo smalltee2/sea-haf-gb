@@ -1045,7 +1045,8 @@ function drawStorms() {
 }
 map.on('zoomend', () => { if (S.L && S.L.storms && S.L.storms.list.length) drawStorms(); });
 // ---- active fires of the last 24 h (NASA FIRMS, VIIRS 375 m of S-NPP, NOAA-20 and NOAA-21; scripts/fires.mjs, owner 15 Dec 2026):
-// detections as reported, used by nothing else. Off by default and loaded only when switched on: fires/w.json (1° cells) below
+// detections as reported, used by nothing else. The texts name only the satellites that deliver (fires.sat of latest.json: no
+// detection newer than 12 h = not delivering; owner 21 Dec 2026). Off by default and loaded only when switched on: fires/w.json (1° cells) below
 // zoom 6, from zoom 6 the 10° tiles in view (at most 16). Drawn on one canvas, so tens of thousands of points stay fast; a white
 // ring tells them from the station dots (dark ring), as the reds of the fire scale are also AQI colours.
 map.createPane('fires').style.zIndex = 435;
@@ -1054,6 +1055,14 @@ const fiGet = u => { const k = u + '?b=' + S.L.fires.built; if (!fiC.has(k)) fiC
 const FI_N = [[100, '#67000d'], [25, '#cb181d'], [5, '#fb6a4a'], [0, '#fdae6b']], FI_P = [[100, '#67000d'], [20, '#cb181d'], [5, '#fb6a4a'], [-1, '#fdae6b']];
 const fiCol = (v, sc) => sc.find(c => v > c[0] - (sc === FI_N ? 1 : 0))[1];
 const SATN = { N: 'S-NPP', 2: 'NOAA-20', 1: 'NOAA-21' };
+// 'NOAA-21 only; NOAA-20, S-NPP: no new data'; '' for a latest.json without the satellite list
+function fiSats(F) {
+  if (!F || !Array.isArray(F.sat)) return '';
+  const nm = x => SATN[x[0]] || x[0], ok = F.sat.filter(x => x[3]).map(nm), out = F.sat.filter(x => !x[3]).map(nm);
+  if (!out.length) return ok.join(', ');
+  const no = T(`${out.join(', ')}: no new data`, `${out.join(', ')}: ไม่มีข้อมูลใหม่`);
+  return ok.length ? T(`${ok.join(', ')} only`, `เฉพาะ ${ok.join(', ')}`) + `; ${no}` : T(`no satellite with a detection in the last ${F.staleH || 12} h`, `ไม่มีดาวเทียมที่มีจุดตรวจพบใหม่ใน ${F.staleH || 12} ชม. ล่าสุด`);
+}
 async function drawFires() {
   const gen = ++fiGen, F = S.L && S.L.fires, on = S.fiOn && F && F.n > 0;
   if (!on) { fiLayer.clearLayers(); if (S.fiAttr) { map.attributionControl.removeAttribution(S.fiAttr); S.fiAttr = null; } return; }
@@ -1065,7 +1074,7 @@ async function drawFires() {
       const ll = [c[0], c[1] + off]; if (!b.contains(ll)) continue;
       add.push(L.circleMarker(ll, { ...o, radius: Math.min(8, 2.5 + Math.log2(c[2]) * 0.8), weight: 1, color: '#fff', opacity: 0.9, fillColor: fiCol(c[2], FI_N), fillOpacity: 0.9 })
         .bindPopup(() => `<b>${T(`${c[2]} fire detection${c[2] > 1 ? 's' : ''}`, `ตรวจพบไฟ ${c[2]} จุด`)}</b> ${T('in this 1° square (about 110 km) in the last 24 h', 'ในช่อง 1° นี้ (ประมาณ 110 กม.) ใน 24 ชม. ที่ผ่านมา')}<br>` +
-          T(`Total fire radiative power ${c[3]} MW`, `กำลังการแผ่รังสีความร้อนรวม ${c[3]} เมกะวัตต์`) + `<br><small>${T('Zoom in to see each detection.', 'ซูมเข้าเพื่อดูแต่ละจุด')}</small>`));
+          T(`Total fire radiative power ${c[3]} MW`, `กำลังการแผ่รังสีความร้อนรวม ${c[3]} เมกะวัตต์`) + `<br><small>${T('Zoom in to see each detection.', 'ซูมเข้าเพื่อดูแต่ละจุด')}${fiSats(F) ? ' VIIRS: ' + fiSats(F) + '.' : ''}</small>`));
     }
   } else {
     const keys = new Set(F.tiles), want = [];
@@ -1756,7 +1765,7 @@ function texts() {
   { const m = { pm: ['PM2.5', 'PM2.5'], wind: ['Wind', 'ลม'], rain: ['Rain', 'ฝน'], temp: ['Temp.', 'อุณหภูมิ'] };
     for (const b of $('qRail').querySelectorAll('[data-qlay]')) { const k = b.dataset.qlay, tx = T(...m[k]); b.querySelector('[data-qlbl]').textContent = tx; b.title = tx; b.setAttribute('aria-label', tx); } }
   const st = S.L && S.L.stations, F = S.L && S.L.fires, tl = (S.L && S.L.storms && S.L.storms.list) || [];
-  const fiTip = F && F.n ? T(`Active fires: ${F.n.toLocaleString('en')} detections (24 h, NASA FIRMS VIIRS)`, `จุดความร้อน: ${F.n.toLocaleString('th')} จุด (24 ชม. NASA FIRMS VIIRS)`) : T('Active fires (NASA FIRMS 24 h)', 'จุดความร้อน (NASA FIRMS 24 ชม.)');
+  const fiS = fiSats(F), fiTip = F && F.n ? T(`Active fires: ${F.n.toLocaleString('en')} detections (24 h, NASA FIRMS VIIRS${fiS ? ': ' + fiS : ''})`, `จุดความร้อน: ${F.n.toLocaleString('th')} จุด (24 ชม. NASA FIRMS VIIRS${fiS ? ': ' + fiS : ''})`) : T('Active fires (NASA FIRMS 24 h)', 'จุดความร้อน (NASA FIRMS 24 ชม.)');
   const tcTip = tl.length ? T(`Storm tracks: ${tl.length} active (${tl.map(s => s.name || s.num).join(', ')}) · JTWC / NHC`, `เส้นทางพายุ: ${tl.length} ลูก (${tl.map(s => s.name || s.num).join(', ')}) · JTWC / NHC`) : T('Storm tracks · no active tropical cyclone (JTWC / NHC)', 'เส้นทางพายุ · ขณะนี้ไม่มีพายุหมุนเขตร้อน (JTWC / NHC)');
   const stTip = (st ? T(`OpenAQ stations: ${st.n.toLocaleString('en')} stations · `, `สถานี OpenAQ: ${st.n.toLocaleString('th')} สถานี · `) : T('OpenAQ stations · ', 'สถานี OpenAQ · ')) + T('zoom 5 and closer', 'แสดงเมื่อซูมระดับ 5 ขึ้นไป');
   $('qFiT').textContent = T('Fires', 'จุดความร้อน'); $('qFi').title = fiTip; $('qFi').setAttribute('aria-label', fiTip);
@@ -1774,7 +1783,7 @@ function texts() {
   $('ovNote').textContent = [
     st ? T(`OpenAQ: ${st.n.toLocaleString('en')} stations (zoom ≥ 5)`, `OpenAQ: ${st.n.toLocaleString('th')} สถานี (ซูม ≥ 5)`) : '',
     tl.length ? T(`Storms: ${tl.map(s => s.name || s.num).join(', ')}`, `พายุ: ${tl.map(s => s.name || s.num).join(', ')}`) : T('Storms: none active', 'พายุ: ไม่มีพายุ'),
-    F && F.n ? T(`Fires 24 h: ${F.n.toLocaleString('en')} (VIIRS)`, `จุดความร้อน 24 ชม.: ${F.n.toLocaleString('th')} จุด (VIIRS)`) : ''
+    F && F.n ? T(`Fires 24 h: ${F.n.toLocaleString('en')} (VIIRS${fiS ? ', ' + fiS : ''})`, `จุดความร้อน 24 ชม.: ${F.n.toLocaleString('th')} จุด (VIIRS${fiS ? ' ' + fiS : ''})`) : ''
   ].filter(Boolean).join(' · ');
   $('dispT').textContent = T('Display', 'การแสดงผล');
   const sh = stepH(); $('prev').textContent = T(`‹ ${sh}h`, `‹ ${sh} ชม.`); $('next').textContent = T(`${sh}h ›`, `${sh} ชม. ›`);
