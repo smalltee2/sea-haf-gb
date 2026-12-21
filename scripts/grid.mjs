@@ -1,5 +1,7 @@
-// The global grid of FAH Global and its compact files. Shared by the builder (scripts/geos_global.mjs) and the tests; the page
-// (index.html) has its own copy of decode(), tileOf() and tileCells(), checked against this file by scripts/grid.test.mjs.
+// The global grid of FAH Global and its compact files. Shared by the builder (scripts/geos_global.mjs), the other pipeline
+// scripts and the tests; the page (index.html) has its own copy of the grid code (GRID, encode / decode, tileOf, tileCells,
+// cellOf, BANDS, bandOf and the detail and downscaling block NGRID ... ftileRange), checked against this file by
+// scripts/grid.test.mjs (CLAUDE.md rule 3).
 //
 // Grid: GEOS-FP's 0.25° × 0.3125° grid read with a stride of 2 in both directions (opendap hyperslab [0:2:720][0:2:1151]):
 // 361 rows from 90° S to 90° N every 0.5°, 576 columns from 180° W every 0.625° (about 55 × 70 km at the equator). Rows run

@@ -21,7 +21,7 @@ Southeast Asia with corrected forecasts.
   µg/m³) of the current hour with its US EPA band and advice, the 1-h value and the 24-h mean, the nearest OpenAQ station,
   the next 24 h every 3 h, the ECMWF weather of the hour (temperature, rain, wind, humidity, the NWS heat index), and the next
   3 days as 24-h means. The same values and sources as the place panel; nothing new is computed.
-- **Model:** GEOS-FP `inst1_2d_hwl_Nx`, variable `pm25` (total reconstructed dry PM2.5: dust, sea salt, black and organic carbon, sulphate; kg/m³, shown in µg/m³), 00 UTC
+- **Model:** GEOS-FP `inst1_2d_hwl_Nx`, variable `pm25` (total reconstructed dry PM2.5: dust, sea salt, black and organic carbon, sulphate, nitrate, ammonium; kg/m³, shown in µg/m³), 00 UTC
   run, hourly values (the value at each whole hour, not a mean), 123 steps on the page (22 UTC the day before to 00 UTC on day 6),
   243 kept for the scores (10 days). Until 14 Dec 2026 the page showed the 3-hour means of `tavg3_2d_aer_Nx` (owner's change to
   hourly). Read through NASA's OPeNDAP server (no key) at GEOS-FP's own 0.25° × 0.3125°; the world map uses every second point,
@@ -75,7 +75,7 @@ The page loads only what the viewer is looking at:
 | one 10° tile `g/<run>/t/<ty>_<tx>.bin` (all 123 steps) | when a point is clicked | a few to tens of KB |
 | native tiles `g/<run>/n/<ty>_<tx>.bin` (28 km) | at zoom 5 and closer, the tiles in view, at most 16 | tens of KB |
 | one 30° station region `st/<ry>_<rx>.json` | at zoom 5 and closer | a few KB |
-| `score.json` (the raw model's scores) | once, when a place is opened | ~25 KB on 20 Dec 2026 (~6 KB compressed; grows as lead days 7–10 fill) |
+| `score.json` (the raw model's scores) | once, when a place is opened | ~28 KB on 21 Dec 2026 (~7 KB compressed; grows as lead days 7–10 fill) |
 | `g/<run>/sp.json`, `g/<run>/sp/<ty>_<tx>.bin` (PM2.5 composition of a 10° tile, every 3 h) | when a place is opened | ~1 KB + up to ~30 KB |
 | `fires/w.json` (fires of 24 h on 1° cells), `fires/t/<ty>_<tx>.json` (each detection) | only with the fire layer on: below zoom 6 / from zoom 6 the tiles in view, at most 16 | tens to hundreds of KB |
 
