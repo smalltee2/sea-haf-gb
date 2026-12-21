@@ -122,7 +122,9 @@ jobs:
           for f in "$H"/pairs/pairs-*.csv.gz; do [ -e "$f" ] || continue; d=$(basename "$f" | cut -c7-14); [ "$d" \< "$CUT" ] && rm -f "$f"; done
           for f in "$H"/wx/wxpairs-*.csv.gz; do [ -e "$f" ] || continue; d=$(basename "$f" | cut -c9-16); [ "$d" \< "$CUT" ] && rm -f "$f"; done
           for f in "$H"/held/held-*.json; do [ -e "$f" ] || continue; d=$(basename "$f" | cut -c6-13); [ "$d" \< "$CUT" ] && rm -f "$f"; done
-          if node -e 'const s=JSON.parse(require("fs").readFileSync("data/score.json","utf8"));process.exit(Date.now()-s.built>6*3600e3?0:1)' 2>/dev/null || [ ! -f data/score.json ]; then
+          # 5.5 h, not 6: the file is written a few minutes into the run, so the sixth hourly run after it found it just under 6 h old
+          # and the scores came every 7 h (20-21 Dec 2026: 13:23, 20:23, 03:23 UTC)
+          if node -e 'const s=JSON.parse(require("fs").readFileSync("data/score.json","utf8"));process.exit(Date.now()-s.built>5.5*3600e3?0:1)' 2>/dev/null || [ ! -f data/score.json ]; then
             node scripts/score.mjs "$H/pairs"
             # multi-level expert ensemble, silent test (scripts/experts.mjs, owner 16 Dec 2026): replayed from the pair logs into
             # data/experts.json (not published); day sums of complete days to experts/ on this branch, kept beyond the 35 days
