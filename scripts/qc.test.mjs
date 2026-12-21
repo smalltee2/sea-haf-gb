@@ -19,6 +19,21 @@ test('qc: a station far above its neighbours on 3 of 7 days is suspect from the 
   assert.equal(s.get('9').has('2026-12-15'), false); assert.equal(s.get('9').get('2026-12-16'), 'h'); assert.equal(s.get('9').get('2026-12-18'), 'h');
 });
 
+test('qc: a one-day jump far above the neighbours and its own other days is suspect that day only; a shared episode, a steady high station and a one-day drop are not', () => {
+  const D7 = ['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20', '2026-12-21'];
+  const town = (id0, la, lo, val) => [[0, 0, 0], [1, 0.05, 0], [2, 0, 0.05], [3, 0.05, 0.05]].flatMap(([i, a, o]) => rows(id0 + i, la + a, lo + o, D7, val));
+  const lines = [...town(1, 52.2, 0.1, () => 6), ...rows(9, 52.18, 0.22, D7, k => (k === 6 ? 279 : 0))];           // OpenAQ 4019582, 20 Dec 2026
+  lines.push(...town(11, 28.6, 77.2, k => (k === 6 ? 300 : 20)), ...rows(19, 28.62, 77.22, D7, k => (k === 6 ? 400 : 15)));  // an episode the neighbours share
+  lines.push(...town(21, 50.6, 13.8, () => 2), ...rows(29, 50.62, 13.82, D7.slice(0, 2), () => 70));                // high on both of its 2 days: no jump
+  lines.push(...town(31, 43.2, 76.9, () => 96), ...rows(39, 43.22, 76.92, D7, k => (k === 5 ? 5 : 60)));           // one day far lower: not this rule
+  lines.push(...town(41, 44.9, -123, () => 2), ...rows(49, 44.92, -123.02, D7, k => (k === 6 ? 45 : 5)));          // 9 times its own days but under 50 µg/m³ above
+  const s = suspects([head + lines.join('\n') + '\n']);
+  assert.deepEqual([...s.keys()], ['9']); assert.deepEqual([...s.get('9')], [['2026-12-20', 'j']]);
+  // a fault that lasts: the jump rule takes its first two days, the 3-day rule the third
+  const s3 = suspects([head + [...town(1, 52.2, 0.1, () => 6), ...rows(9, 52.18, 0.22, D7, k => (k >= 5 ? 279 : 0))].join('\n') + '\n']);
+  assert.deepEqual([...s3.get('9')], [['2026-12-19', 'j'], ['2026-12-20', 'j'], ['2026-12-21', 'h']]);
+});
+
 test('qc: stuck at 0-1 while the neighbours read above 30 is suspect at once; a clean place reading 0 is not', () => {
   const nb = [[1, 0, 0], [2, 0.05, 0], [3, 0, 0.05]], lines = [];
   lines.push(...nb.flatMap(([i, a, o]) => rows(i, 43.2 + a, 76.9 + o, D, () => 60)), ...rows(5, 43.22, 76.92, D, k => (k < 3 ? 40 : 0.2)));

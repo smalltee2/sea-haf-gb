@@ -5,18 +5,31 @@
 //   'h' / 'l'  on at least 3 days its daily median (at least 6 reports) differs from the median of the daily medians of its
 //              neighbours (other stations 0.2-50 km away, at least 3 that day) by more than a factor 3 (values below 1 µg/m³
 //              taken as 1) and by more than 15 µg/m³; 'h' when the newest such day it read higher, 'l' lower;
+//   'j'        (that day only; owner, 21 Dec 2026) its daily median (at least 6 reports) is more than 10 times and more than 50 µg/m³
+//              above both the neighbours' median of that day and its own median of the other days within 6 days before and after
+//              (at least 3 such days): a one-day jump, as OpenAQ 4019582 (Cambridge, UK: 0 all week, 140-535 µg/m³ for 17 h of
+//              20 Dec 2026 while its 8 neighbours read 6, then 0 again), which the 3-day rule cannot catch;
 //   'z'        on at least one day it read 1 µg/m³ or less in every report (at least 12) while that neighbours' median was above 30;
 //   'p'        (every day) its position is impossible: (0, 0), or south of 60° S while the swapped (lon, lat) lies within 50 km of a
 //              place of geo/places.tsv (lat and lon exchanged by the provider, as OpenAQ 3349927, Valdosta, Georgia).
 // Neighbours closer than 0.2 km are the same site reported twice, not an independent check. Real high pollution passes when
 // the neighbours agree (tested on Bishkek, Karaganda, Khujand, Strumica, Sofia, Bucharest, 14-19 Dec 2026); stations without 3
 // neighbours (most of China in OpenAQ) cannot be checked by rules h, l and z.
+// The jump rule is one-sided and needs both references, from its test on the logs of 14-21 Dec 2026 (64,247 station-days with 3
+// neighbours; README "Station check"): it adds 6 station-days of 6 stations (Cambridge UK, Canoga Park, Englewood, Salem and Easton
+// US, Papendrecht NL), each alone among 8-284 neighbours, none in a pollution episode. Against the neighbours alone it would
+// also take a basin station whose 3 neighbours lie 32-41 km away (Teplice, CZ: 33-52 µg/m³ every day) and the first days of
+// stations the 3-day rule takes anyway; at a factor 5 and 30 µg/m³ a Yerevan station in an episode a neighbour shared; at a
+// factor 3 and 15 µg/m³ 48 days, mostly real local smoke; and a low-side jump takes Almaty's foothill stations on days when
+// their nearest neighbours read low too (clean air above the inversion). A fault shorter than half the reports of a UTC day
+// does not move the daily median and is not caught.
 // Test on the logs of 14-19 Dec 2026: README "Station check". Used by score.mjs (the scores leave suspect station-days out)
 // and stations.mjs (the page marks the station; it is still shown); the fits and shadow tests leave them out too (owner, 20 Dec 2026:
 // dropSuspects in fit_downscale.mjs, experts.mjs, fit_experts.mjs, kalman_replay.mjs; held_shadow.mjs skips the marked stations).
 import { readFile } from 'node:fs/promises';
 
-export const QC = { days: 7, km: 50, sameKm: 0.2, minNb: 3, minDayN: 6, factor: 3, absDiff: 15, minBad: 3, lowV: 1, lowNb: 30, lowDayN: 12 };
+export const QC = { days: 7, km: 50, sameKm: 0.2, minNb: 3, minDayN: 6, factor: 3, absDiff: 15, minBad: 3, lowV: 1, lowNb: 30, lowDayN: 12,
+  jFactor: 10, jAbs: 50, jDays: 6, jMinOwn: 3 };
 
 const median = a => { const s = Float64Array.from(a).sort(), n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null; };
 export const kmBetween = (a1, o1, a2, o2) => { const r = Math.PI / 180, s = Math.sin((a2 - a1) * r / 2) ** 2 + Math.cos(a1 * r) * Math.cos(a2 * r) * Math.sin((o2 - o1) * r / 2) ** 2;
@@ -58,9 +71,11 @@ export function badPosition(lat, lon, places) {
   return places.some(([pa, po]) => Math.abs(pa - lon) < 0.5 && kmBetween(lon, lat, pa, po) <= 50);
 }
 
-/** pair-log texts (+ places for the position rule) -> Map loc -> Map day -> code ('h', 'l', 'z', 'p'): the suspect station-days */
+const farAbove = (v, ref, f, a) => v / Math.max(ref, 1) > f && v - ref > a;
+
+/** pair-log texts (+ places for the position rule) -> Map loc -> Map day -> code ('h', 'l', 'j', 'z', 'p'): the suspect station-days */
 export function suspects(texts, places = [], cfg = QC) {
-  const { pos, days } = dailyOf(texts), NB = neighbours(pos, cfg.km, cfg.sameKm), bad = new Map(), out = new Map();
+  const { pos, days } = dailyOf(texts), NB = neighbours(pos, cfg.km, cfg.sameKm), bad = new Map(), jump = new Map(), out = new Map();
   const allDays = [...new Set([...days.values()].flatMap(m => [...m.keys()]))].sort();
   for (const [loc, dm] of days) {
     const b = new Map();
@@ -69,16 +84,20 @@ export function suspects(texts, places = [], cfg = QC) {
       if (nv.length < cfg.minNb) continue; const m = median(nv);
       if (x.n >= cfg.minDayN && Math.max(x.med, m) / Math.max(Math.min(x.med, m), 1) > cfg.factor && Math.abs(x.med - m) > cfg.absDiff) b.set(day, x.med > m ? 'h' : 'l');
       if (x.n >= cfg.lowDayN && x.max <= cfg.lowV && m > cfg.lowNb) b.set(day, 'z');
+      if (x.n >= cfg.minDayN && farAbove(x.med, m, cfg.jFactor, cfg.jAbs)) {   // a one-day jump: also far above its own other days
+        const own = []; for (let k = -cfg.jDays; k <= cfg.jDays; k++) { const y = k && dm.get(dayOf(day, k)); if (y && y.n >= cfg.minDayN) own.push(y.med); }
+        if (own.length >= cfg.jMinOwn && farAbove(x.med, median(own), cfg.jFactor, cfg.jAbs)) { if (!jump.has(loc)) jump.set(loc, new Set()); jump.get(loc).add(day); }
+      }
     }
     if (b.size) bad.set(loc, b);
   }
   for (const loc of days.keys()) {
-    const p = pos.get(loc), isP = badPosition(p[0], p[1], places), b = bad.get(loc), s = new Map();
+    const p = pos.get(loc), isP = badPosition(p[0], p[1], places), b = bad.get(loc), J = jump.get(loc), s = new Map();
     for (const day of allDays) {
-      if (isP) { s.set(day, 'p'); continue; } if (!b) continue;
+      if (isP) { s.set(day, 'p'); continue; } if (!b) continue;   // a jump day is in b too (as 'h')
       let n = 0, last = null, z = false;
       for (let k = cfg.days - 1; k >= 0; k--) { const c = b.get(dayOf(day, -k)); if (!c) continue; if (c === 'z') z = true; else { n++; last = c; } }
-      if (z) s.set(day, 'z'); else if (n >= cfg.minBad) s.set(day, last);
+      if (z) s.set(day, 'z'); else if (n >= cfg.minBad) s.set(day, last); else if (J?.has(day)) s.set(day, 'j');
     }
     if (s.size) out.set(loc, s);
   }

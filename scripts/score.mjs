@@ -116,6 +116,9 @@ async function main() {
   const w = s.hourly.World?.[0], wd = s.daily.World?.[0];
   console.log(`score: ${from}-${to}, ${s.pairs} pairs (${s.skipped} pairs of ${out.qc.stationDays} suspect station-days left out; ${out.qc.suspectNow} stations suspect on ${newest}); day 1 hourly n ${w?.n} bias ${w?.bias} RMSE ${w?.rmse} r ${w?.r}` +
     (wd ? `; daily n ${wd.n} high days POD ${wd.pod} FAR ${wd.far}` : ''));
+  { const by = {}; for (const m of sus.values()) for (const c of m.values()) by[c] = (by[c] || 0) + 1;   // station-days by rule (qc.mjs)
+    const J = [...sus].flatMap(([loc, m]) => [...m].filter(([, c]) => c === 'j').map(([d]) => `${loc} ${d.slice(5)}`));
+    console.log(`  station check: suspect station-days by rule ${['h', 'l', 'j', 'z', 'p'].map(c => `${c} ${by[c] || 0}`).join(', ')}` + (J.length ? `; one-day jumps (j): ${J.slice(0, 30).join(', ')}${J.length > 30 ? ', ...' : ''}` : '')); }
   for (const [reg, v] of Object.entries(s.hourly)) { const x = v[0]; if (x) console.log(`  ${reg}: n ${x.n} (${x.stations} st) obs ${x.obs} model ${x.model} bias ${x.bias} RMSE ${x.rmse} r ${x.r}`); }
 }
 if (import.meta.url === `file://${process.argv[1]}`) main().catch(e => { console.log(`score: failed: ${e.message}`); if (process.env.GITHUB_ACTIONS) console.log(`::warning title=Score::${e.message}`); });

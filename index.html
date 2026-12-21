@@ -1092,6 +1092,7 @@ const stLayer = L.layerGroup().addTo(map);
 const stRegion = k => { if (!S.stRegions.has(k)) S.stRegions.set(k, fetch('st/' + k + '.json').then(r => (r.ok ? r.json() : [])).catch(() => [])); return S.stRegions.get(k); };
 // a sixth element of a station row: the automatic station check (scripts/qc.mjs) finds it suspect; it is shown, marked
 const QC_WHY = { h: ['reads far higher than the stations around it', 'ค่าสูงกว่าสถานีรอบข้างมาก'], l: ['reads far lower than the stations around it', 'ค่าต่ำกว่าสถานีรอบข้างมาก'],
+  j: ['jumped for a day far above the stations around it and its own other days', 'ค่ากระโดดขึ้นในวันเดียว สูงกว่าสถานีรอบข้างและค่าของตัวเองในวันอื่นมาก'],
   z: ['reads 0–1 µg/m³ while the stations around it read high', 'วัดได้ 0–1 µg/m³ ขณะที่สถานีรอบข้างค่าสูง'], p: ['its reported position is impossible (latitude and longitude swapped?)', 'ตำแหน่งที่รายงานเป็นไปไม่ได้ (สลับละติจูดกับลองจิจูด?)'] };
 const qcNote = q => (QC_WHY[q] ? `${T('Suspect', 'น่าสงสัย')}: ${T(...QC_WHY[q])} ` + (q === 'p' ? T('(left out of the scores).', '(ไม่นำมาคิดคะแนน)') :
   T('(checked against the stations within 50 km over 7 days; left out of the scores).', '(เทียบกับสถานีในรัศมี 50 กม. ช่วง 7 วัน ไม่นำมาคิดคะแนน)')) : '');

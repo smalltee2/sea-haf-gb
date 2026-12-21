@@ -2,7 +2,7 @@
 // One paged request (OpenAQ v3 /parameters/2/latest, key in the GitHub secret OPENAQ_API_KEY, never in a file). Values are as the
 // providers report them, not checked by us beyond a range and an age: the page says so. Some providers report 24-h means
 // (e.g. OpenAQ's copies of Thailand's Air4Thai) rather than hourly values.
-// Writes <DATA>/st/<ry>_<rx>.json ([[lat, lon, µg/m³, minutes since 1970 UTC, location id], ...]; a sixth element 'h', 'l', 'z'
+// Writes <DATA>/st/<ry>_<rx>.json ([[lat, lon, µg/m³, minutes since 1970 UTC, location id], ...]; a sixth element 'h', 'l', 'j', 'z'
 // or 'p' marks a station the automatic station check finds suspect, <DATA>/qc.json of scripts/qc.mjs via score.mjs: the page
 // still shows it, marked) and the "stations" part of <DATA>/latest.json. A failure keeps the previous files.
 // Run: OPENAQ_API_KEY=... node scripts/stations.mjs

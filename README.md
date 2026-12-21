@@ -141,12 +141,31 @@ the model against what the page shows beside it, not against reference monitors 
 **Station check (test, owner 19 Dec 2026).** `scripts/qc.mjs`, run with the scores, compares each station with its neighbours
 (other stations 0.2–50 km away, at least 3), never with the model. A station-day is suspect when in the 7 days ending that day
 its daily median differed from the neighbours' median by more than a factor 3 and more than 15 µg/m³ on at least 3 days (higher
-or lower), or it read 1 µg/m³ or less all day while the neighbours' median was above 30, or its position is impossible ((0, 0), or
+or lower), or (that day only; owner, 21 Dec 2026) its daily median jumped to more than 10 times and more than 50 µg/m³ above both the
+neighbours' median and its own median of the other days within 6 days (at least 3), or it read 1 µg/m³ or less all day while the neighbours' median was above 30, or its position is impossible ((0, 0), or
 south of 60° S with latitude and longitude swapped onto a place of the search list). The scores leave suspect station-days out, and so do the fits and shadow tests (owner, 20 Dec 2026: the downscaling fit, the expert replay and its fit, the Kalman replay; the HELD shadow skips the marked stations);
 the page still shows the station, marked "suspect" (dashed dot, a note in the popup, the place panel and Home). Logs of 14–19 Dec
 2026: 92 of 10,043 stations suspect on 19 Dec (Europe 27, North America 26, South Asia 18, Africa 7, Southeast Asia 6, Middle
 East 4, North & Central Asia 3, Antarctica 1), among them every station of the daily check's hand list except one Beijing sensor with too few neighbours;
 none in Bishkek, Karaganda, Khujand, Strumica, Sofia or Bucharest, and none of the UK sensors that report whole numbers.
+
+One-day jump rule, tested on the logs of 14–21 Dec 2026 (64,247 station-days with 3 neighbours; the example was OpenAQ 4019582,
+Cambridge UK: 0 all week, 140–535 µg/m³ for 17 h of 20 Dec while its 8 neighbours had a median of 6, then 0 again). It adds 6
+station-days of 6 stations, all checked by hand: Cambridge; Canoga Park, California (3–7 µg/m³ with single reports of 721 and
+875; 284 neighbours, none above 48); Easton, Pennsylvania (132–508; the 3-day rule takes it two days later); Englewood,
+Colorado (100–216 for 16 h, 88 neighbours with medians of 7 or less, the nearest at 3 km reading 5); Papendrecht, Netherlands
+(483 falling smoothly to 1 in 18 h, then 239–410; the neighbour at 3 km read 7); Salem, Oregon (a step from 13 to 117, then
+63–86 for 12 h; the neighbour at 1 km read 3). Four are instrument faults; the last two are a fault or a source at the
+sensor itself, seen by no neighbour 1–3 km away. None is in a pollution episode: of the 1,999 station-days with a median above
+100 µg/m³ the rule takes 3 (Cambridge, Englewood, Easton), none in South Asia, Central Asia or the Balkans. Scores with and
+without it: 97 of 1,402,850 pairs more left out; day-1 hourly RMSE world 31.92 → 31.86, Europe 27.09 → 26.86, North America
+13.56 → 13.40; hours above 35.4 µg/m³: 67 fewer misses, hits and false alarms unchanged, POD and false-alarm ratio the same to
+two decimals in every region. Variants that failed the hand check and were not used: against the neighbours alone (also
+takes Teplice, Czechia, 33–52 µg/m³ every day in its basin with its 3 neighbours 32–41 km away); a factor 5 and 30 µg/m³
+(takes a Yerevan station at 346 µg/m³ in an episode one neighbour shared); a factor 3 and 15 µg/m³ (48 days, mostly real
+local smoke that neighbours partly share); a low-side jump (takes Almaty's foothill stations on days when their nearest
+neighbours read low too). A fault shorter than half a UTC day's reports is not caught (the rule looks at the daily median).
+The test covers 8 days of December; `score.mjs` lists the jump days in its log, to be looked over again when the logs span the burning season.
 
 ### Multi-level experts (silent test)
 
