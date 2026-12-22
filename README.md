@@ -156,6 +156,14 @@ the page still shows the station, marked "suspect" (dashed dot, a note in the po
 East 4, North & Central Asia 3, Antarctica 1), among them every station of the daily check's hand list except one Beijing sensor with too few neighbours;
 none in Bishkek, Karaganda, Khujand, Strumica, Sofia or Bucharest, and none of the UK sensors that report whole numbers.
 
+Spike hours (owner, 22 Dec 2026). A fault shorter than half a day does not move the daily median. At a station with a suspect day at
+most 7 days before or after, the scores, fits and shadow tests therefore also leave out each hour that reads more than 10 times and
+more than 100 µg/m³ above both the median of its neighbours at that hour (at least 3) and its own median of the other hours within
+72 h (at least 24). Logs of 14–22 Dec 2026 (1.19 million station-hours with 3 neighbours): 32 hours of 5 stations, among them the 8
+hours of 21 Dec at Cambridge. Day-1 hourly RMSE: Europe 26.01 → 25.84, North America 13.70 → 13.60, world 31.90 → 31.85; no hour above
+35.4 µg/m³ that the model had caught is lost. The same limits at every station would take 139 hours of 63 stations, many of them
+rising and falling over hours as smoke from a fire nearby does, so they are not used there. The page still marks stations by day.
+
 One-day jump rule, tested on the logs of 14–21 Dec 2026 (64,247 station-days with 3 neighbours; the example was OpenAQ 4019582,
 Cambridge UK: 0 all week, 140–535 µg/m³ for 17 h of 20 Dec while its 8 neighbours had a median of 6, then 0 again). It adds 6
 station-days of 6 stations, all checked by hand: Cambridge; Canoga Park, California (3–7 µg/m³ with single reports of 721 and
@@ -171,7 +179,7 @@ two decimals in every region. Variants that failed the hand check and were not u
 takes Teplice, Czechia, 33–52 µg/m³ every day in its basin with its 3 neighbours 32–41 km away); a factor 5 and 30 µg/m³
 (takes a Yerevan station at 346 µg/m³ in an episode one neighbour shared); a factor 3 and 15 µg/m³ (48 days, mostly real
 local smoke that neighbours partly share); a low-side jump (takes Almaty's foothill stations on days when their nearest
-neighbours read low too). A fault shorter than half a UTC day's reports is not caught (the rule looks at the daily median).
+neighbours read low too). A fault shorter than half a UTC day's reports is caught only by the spike-hour rule above, at stations already found faulty.
 The test covers 8 days of December; `score.mjs` lists the jump days in its log, to be looked over again when the logs span the burning season.
 
 ### Multi-level experts (silent test)

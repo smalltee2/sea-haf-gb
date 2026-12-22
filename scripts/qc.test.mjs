@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { suspects, neighbours, badPosition, placesOf } from './qc.mjs';
+import { suspects, spikeHours, dropSuspects as dropS, neighbours, badPosition, placesOf } from './qc.mjs';
 import { score } from './score.mjs';
 import { toRegions } from './stations.mjs';
 
@@ -71,4 +71,21 @@ test('qc: dropSuspects leaves out exactly the rows of the suspect station-days',
   const sus = new Map([['a', new Map([['2026-12-14', 'h']])]]), d = dropSuspects([txt], [], sus);
   assert.equal(d.dropped, 1); assert.equal(d.stationDays, 1);
   assert.equal(d.texts[0], 't,loc,lat,lon,obs,b0\n2026-12-14T02:00Z,b,1,1,11,9\n2026-12-15T01:00Z,a,1,1,12,9\n');
+});
+
+test('qc: spike hours are left out only at a station with a suspect day within 7 days; a spike the neighbours share stays', () => {
+  const D8 = ['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20', '2026-12-21'];
+  const hr = (loc, lat, lon, val) => D8.flatMap((d, k) => Array.from({ length: 24 }, (_, h) => `${d}T${String(h).padStart(2, '0')}:00Z,${loc},${lat},${lon},${val(k, h)},9`));
+  const town = (id0, la, lo, val) => [[0, 0, 0], [1, 0.05, 0], [2, 0, 0.05], [3, 0.05, 0.05]].flatMap(([i, a, o]) => hr(id0 + i, la + a, lo + o, val));
+  const spike = (k, h) => k === 7 && h >= 16 && h < 20;
+  const lines = [...town(1, 52.2, 0.1, () => 6), ...hr(9, 52.18, 0.22, (k, h) => (k === 6 ? 279 : spike(k, h) ? 350 : 0)),   // faulty on 20 Dec (j), 4 h on 21 Dec: OpenAQ 4019582
+    ...hr(8, 52.22, 0.2, (k, h) => (spike(k, h) ? 350 : 5)),                                                             // the same spike, never found faulty: kept
+    ...town(11, 28.6, 77.2, (k, h) => (spike(k, h) ? 300 : 6)), ...hr(19, 28.62, 77.22, (k, h) => (k === 6 ? 279 : spike(k, h) ? 350 : 0))];   // its neighbours rise too: kept
+  const txt = head + lines.join('\n') + '\n', sus = suspects([txt]), S = spikeHours([txt], sus);
+  assert.deepEqual([...sus.keys()].sort(), ['19', '9']);
+  assert.deepEqual([...S].sort(), [16, 17, 18, 19].map(h => `9|2026-12-21T${h}:00Z`));
+  const only = d => spikeHours([txt], new Map([['9', new Map([[d, 'h']])]])).size;
+  assert.equal(only('2026-12-12'), 0); assert.equal(only('2026-12-13'), 24); assert.equal(only('2026-12-14'), 28);   // 20 Dec is 8, 7 and 6 days after, 21 Dec one more
+  const d = dropS([txt]); assert.equal(d.hours, 4); assert.equal(d.dropped, 24 * 2 + 4);
+  const a = score([txt], 10, null, sus), b = score([txt], 10, null, sus, S); assert.equal(a.pairs - b.pairs, 4); assert.equal(b.skipped, d.dropped);
 });

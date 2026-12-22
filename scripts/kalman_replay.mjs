@@ -89,7 +89,7 @@ async function main() {
   const texts = await Promise.all(files.map(async f => zlib.gunzipSync(await fs.readFile(path.join(dir, f))).toString()));
   // suspect station-days of the station check left out, as in the scores (owner, 20 Dec 2026)
   const D = dropSuspects(texts, await loadPlaces()), rows = readRows(D.texts), out = replay(rows);
-  console.log(`kalman replay: ${D.dropped} pairs of ${D.stationDays} suspect station-days left out (scripts/qc.mjs)`);
+  console.log(`kalman replay: ${D.dropped} pairs of ${D.stationDays} suspect station-days and ${D.hours} spike hours left out (scripts/qc.mjs)`);
   console.log(`kalman replay: ${files.length} files, ${rows.length} station-hours, ${new Set(rows.map(r => r.loc)).size} stations; issue at ${ISSUE_H} UTC, high > ${HIGH}`);
   console.log('lead day      n   bias raw/kf    RMSE raw/kf    caught raw/kf   false-alarm ratio raw/kf');
   out.lead.forEach((s, d) => { if (s.n) console.log(`${String(d + 1).padStart(4)} ${String(s.n).padStart(9)}   ${s.raw.bias} / ${s.kalman.bias}   ${s.raw.rmse} / ${s.kalman.rmse}   ${s.raw.hits} / ${s.kalman.hits} of ${s.raw.hits + s.raw.miss}   ${s.raw.far} / ${s.kalman.far}`); });
