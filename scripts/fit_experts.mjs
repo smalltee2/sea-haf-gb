@@ -8,7 +8,9 @@
 // the ensemble's RMSE (µg/m³) at lead days 1-5 (the days the page shows). The test then compares the fitted constants with
 // SEA-HAF's on the test days, which neither saw: they pass only with a lower RMSE, at least as many hours above 35.4 caught and
 // a false-alarm ratio no larger (the gate of SEA-HAF's fits; CLAUDE.md rule 6). Where they do not pass, SEA-HAF's stay.
-// The search stops after 25 min with the best so far (the hourly job has 75 min). Needs at least MIN_DAYS scored days (fewer: nothing is written and SEA-HAF's stay).
+// The search stops after 25 min with the best so far (the hourly job has 75 min). Needs at least MIN_DAYS full scored days (fewer: nothing is
+// written and SEA-HAF's stay). Only full UTC days count and are used (owner, 22 Dec 2026): the hours scored right after the warm-up and the
+// day still running are left out (fullDays); before, they counted as days and the minimum was reached about 1.5 days early.
 // Writes <out> (default data/experts-fit.json, kept in the cache, not published): { built, pass, note, cfg, days, fit, test }.
 // Run: node scripts/fit_experts.mjs <folder of pairs-*.csv.gz> [out.json]
 import fs from 'node:fs/promises';
@@ -20,15 +22,21 @@ import { dropSuspects, loadPlaces } from './qc.mjs';
 export const MIN_DAYS = 14;
 export const GRID = { 'kf.Q': [0.005, 0.01, 0.02, 0.05, 0.1], 'kf.R': [0.05, 0.15, 0.4], 'kf.efoldH': [24, 48, 96, 240], shrinkK: [5, 20, 80],
   eta: [0.5, 1, 2, 5], share: [0.01, 0.05, 0.2], clip: [Math.LN2, Math.log(3), Math.log(5)] };
-const DAY = 864e5;
+const DAY = 864e5, HOUR = 3600e3;
 
 const setP = (p, k, v) => (k.startsWith('kf.') ? { ...p, kf: { ...p.kf, [k.slice(3)]: v } } : { ...p, [k]: v });
 const getP = (p, k) => (k.startsWith('kf.') ? p.kf[k.slice(3)] : p[k]);
 
+/** the days of a replay (ms of 00 UTC, sorted) that lie wholly between the end of the warm-up and the newest value; a day holds the
+ *  hour means stamped 01:00 to 24:00 UTC (at their end), as in experts.mjs */
+export function fullDays(days, first, last, warmDays = EX.warmDays) {
+  return [...days].filter(d => d + HOUR >= first + warmDays * DAY && last >= d + DAY - HOUR / 2).sort((a, b) => a - b);
+}
+
 /** P (readPairs) -> { pass, note, cfg, days, fit, test } or null when too few days */
 export function fit(P, grid = GRID, minDays = MIN_DAYS, log = () => {}, budgetMs = Infinity) {
-  const base = replay(P, EX), dayList = [...base.days.keys()].sort((a, b) => a - b);
-  if (dayList.length < minDays) return { pass: false, note: `${dayList.length} scored days, ${minDays} needed`, days: dayList.length };
+  const base = replay(P, EX), dayList = base ? fullDays(base.days.keys(), P.T[0], P.T[P.n - 1]) : [];
+  if (dayList.length < minDays) return { pass: false, note: `${dayList.length} full scored days, ${minDays} needed`, days: dayList.length };
   const cut = dayList[Math.floor(dayList.length * 2 / 3)], first = dayList[0], end = dayList[dayList.length - 1] + DAY;
   const score = (p, from, to) => sumDays((p === EX ? base : replay(P, p)).days, from, to);
   let best = EX, bestR = score(EX, first, cut).ens.rmse; const t0 = Date.now();

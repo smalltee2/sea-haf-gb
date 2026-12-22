@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readPairs, withFit, EX } from './experts.mjs';
-import { fit } from './fit_experts.mjs';
+import { fit, fullDays } from './fit_experts.mjs';
 
 // days of hourly values at 8 stations (centred 2.1 below the old 45 so the cases sit the same way about HIGH = 35.4 as they did about 37.5): the raw model is (obs + 1) / 3 - 1, and the error moves slowly from day to day
 function logs(nDays, drift = 0.3) {
@@ -35,4 +35,14 @@ test('fit_experts: better RMSE and more hours caught but more false alarms on th
   const r = fit(readPairs(logs(26, 0.3)), { clip: [Math.LN2, Math.log(5)] });
   assert.ok(r.test.fitted.rmse < r.test.seahaf.rmse && r.test.fitted.far > r.test.seahaf.far);
   assert.equal(r.pass, false); assert.equal(withFit(r), EX);
+});
+
+test('fit_experts: only full days count: not the hours right after the warm-up, not the day still running', () => {
+  const D = d => Date.parse(d + 'T00:00Z'), days = ['2026-12-20', '2026-12-21', '2026-12-22'].map(D), t = x => Date.parse(x);
+  // the real logs of 22 Dec 2026: first value 14 Dec 00:00 (so one scored hour stamped 21 Dec 00:00, of 20 Dec), newest 22 Dec 07:00
+  assert.deepEqual(fullDays(days, t('2026-12-14T00:00Z'), t('2026-12-22T07:00Z')), [D('2026-12-21')]);
+  assert.deepEqual(fullDays(days, t('2026-12-14T00:00Z'), t('2026-12-23T00:00Z')), [D('2026-12-21'), D('2026-12-22')]);
+  assert.deepEqual(fullDays(days, t('2026-12-14T03:00Z'), t('2026-12-22T07:00Z')), []);
+  const P = readPairs(logs(26, 0)), last = P.T[P.n - 1], n = fit(P, {}).days;   // 26 days, 7 of them warm-up
+  assert.equal(n, 19); const part = readPairs(logs(26.5, 0)); assert.ok(part.T[part.n - 1] > last); assert.equal(fit(part, {}).days, 19);
 });

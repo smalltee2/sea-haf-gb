@@ -181,7 +181,7 @@ station Kalman filter, the station's mean log error of the last 7 days, the same
 (3 days), the region and the world (7 days); each mean shrunk toward 0 by n/(n + 20). They are combined with SEA-HAF's
 fixed-share exponential weights (eta 2, share 0.05; one set per region and lead day, updated daily on the forecasts verified
 the day before) and the combined correction is limited to a factor of 2. These constants are SEA-HAF's to start with; once a
-week (03 UTC run, from 14 scored days on) `scripts/fit_experts.mjs` fits them (Kalman Q, R and fade, the shrinkage, eta, share
+week (03 UTC run, from 14 full scored days on; the hours after the warm-up and the day still running do not count) `scripts/fit_experts.mjs` fits them (Kalman Q, R and fade, the shrinkage, eta, share
 and limit) on the earlier two thirds of the scored days and keeps them only where the later third, which the fit did not see,
 has a lower RMSE, at least as many hours above 35.4 caught and no larger false-alarm ratio (`data/experts-fit.json`). Causal like the Kalman replay; the first 7 days of
 logs only train. Every 6 h it writes `data/experts.json` (not published) and the day sums of complete days to `experts/` on the
