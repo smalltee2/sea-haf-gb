@@ -1268,7 +1268,7 @@ function wxAt(lat, lng) {
   if (!WX.has(key)) WX.set(key, fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lng.toFixed(3)}&hourly=temperature_2m,precipitation,wind_speed_10m,wind_direction_10m,relative_humidity_2m&models=ecmwf_ifs&wind_speed_unit=ms&timeformat=unixtime&timezone=GMT&past_days=1&forecast_days=6`)
     .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
     .then(j => { const h = j.hourly, m = new Map(); h.time.forEach((t, k) => m.set(t * 1000, [h.temperature_2m[k], h.precipitation[k], h.wind_speed_10m ? h.wind_speed_10m[k] : null, h.wind_direction_10m ? h.wind_direction_10m[k] : null, h.relative_humidity_2m ? h.relative_humidity_2m[k] : null])); return { m, elev: j.elevation }; })
-    .catch(e => { WX.delete(key); throw e; }));
+    .catch(e => { setTimeout(() => WX.delete(key), 60e3); throw e; }));   // a failed request is tried again after a minute, not at every redraw (33 requests in 10 s of play while the service answered 429)
   return WX.get(key);
 }
 const fmtTC = v => (v == null ? '–' : v.toFixed(1) + ' °C');
