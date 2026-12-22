@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseTcw, parseTcm, preText, tcwLinks } from './storms.mjs';
+import { parseTcw, parseTcm, preText, tcwLinks, isTcfa } from './storms.mjs';
 
 // trimmed from the JTWC warning of 05S (Bertrand), 15 Dec 2026 03Z
 const TCW = `WTXS51 PGTW 150300
@@ -88,4 +88,11 @@ test('NHC: storm names of more than one word keep the last word; RSS links', () 
     <a href='https://www.metoc.navy.mil/jtwc/products/wp2603.tcw'>z</a><a href='https://www.metoc.navy.mil/jtwc/products/sh0527web.txt'>w</a>`;
   assert.deepEqual(tcwLinks(rss), ['https://www.metoc.navy.mil/jtwc/products/sh0527.tcw', 'https://www.metoc.navy.mil/jtwc/products/wp2603.tcw']);
   assert.equal(parseTcw('nothing here'), null); assert.equal(parseTcm('nothing here'), null);
+});
+
+test('JTWC formation alert (no forecast track): not a storm, and known as an alert, not a broken file', () => {
+  // the head of sh9427.tcw of 21 Dec 2026 (invest 94P)
+  const A = 'ALERT      ATCF MIL 94P XXX 261221060000\n2026122106\n  -9.1 212.7\n -11.5 212.9\n120\n  -9.3 212.7\n211200\n2612211151\n1\nSUBJ/TROPICAL CYCLONE FORMATION ALERT//\nWTPS21 PGTW 210800\nRMKS/\n';
+  assert.equal(parseTcw(A), null); assert.equal(isTcfa(A), true);
+  assert.equal(isTcfa(TCW), false); assert.equal(isTcfa('nothing here'), false);
 });

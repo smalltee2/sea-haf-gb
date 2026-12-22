@@ -34,6 +34,9 @@ const lat10 = (v, h) => (h === 'S' ? -1 : 1) * (+v / 10), lon10 = (v, h) => (h =
 const BASIN = { W: 'WP', A: 'IO', B: 'IO', S: 'SH', P: 'SH', E: 'EP', C: 'CP', L: 'AL', Q: 'AL' };
 
 /** a JTWC .tcw (JMV 3.0) file -> storm, or null */
+// a Tropical Cyclone Formation Alert (an invest area that may become a storm): the same folder and file type as a warning, but
+// no forecast track, so there is nothing to draw; it is a normal state, not a file that failed
+export const isTcfa = text => /^ALERT\s/.test(text) && /TROPICAL CYCLONE FORMATION ALERT/.test(text);
 export function parseTcw(text) {
   const L = text.split(/\r?\n/);
   const hd = L.findIndex(l => /^\d{10}\s+\d{2}[A-Z]\s/.test(l)); if (hd < 0) return null;
@@ -103,7 +106,7 @@ async function main() {
   const src = { jtwc: false, nhc: false }, got = [];
   try {
     const links = tcwLinks(await get(JTWC_RSS));
-    for (const u of links) { try { const s = parseTcw(await get(u)); if (s) got.push(s); else warn('JTWC file not read: ' + u); } catch (e) { warn(e.message); } }
+    for (const u of links) { try { const t = await get(u), s = parseTcw(t); if (s) got.push(s); else if (isTcfa(t)) console.log('storms: JTWC formation alert, no forecast track (not shown): ' + u); else warn('JTWC file not read: ' + u); } catch (e) { warn(e.message); } }
     src.jtwc = true;
   } catch (e) { warn('JTWC: ' + e.message); }
   try {
