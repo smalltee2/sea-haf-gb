@@ -75,7 +75,7 @@ The page loads only what the viewer is looking at:
 | one 10° tile `g/<run>/t/<ty>_<tx>.bin` (all 123 steps) | when a point is clicked | a few to tens of KB |
 | native tiles `g/<run>/n/<ty>_<tx>.bin` (28 km) | at zoom 5 and closer, the tiles in view, at most 16 | tens of KB |
 | one 30° station region `st/<ry>_<rx>.json` | at zoom 5 and closer | a few KB |
-| `score.json` (the raw model's scores) | once, when a place is opened | ~32 KB on 22 Dec 2026 (~8 KB compressed; grows as lead days 7–10 fill) |
+| `score.json` (the raw model's scores) | once, when a place is opened | ~35 KB on 23 Dec 2026 (~9 KB compressed; grows as lead days 7–10 fill) |
 | `g/<run>/sp.json`, `g/<run>/sp/<ty>_<tx>.bin` (PM2.5 composition of a 10° tile, every 3 h) | when a place is opened | ~1 KB + up to ~30 KB |
 | `fires/w.json` (fires of 24 h on 1° cells), `fires/t/<ty>_<tx>.json` (each detection) | only with the fire layer on: below zoom 6 / from zoom 6 the tiles in view, at most 16 | tens to hundreds of KB |
 
