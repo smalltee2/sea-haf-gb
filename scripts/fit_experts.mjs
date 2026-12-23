@@ -62,7 +62,7 @@ async function main() {
   // suspect station-days of the station check left out, as in the scores (owner, 20 Dec 2026)
   const D = dropSuspects(await Promise.all(files.map(async f => zlib.gunzipSync(await fs.readFile(path.join(dir, f))).toString())), await loadPlaces());
   const P = readPairs(D.texts); D.texts.length = 0;
-  console.log(`fit_experts: ${D.dropped} pairs of ${D.stationDays} suspect station-days and ${D.hours} spike hours left out (scripts/qc.mjs)`);
+  console.log(`fit_experts: ${D.dropped} pairs of ${D.stationDays} suspect station-days and ${D.hours} spike or stuck hours left out (scripts/qc.mjs)`);
   const t0 = Date.now(), r = fit(P, GRID, MIN_DAYS, console.log, 25 * 60e3);
   if (!r.cfg) { console.log(`fit_experts: ${r.note}; SEA-HAF's constants stay`); return; }
   const f = s => `RMSE ${s.rmse}, caught ${s.hits} of ${s.hits + s.miss}, false-alarm ratio ${s.far}`;

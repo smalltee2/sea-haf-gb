@@ -163,6 +163,17 @@ more than 100 µg/m³ above both the median of its neighbours at that hour (at l
 hours of 21 Dec at Cambridge. Day-1 hourly RMSE: Europe 26.01 → 25.84, North America 13.70 → 13.60, world 31.90 → 31.85; no hour above
 35.4 µg/m³ that the model had caught is lost. The same limits at every station would take 139 hours of 63 stations, many of them
 rising and falling over hours as smoke from a fire nearby does, so they are not used there. The page still marks stations by day.
+Which stations count as faulty for this rule is judged on the complete UTC days only (owner, 23 Dec 2026): judged with the running day,
+the verdict on one station (6552072, Papendrecht) came and went between runs and the count moved between 21 and 44 hours. It can still
+change from one day to the next, until the 6 days after a jump are over.
+
+Stuck hours (owner, 23 Dec 2026). At least 12 reports in a row with exactly the same value above 100 µg/m³ (no gap over 24 h) are left
+out of the scores, fits and shadow tests at every station; no neighbours are needed. Logs of 14–23 Dec 2026: 80 reports in 4 runs of 3 stations,
+each checked by hand: 8148 (Oaxaca, 987.0 since 21 Dec, no neighbour within 50 km), 50 (Delhi, 213 and 102) and 6551496 (Delhi, 132.1),
+the last two while 99 neighbours went up and down. Both changes together, day-1 hourly RMSE: North America 14.46 → 12.94, world 31.91 → 31.67,
+Europe 24.95 → 25.16 (the hours of Papendrecht are back in); 50 hours above 35.4 µg/m³ counted as caught were a stuck Delhi value. Repeated values
+of 54–93 µg/m³ are common at Indian monitors that report whole numbers and are left in. A run shorter than 12 is not caught
+(6986, near Delhi: 997 for 9 reports on 20 Dec). The page still shows such a station, unmarked.
 
 One-day jump rule, tested on the logs of 14–21 Dec 2026 (64,247 station-days with 3 neighbours; the example was OpenAQ 4019582,
 Cambridge UK: 0 all week, 140–535 µg/m³ for 17 h of 20 Dec while its 8 neighbours had a median of 6, then 0 again). It adds 6

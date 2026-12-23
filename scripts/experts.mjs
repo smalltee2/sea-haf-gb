@@ -150,7 +150,7 @@ async function main() {
   const texts = await Promise.all(files.map(async f => zlib.gunzipSync(await fs.readFile(path.join(dir, f))).toString()));
   // suspect station-days of the station check left out, as in the scores (owner, 20 Dec 2026)
   const D = dropSuspects(texts, await loadPlaces()), P = readPairs(D.texts); texts.length = 0; D.texts.length = 0;
-  console.log(`experts: ${D.dropped} pairs of ${D.stationDays} suspect station-days and ${D.hours} spike hours left out (scripts/qc.mjs)`);
+  console.log(`experts: ${D.dropped} pairs of ${D.stationDays} suspect station-days and ${D.hours} spike or stuck hours left out (scripts/qc.mjs)`);
   const arg = k => { const j = process.argv.indexOf(k); return j > 0 ? process.argv[j + 1] : null; };
   // constants: SEA-HAF's, or those of scripts/fit_experts.mjs where its held-out test passed (owner, 16 Dec 2026)
   const fit = arg('--cfg') ? JSON.parse(await fs.readFile(arg('--cfg'), 'utf8').catch(() => 'null')) : null, par = withFit(fit);

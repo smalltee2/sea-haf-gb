@@ -20,7 +20,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { suspects, spikeHours, placesOf, QC } from './qc.mjs';
+import { suspects, badHours, placesOf, QC } from './qc.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'), DATA = process.env.GB_DATA || path.join(ROOT, 'data');
 export const HIGH = 35.4, MIN_HOURS = 18;
@@ -72,7 +72,7 @@ export function availability(files, texts) {
 /** CSV texts of pair logs -> { hourly: {region: [lead stats]}, daily: {...} } (duplicates of loc + time counted once).
  *  avail (availability()): lead day by hours after the run was available; without it the UTC calendar day of the run (before 19 Dec 2026).
  *  skip: Map loc -> Map day -> code of the suspect station-days (qc.mjs), left out;
- *  hrs: Set 'loc|t' of the spike hours (qc.mjs), left out */
+ *  hrs: Set 'loc|t' of the spike and stuck hours (qc.mjs), left out */
 export function score(texts, leads = 10, avail = null, skip = null, hrs = null) {
   const seen = new Set(), H = new Map(), D = new Map(), days = new Map(); let skipped = 0;
   const get = (M, reg, d) => { if (!M.has(reg)) M.set(reg, Array.from({ length: leads }, acc)); return M.get(reg)[d]; };
@@ -108,18 +108,20 @@ async function main() {
   const sus = suspects(texts, places), newest = [...sus.values()].flatMap(m => [...m.keys()]).sort().at(-1), ids = {};
   for (const [loc, m] of sus) if (newest && m.has(newest)) ids[loc] = m.get(newest);
   await fs.writeFile(path.join(DATA, 'qc.json'), JSON.stringify({ built: Date.now(), day: newest || null, rule: QC, ids }));
-  const avail = availability(files, texts), hrs = spikeHours(texts, sus), s = score(texts, 10, avail, sus, hrs), from = files[0].slice(6, 14), to = files.at(-1).slice(6, 14);
+  const avail = availability(files, texts), hrs = badHours(texts, sus), s = score(texts, 10, avail, sus, hrs.all), from = files[0].slice(6, 14), to = files.at(-1).slice(6, 14);
   const out = { built: Date.now(), from, to, model: 'GEOS-FP (raw)', obs: 'OpenAQ latest values, as reported', high: HIGH, minHours: MIN_HOURS,
     lead: 'avail', leadNote: 'lead day = hours after the run was available: day 1 = 1-24 h, day 2 = 25-48 h, ...',
     avail: Object.fromEntries([...avail].sort((a, b) => a[0] - b[0]).map(([r, a]) => [new Date(r).toISOString().slice(0, 10).replace(/-/g, ''), a])),
-    qc: { suspectNow: Object.keys(ids).length, stationDays: [...sus.values()].reduce((a, m) => a + m.size, 0), spikeHours: hrs.size }, ...s };
+    qc: { suspectNow: Object.keys(ids).length, stationDays: [...sus.values()].reduce((a, m) => a + m.size, 0), spikeHours: hrs.spike.size, stuckHours: hrs.stuck.size }, ...s };
   await fs.writeFile(path.join(DATA, 'score.json'), JSON.stringify(out));
   const w = s.hourly.World?.[0], wd = s.daily.World?.[0];
-  console.log(`score: ${from}-${to}, ${s.pairs} pairs (${s.skipped} pairs of ${out.qc.stationDays} suspect station-days and ${hrs.size} spike hours left out; ${out.qc.suspectNow} stations suspect on ${newest}); day 1 hourly n ${w?.n} bias ${w?.bias} RMSE ${w?.rmse} r ${w?.r}` +
+  console.log(`score: ${from}-${to}, ${s.pairs} pairs (${s.skipped} pairs of ${out.qc.stationDays} suspect station-days and ${hrs.spike.size} spike and ${hrs.stuck.size} stuck hours left out; ${out.qc.suspectNow} stations suspect on ${newest}); day 1 hourly n ${w?.n} bias ${w?.bias} RMSE ${w?.rmse} r ${w?.r}` +
     (wd ? `; daily n ${wd.n} high days POD ${wd.pod} FAR ${wd.far}` : ''));
   { const by = {}; for (const m of sus.values()) for (const c of m.values()) by[c] = (by[c] || 0) + 1;   // station-days by rule (qc.mjs)
     const J = [...sus].flatMap(([loc, m]) => [...m].filter(([, c]) => c === 'j').map(([d]) => `${loc} ${d.slice(5)}`));
     console.log(`  station check: suspect station-days by rule ${['h', 'l', 'j', 'z', 'p'].map(c => `${c} ${by[c] || 0}`).join(', ')}` + (J.length ? `; one-day jumps (j): ${J.slice(0, 30).join(', ')}${J.length > 30 ? ', ...' : ''}` : ''));
+    const at = k => { const n = {}; for (const x of hrs[k]) { const l = x.split('|')[0]; n[l] = (n[l] || 0) + 1; } return Object.entries(n).map(([l, c]) => `${l} (${c})`).slice(0, 30).join(', ') || 'none'; };
+    console.log(`  hours left out by station: spike ${at('spike')}; stuck ${at('stuck')}`);
     if (hrs.size) { const n = {}; for (const k of hrs) { const l = k.split('|')[0]; n[l] = (n[l] || 0) + 1; } console.log(`  station check: spike hours at stations already found faulty: ${Object.entries(n).map(([l, k]) => `${l} ${k}`).join(', ')}`); } }
   for (const [reg, v] of Object.entries(s.hourly)) { const x = v[0]; if (x) console.log(`  ${reg}: n ${x.n} (${x.stations} st) obs ${x.obs} model ${x.model} bias ${x.bias} RMSE ${x.rmse} r ${x.r}`); }
 }

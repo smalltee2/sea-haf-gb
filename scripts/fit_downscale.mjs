@@ -121,7 +121,7 @@ async function main() {
   const texts = []; for (const f of files) texts.push(zlib.gunzipSync(await fs.readFile(path.join(dir, f))).toString());
   const D = dropSuspects(texts, await loadPlaces()), t0cut = Date.parse(cut.slice(0, 4) + '-' + cut.slice(4, 6) + '-' + cut.slice(6) + 'T00:00Z');
   const rows = readPairs(D.texts).filter(r => r.t >= t0cut); if (!rows.length) return console.log('fit_downscale: no native pair logs yet');
-  console.log(`fit_downscale: ${D.dropped} pairs of ${D.stationDays} suspect station-days and ${D.hours} spike hours left out (scripts/qc.mjs)`);
+  console.log(`fit_downscale: ${D.dropped} pairs of ${D.stationDays} suspect station-days and ${D.hours} spike or stuck hours left out (scripts/qc.mjs)`);
   const X = anomalyCodes(await loadCov()), ka = XNAMES.indexOf('aod');
   // the AOD input of a station-hour is the anomaly of the 10-day VIIRS mean before its UTC day (as a forecast would have it)
   const aodDir = process.env.GB_AOD || path.join(dir, '..', 'aod'), A = new Map(); let aodRows = 0;

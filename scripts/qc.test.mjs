@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { suspects, spikeHours, dropSuspects as dropS, neighbours, badPosition, placesOf } from './qc.mjs';
+import { suspects, spikeHours, stuckHours, newestDay, dropSuspects as dropS, neighbours, badPosition, placesOf } from './qc.mjs';
 import { score } from './score.mjs';
 import { toRegions } from './stations.mjs';
 
@@ -84,8 +84,27 @@ test('qc: spike hours are left out only at a station with a suspect day within 7
   const txt = head + lines.join('\n') + '\n', sus = suspects([txt]), S = spikeHours([txt], sus);
   assert.deepEqual([...sus.keys()].sort(), ['19', '9']);
   assert.deepEqual([...S].sort(), [16, 17, 18, 19].map(h => `9|2026-12-21T${h}:00Z`));
-  const only = d => spikeHours([txt], new Map([['9', new Map([[d, 'h']])]])).size;
+  const only = d => { const m = new Map([['9', new Map([[d, 'h']])]]); return spikeHours([txt], m, undefined, m).size; };
   assert.equal(only('2026-12-12'), 0); assert.equal(only('2026-12-13'), 24); assert.equal(only('2026-12-14'), 28);   // 20 Dec is 8, 7 and 6 days after, 21 Dec one more
-  const d = dropS([txt]); assert.equal(d.hours, 4); assert.equal(d.dropped, 24 * 2 + 4);
+  const d = dropS([txt]); assert.equal(d.hours, 24 * 2 + 4); assert.equal(d.dropped, 24 * 2 + 4);   // the 279 of the two faulty days repeats 24 times: stuck as well
   const a = score([txt], 10, null, sus), b = score([txt], 10, null, sus, S); assert.equal(a.pairs - b.pairs, 4); assert.equal(b.skipped, d.dropped);
+});
+
+test('qc: a fault seen only on the running day does not start the spike rule; once the day is complete it does', () => {
+  const D8 = ['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20'];
+  const hr = (loc, lat, lon, days, val) => days.flatMap((d, k) => Array.from({ length: 24 }, (_, h) => `${d}T${String(h).padStart(2, '0')}:00Z,${loc},${lat},${lon},${val(k, h)},9`));
+  const mk = days => head + [...[[1, 0, 0], [2, 0.05, 0], [3, 0, 0.05]].flatMap(([i, a, o]) => hr(i, 52.2 + a, 0.1 + o, days, () => 6)), ...hr(9, 52.18, 0.22, days, (k, h) => (k === 6 ? 279 : k === 4 && h < 3 ? 350 : 0))].join('\n') + '\n';
+  const run = mk(D8), full = mk([...D8, '2026-12-21']);
+  assert.equal(suspects([run]).get('9').get('2026-12-20'), 'j'); assert.equal(spikeHours([run], suspects([run])).size, 0);
+  assert.deepEqual([...spikeHours([full], suspects([full]))].sort(), ['00', '01', '02'].map(h => `9|2026-12-18T${h}:00Z`));
+  assert.equal(newestDay([run, head]), '2026-12-20');
+});
+
+test('qc: 12 equal reports in a row above 100 are stuck, also with no neighbours and across log files; 11, a change in between, 100 or less, or a gap over 24 h are not', () => {
+  const at = h => new Date(Date.UTC(2026, 11, 21, h)).toISOString().slice(0, 16) + 'Z', row = (loc, h, v) => `${at(h)},${loc},16.7,-96.87,${v},3`, seq = (loc, vals) => vals.map((v, h) => row(loc, h, v));
+  const n = (k, v) => Array(k).fill(v);
+  const A = seq('a', [50, ...n(12, 987), 40]), rest = [...seq('b', n(11, 987)), ...seq('c', [...n(6, 300), 301, ...n(6, 300)]), ...seq('d', n(30, 100)), ...n(12, 0).map((_, k) => row('e', k < 6 ? k : k + 30, 400))];
+  const S = stuckHours([head + [...A.slice(0, 7), ...rest].join('\n') + '\n', head + [...A.slice(5), ''].join('\n')]);
+  assert.deepEqual([...S].sort(), Array.from({ length: 12 }, (_, k) => 'a|' + at(k + 1)).sort());
+  const d = dropS([head + [...A, ...rest].join('\n') + '\n']); assert.equal(d.hours, 12); assert.equal(d.dropped, 12);
 });
