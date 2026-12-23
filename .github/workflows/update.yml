@@ -22,8 +22,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
       - name: Tests
@@ -33,7 +33,7 @@ jobs:
       # data/ (the built GEOS-FP run and the station files) is carried between runs in the Actions cache, never committed.
       # Cache keys cannot be overwritten, so each run saves under its own id and restores the newest one.
       - name: Restore data
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: |
             data
@@ -43,7 +43,7 @@ jobs:
           restore-keys: gb-data-
       # the native maps of the last 11 runs (about 750 MB since the hourly values of 14 Dec 2026): a cache of their own, saved only when a new run is built
       - name: Restore model archive
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: data/arch
           key: gb-arch-${{ github.run_id }}
@@ -154,7 +154,7 @@ jobs:
           node scripts/fit_experts.mjs "$RUNNER_TEMP/hist/pairs" data/experts-fit.json
       - name: Save data
         if: always()
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v5
         with:
           path: |
             data
@@ -163,7 +163,7 @@ jobs:
           key: gb-data-${{ github.run_id }}
       - name: Save model archive
         if: always() && steps.geos.outputs.built == '1'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v5
         with:
           path: data/arch
           key: gb-arch-${{ github.run_id }}
