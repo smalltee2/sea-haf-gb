@@ -5,7 +5,8 @@
   pop    GHS-POP R2023A, epoch 2020, 30 arc-seconds (European Commission JRC, CC BY 4.0): people per km2 in the fine cell,
          coded round(25 * ln(1 + density)) in one byte (255 = 27 000 per km2 or more)
   elev   ETOPO 2022, 60 arc-seconds, surface elevation (NOAA NCEI, public domain): mean metres in the fine cell, coded m + 500
-         in two bytes (little-endian); the sea floor is kept (it says "sea" to the downscaling: no population, no lights)
+         in two bytes (little-endian); the sea floor is kept down to -500 m (code 0: deeper cells are stored as -500 m; it says
+         "sea" to the downscaling: no population, no lights; scripts/downscale.mjs reads every cell below sea level as 0 km)
   light  VIIRS Black Marble, night lights 2016 (NASA, from the GIBS WMS; a picture, not radiance): mean brightness 0-255
 
 Each layer is written as data/static/cov-<name>.bin (zlib deflate of the row-major array, row 0 = southernmost), with
