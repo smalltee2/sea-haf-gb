@@ -1102,8 +1102,9 @@ const stRegion = k => { if (!S.stRegions.has(k)) S.stRegions.set(k, fetch('st/' 
 // a sixth element of a station row: the automatic station check (scripts/qc.mjs) finds it suspect; it is shown, marked
 const QC_WHY = { h: ['reads far higher than the stations around it', 'ค่าสูงกว่าสถานีรอบข้างมาก'], l: ['reads far lower than the stations around it', 'ค่าต่ำกว่าสถานีรอบข้างมาก'],
   j: ['jumped for a day far above the stations around it and its own other days', 'ค่ากระโดดขึ้นในวันเดียว สูงกว่าสถานีรอบข้างและค่าของตัวเองในวันอื่นมาก'],
-  z: ['reads 0–1 µg/m³ while the stations around it read high', 'วัดได้ 0–1 µg/m³ ขณะที่สถานีรอบข้างค่าสูง'], p: ['its reported position is impossible (latitude and longitude swapped?)', 'ตำแหน่งที่รายงานเป็นไปไม่ได้ (สลับละติจูดกับลองจิจูด?)'] };
-const qcNote = q => (QC_WHY[q] ? `${T('Suspect', 'น่าสงสัย')}: ${T(...QC_WHY[q])} ` + (q === 'p' ? T('(left out of the scores).', '(ไม่นำมาคิดคะแนน)') :
+  z: ['reads 0–1 µg/m³ while the stations around it read high', 'วัดได้ 0–1 µg/m³ ขณะที่สถานีรอบข้างค่าสูง'], p: ['its reported position is impossible (latitude and longitude swapped?)', 'ตำแหน่งที่รายงานเป็นไปไม่ได้ (สลับละติจูดกับลองจิจูด?)'],
+  s: ['is stuck at exactly the same high value for at least 12 reports in a row', 'ค่าค้าง รายงานค่าสูงค่าเดิมซ้ำกันอย่างน้อย 12 ครั้งติดต่อกัน'] };
+const qcNote = q => (QC_WHY[q] ? `${T('Suspect', 'น่าสงสัย')}: ${T(...QC_WHY[q])} ` + (q === 'p' || q === 's' ? T('(left out of the scores).', '(ไม่นำมาคิดคะแนน)') :
   T('(checked against the stations within 50 km over 7 days; left out of the scores).', '(เทียบกับสถานีในรัศมี 50 กม. ช่วง 7 วัน ไม่นำมาคิดคะแนน)')) : '');
 const stPopup = (v, tm, id, q) => `<b>${UV(v)}</b> · ${T(bandOf(v)[3], bandOf(v)[4])}<br>${T('Measured', 'วัดได้')} ${fmtT(tm * 60e3)}<br>` +
   `<a href="https://explore.openaq.org/locations/${id}" target="_blank" rel="noopener">OpenAQ ${id}</a><br><small>${T('As reported by the provider; some report 24-h means.', 'ค่าตามที่ผู้ให้ข้อมูลรายงาน บางแห่งเป็นค่าเฉลี่ย 24 ชม.')}</small>` +

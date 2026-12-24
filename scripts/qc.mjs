@@ -39,6 +39,7 @@
 // of 14-23 Dec 2026: 4 runs of 3 stations: 8148 (Oaxaca, 987.0 since 21 Dec, no neighbour within 50 km), 50 (Delhi, 213 x 13 and
 // 102 x 18) and 6551496 (Delhi, 132.1 x 18) while 99 neighbours went up and down. Below 100 repeated values are common (Indian monitors
 // that report whole numbers, 54-93 µg/m³) and are left in.
+// The page marks such a station too (code 's', owner, 24 Dec 2026; stuckNow): while its newest report still shows the stuck value.
 // Test on the logs of 14-19 Dec 2026: README "Station check". Used by score.mjs (the scores leave suspect station-days out)
 // and stations.mjs (the page marks the station; it is still shown); the fits and shadow tests leave them out too (owner, 20 Dec 2026:
 // dropSuspects in fit_downscale.mjs, experts.mjs, fit_experts.mjs, kalman_replay.mjs; held_shadow.mjs skips the marked stations).
@@ -164,6 +165,16 @@ export function stuckHours(texts, cfg = QC) {
   for (const [loc, m] of V) { const S = [...m].sort((x, y) => (x[0] < y[0] ? -1 : 1));
     for (let i = 0, j; i < S.length; i = j) { for (j = i + 1; j < S.length && S[j][1] === S[i][1] && Date.parse(S[j][0]) - Date.parse(S[j - 1][0]) <= cfg.tGapH * 36e5;) j++;
       if (S[i][1] > cfg.tAbs && j - i >= cfg.tN) for (let k = i; k < j; k++) out.add(loc + '|' + S[k][0]); } }
+  return out;
+}
+
+/** pair-log texts, their stuckHours() -> { loc: value } of the stations whose newest report is in a stuck run: stations.mjs marks them
+ *  ('s') as long as they still report that value, so the mark goes with the first other value, not with the next scores */
+export function stuckNow(texts, stuck = stuckHours(texts)) {
+  const locs = new Set([...stuck].map(k => k.split('|')[0])), last = new Map(), out = {}; if (!locs.size) return out;
+  for (const txt of texts) for (const l of txt.split('\n').slice(1)) { if (!l) continue; const c = l.split(',', 5); if (!locs.has(c[1]) || c[4] === '' || !Number.isFinite(+c[4])) continue;
+    const p = last.get(c[1]); if (!p || p[0] < c[0]) last.set(c[1], [c[0], +c[4]]); }
+  for (const [loc, [t, v]] of last) if (stuck.has(loc + '|' + t)) out[loc] = v;
   return out;
 }
 

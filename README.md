@@ -173,7 +173,9 @@ each checked by hand: 8148 (Oaxaca, 987.0 since 21 Dec, no neighbour within 50 k
 the last two while 99 neighbours went up and down. Both changes together, day-1 hourly RMSE: North America 14.46 → 12.94, world 31.91 → 31.67,
 Europe 24.95 → 25.16 (the hours of Papendrecht are back in); 50 hours above 35.4 µg/m³ counted as caught were a stuck Delhi value. Repeated values
 of 54–93 µg/m³ are common at Indian monitors that report whole numbers and are left in. A run shorter than 12 is not caught
-(6986, near Delhi: 997 for 9 reports on 20 Dec). The page still shows such a station, unmarked.
+(6986, near Delhi: 997 for 9 reports on 20 Dec). The page marks such a
+station "suspect" too (code `s`; owner, 24 Dec 2026) while it still reports the stuck value: the scores (every 6 h) write the stations and
+values to `qc.json`, and the mark goes in the first hourly run with another value. The HELD shadow skips it like the other marked stations.
 
 One-day jump rule, tested on the logs of 14–21 Dec 2026 (64,247 station-days with 3 neighbours; the example was OpenAQ 4019582,
 Cambridge UK: 0 all week, 140–535 µg/m³ for 17 h of 20 Dec while its 8 neighbours had a median of 6, then 0 again). It adds 6

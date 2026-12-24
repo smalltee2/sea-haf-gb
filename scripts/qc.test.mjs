@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { suspects, spikeHours, stuckHours, newestDay, dropSuspects as dropS, neighbours, badPosition, placesOf } from './qc.mjs';
+import { suspects, spikeHours, stuckHours, stuckNow, newestDay, dropSuspects as dropS, neighbours, badPosition, placesOf } from './qc.mjs';
 import { score } from './score.mjs';
 import { toRegions } from './stations.mjs';
 
@@ -107,4 +107,13 @@ test('qc: 12 equal reports in a row above 100 are stuck, also with no neighbours
   const S = stuckHours([head + [...A.slice(0, 7), ...rest].join('\n') + '\n', head + [...A.slice(5), ''].join('\n')]);
   assert.deepEqual([...S].sort(), Array.from({ length: 12 }, (_, k) => 'a|' + at(k + 1)).sort());
   const d = dropS([head + [...A, ...rest].join('\n') + '\n']); assert.equal(d.hours, 12); assert.equal(d.dropped, 12);
+});
+
+test('qc: a station is marked stuck only while its newest report is the stuck value; a day mark comes first', () => {
+  const at = h => new Date(Date.UTC(2026, 11, 21, h)).toISOString().slice(0, 16) + 'Z', seq = (loc, vals) => vals.map((v, h) => `${at(h)},${loc},16.7,-96.87,${v},3`), n = (k, v) => Array(k).fill(v);
+  const A = seq('1', [50, ...n(12, 987.3)]), txt = [head + [...A.slice(5), ...seq('2', [...n(12, 300), 40]), ...seq('3', n(11, 400))].join('\n') + '\n', head + A.slice(0, 7).join('\n') + '\n'];
+  const st = stuckNow(txt); assert.deepEqual(st, { 1: 987.3 }); assert.deepEqual(stuckNow([head]), {});
+  const m = (id, v) => ({ datetime: { utc: '2026-12-21T13:00:00Z' }, value: v, coordinates: { latitude: 16.7, longitude: -96.87 }, locationsId: id });
+  const mark = (v, qc) => [...toRegions([m(1, v), m(2, 40)], Date.UTC(2026, 11, 21, 14), qc, st).values()][0].map(r => r[5]);
+  assert.deepEqual(mark(987.3), ['s', undefined]); assert.deepEqual(mark(20), [undefined, undefined]); assert.deepEqual(mark(987.3, { 1: 'h' }), ['h', undefined]);
 });
