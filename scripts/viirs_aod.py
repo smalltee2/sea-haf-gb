@@ -116,7 +116,7 @@ def main():
     sats = (sys.argv[3] if len(sys.argv) > 3 else 'j01,n21').split(',')
     os.makedirs(out, exist_ok=True)
     s, n = np.zeros(NY * NX), np.zeros(NY * NX)
-    t0, done, used, mb = time.time(), 0, 0, 0
+    t0, done, used, mb, failed = time.time(), 0, 0, 0, 0
     for sat in sats:
         b = BUCKET[sat]
         ks = keys(b, day)
@@ -131,6 +131,7 @@ def main():
                     r = fu.result()
                 except Exception as e:  # noqa: BLE001
                     log(f'granule failed: {e}')
+                    failed += 1
                     continue
                 if r is None:
                     continue
@@ -148,8 +149,12 @@ def main():
     with open(path, 'wb') as f:
         f.write(zlib.compress(code.tobytes(), 9))
     cov = (n > 0).mean()
-    log(f'aod {day}: {used} of {done} granules read ({mb / 1e3:.2f} GB fetched), {cov * 100:.1f}% of the fine cells, '
-        f'mean AOD {np.nanmean(m):.3f}, {os.path.getsize(path) / 1e6:.1f} MB, {time.time() - t0:.0f} s')
+    log(f'aod {day}: {used} of {done} granules read ({mb / 1e3:.2f} GB fetched; {failed} failed, the others are night or hold no '
+        f'kept pixel), {cov * 100:.1f}% of the fine cells, mean AOD {np.nanmean(m):.3f}, {os.path.getsize(path) / 1e6:.1f} MB, '
+        f'{time.time() - t0:.0f} s')
+    # a day with granules that could not be read has gaps and, once on the branch, is not built again: say so
+    if failed and os.environ.get('GITHUB_ACTIONS'):
+        print(f'::warning title=AOD::{day}: {failed} of {done} granules could not be read; the file of this day has gaps')
 
 
 if __name__ == '__main__':
