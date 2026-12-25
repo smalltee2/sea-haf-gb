@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { stepAt, weightsAt, leadDay, pairRows } from './pairs.mjs';
-import { score, regionName, availability } from './score.mjs';
+import { score, regionName, availability, dropouts } from './score.mjs';
 import { NGRID, encode } from './grid.mjs';
 
 const H = 3600e3, r0 = Date.UTC(2026, 11, 13);
@@ -73,4 +73,21 @@ test('score: lead day by hours after the run was available; the run first seen i
   const rows = Array.from({ length: 20 }, (_, k) => row(new Date(r13 + (16 + k) * H).toISOString().slice(0, 16) + 'Z', pad([k < 9 ? 50 : '', k < 9 ? '' : 50])));
   const fd = ['pairs-20261213-14.csv.gz', 'pairs-20261214-12.csv.gz'], td = [head + row('2026-12-13T14:00Z', pad([45])) + '\n', head + rows.join('\n') + '\n'];
   const sd = score(td, 10, availability(fd, td)); assert.equal(sd.daily.World[0].n, 1); assert.equal(score(td).daily.World, undefined);   // by UTC calendar day: 9 and 11 hours, no station-day
+});
+
+test('dropouts: a 10° box with fewer than half its usual stations of the same hours, and only then', () => {
+  const end = Date.UTC(2026, 11, 24, 21), iso = t => new Date(t).toISOString().slice(0, 16) + 'Z', rows = [];
+  const put = (loc, lat, lon, hoursBefore) => rows.push(`${iso(end - hoursBefore * H)},${loc},${lat},${lon},10,12`);
+  for (let d = 0; d <= 4; d++) for (let h = 3; h < 9; h += 2) {
+    for (let i = 0; i < 30; i++) if (d > 0 || i < 5) put('in' + i, 22 + i / 10, 77, d * 24 + h);       // India: 30 stations, 5 left in the newest window
+    for (let i = 0; i < 30; i++) if (d > 0 || i < 16) put('th' + i, 14 + i / 10, 100, d * 24 + h);     // 16 of 30: more than half
+    for (let i = 0; i < 10; i++) if (d > 0) put('nz' + i, -44, 172 + i / 10, d * 24 + h);               // 10 stations, all out: too few to judge
+    if (d > 0) for (let i = 0; i < 25; i++) put('au' + i, -33, 151 + i / 100, d * 24 + 14);            // reports at other hours of the day only
+  }
+  const text = 't,loc,lat,lon,obs,b0\n' + rows.join('\n') + '\n';
+  assert.deepEqual(dropouts([text], end), [{ lat: 20, lon: 70, region: 'South Asia', now: 5, usual: 30 }]);
+  // the hours newer than 3 h before the end are not counted (they are still arriving)
+  assert.deepEqual(dropouts([text + Array.from({ length: 30 }, (_, i) => `${iso(end - H)},in${i},${22 + i / 10},77,10,12`).join('\n')], end).map(d => d.now), [5]);
+  // logs shorter than the 3 days before: no verdict
+  assert.deepEqual(dropouts(['t,loc,lat,lon,obs,b0\n' + rows.filter(r => r >= iso(end - 40 * H)).join('\n')], end), []);
 });

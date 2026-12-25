@@ -144,6 +144,11 @@ day 2 on 19 Dec; with the new count 27,829 and 29,716). The place panel names th
 time in `latest.json`. Rerun any time with `node scripts/score.mjs <folder>` on a copy of
 the branch. The station values are taken as reported (low-cost sensors and reference monitors mixed), so the scores describe
 the model against what the page shows beside it, not against reference monitors only.
+The same run warns when the stations of an area stop arriving (`dropouts` in `score.mjs`, logging only, 25 Dec 2026): a 10° box
+that usually has at least 20 stations and now has fewer than half, counted over the 6 h that ended 3 h before the newest log
+against the median of the same 6 h on the 3 days before. On the logs of 14–25 Dec 2026 it speaks only in four real gaps
+(India 23–24 Dec, when about 500 of 580 stations were missing for 30 h; northern and central Mexico from 24 Dec; Colombia 20–21 Dec;
+northern Japan 19–21 Dec) and never on the ordinary hour-to-hour changes; nothing on the page or in the scores depends on it.
 
 **Station check (test, owner 19 Dec 2026).** `scripts/qc.mjs`, run with the scores, compares each station with its neighbours
 (other stations 0.2–50 km away, at least 3), never with the model. A station-day is suspect when in the 7 days ending that day

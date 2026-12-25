@@ -96,6 +96,33 @@ export function score(texts, leads = 10, avail = null, skip = null, hrs = null) 
   return { pairs: seen.size - skipped, skipped, hourly: obj(H, true), daily: obj(D, true) };
 }
 
+// Stations dropping out (logging only, 25 Dec 2026): about 500 of 580 Indian stations stopped arriving for 30 h (23 Dec 11 UTC to
+// 24 Dec 17 UTC) and no run said so, while the scores of South Asia and of the world moved with it. Per 10° box: the stations
+// reporting in the 6 h that ended 3 h before the newest log (older values are never logged: stations.mjs keeps 3 h) against the
+// median of the same 6 h on the 3 days before; a box counts when that usual number is at least 20 and it has fewer than half.
+// The same hours of the day are compared because some networks pause every day at the same hours (New South Wales, 12 of 38 at
+// 13-18 UTC). Logs of 14-25 Dec 2026, 31 scorings x about 60 such boxes: no box below 0.7 except in four real gaps of 1-2 days
+// (India 23-24 Dec, 0-41 %; Mexico from 24 Dec, 12-20 %; Colombia 20-21 Dec, 9-14 %; northern Japan 19-21 Dec, 45 %);
+// by region the lowest ratio outside the Indian gap was 0.80. After 2 days out the lower number is the usual one and the warning ends.
+export const DROP = { box: 10, winH: 6, lagH: 3, days: 3, minUsual: 20, ratio: 0.5 };
+/** pair-log texts, end (ms: the end of the hour of the newest log) -> [{ lat, lon, region, now, usual }] of the 10° boxes
+ *  (south-west corner) far below their usual number of reporting stations, the largest first; [] when the logs do not reach back the 3 days */
+export function dropouts(texts, end, cfg = DROP) {
+  const t1 = end - cfg.lagH * HOUR, iso = t => new Date(t).toISOString().slice(0, 16) + 'Z', from = iso(t1 - (cfg.days * 24 + cfg.winH) * HOUR);
+  const M = new Map(); let first = null;
+  for (const txt of texts) for (const line of txt.split('\n').slice(1)) {
+    if (!line) continue; const c = line.split(',', 4); if (first == null || c[0] < first) first = c[0]; if (c[0] <= from) continue;
+    const age = (t1 - Date.parse(c[0])) / HOUR, k = Math.floor(age / 24); if (age < 0 || k > cfg.days || age - k * 24 >= cfg.winH) continue;
+    const key = Math.floor(+c[2] / cfg.box) * cfg.box + ',' + Math.floor(+c[3] / cfg.box) * cfg.box;
+    let b = M.get(key); if (!b) M.set(key, b = Array.from({ length: cfg.days + 1 }, () => new Set())); b[k].add(c[1]);
+  }
+  if (first == null || first > from) return [];
+  const out = [];
+  for (const [key, b] of M) { const ref = b.slice(1).map(s => s.size).sort((x, y) => x - y), usual = ref[Math.floor((ref.length - 1) / 2)], now = b[0].size;
+    if (usual >= cfg.minUsual && now < cfg.ratio * usual) { const [lat, lon] = key.split(',').map(Number); out.push({ lat, lon, region: regionName(lat + cfg.box / 2, lon + cfg.box / 2), now, usual }); } }
+  return out.sort((x, y) => y.usual - x.usual);
+}
+
 async function main() {
   const dir = process.argv[2]; if (!dir) throw new Error('usage: node scripts/score.mjs <folder of pairs-*.csv.gz>');
   const files = (await fs.readdir(dir).catch(() => [])).filter(f => /^pairs-\d{8}-\d{2}\.csv\.gz$/.test(f)).sort();
@@ -124,5 +151,10 @@ async function main() {
     const at = k => { const n = {}; for (const x of hrs[k]) { const l = x.split('|')[0]; n[l] = (n[l] || 0) + 1; } return Object.entries(n).map(([l, c]) => `${l} (${c})`).slice(0, 30).join(', ') || 'none'; };
     console.log(`  hours left out by station: spike ${at('spike')}; stuck ${at('stuck')}; still stuck (marked on the page): ${Object.entries(stuck).map(([l, v]) => `${l} at ${v}`).join(', ') || 'none'}`); }
   for (const [reg, v] of Object.entries(s.hourly)) { const x = v[0]; if (x) console.log(`  ${reg}: n ${x.n} (${x.stations} st) obs ${x.obs} model ${x.model} bias ${x.bias} RMSE ${x.rmse} r ${x.r}`); }
+  { const last = files.at(-1), end = Date.UTC(+last.slice(6, 10), +last.slice(10, 12) - 1, +last.slice(12, 14), +last.slice(15, 17)) + HOUR, drop = dropouts(texts, end);
+    const at = d => `${Math.abs(d.lat)}°${d.lat < 0 ? 'S' : 'N'} ${Math.abs(d.lon)}°${d.lon < 0 ? 'W' : 'E'} (${d.region}) ${d.now} of ${d.usual}`;
+    const m = `stations reporting in the ${DROP.winH} h to ${new Date(end - DROP.lagH * HOUR).toISOString().slice(0, 13)} UTC, far below the usual number of the same hours in ${drop.length} 10° box${drop.length === 1 ? '' : 'es'} (south-west corner): ${drop.slice(0, 8).map(at).join('; ')}${drop.length > 8 ? '; ...' : ''}`;
+    if (!drop.length) console.log(`  stations by 10° box: none below half its usual number of the same ${DROP.winH} h on the ${DROP.days} days before`);
+    else { console.log('  ' + m); if (process.env.GITHUB_ACTIONS) console.log(`::warning title=Stations::${m}`); } }
 }
 if (import.meta.url === `file://${process.argv[1]}`) main().catch(e => { console.log(`score: failed: ${e.message}`); if (process.env.GITHUB_ACTIONS) console.log(`::warning title=Score::${e.message}`); });
