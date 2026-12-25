@@ -30,7 +30,7 @@ jobs:
           python-version: '3.12'
       - name: Python packages
         run: pip install --quiet numpy h5py
-      # One day takes about 55 minutes (about 900 granules, 15 GB). Each day is pushed as soon as it is built, and no new day
+      # One day takes 10 to 60 minutes (about 900 granules read, 15 GB; 625 s to 3594 s on 20-24 Dec 2026). Each day is pushed as soon as it is built, and no new day
       # is started after 230 minutes, so a long backfill loses nothing at the time limit: dispatch it again and it goes on
       # with the days not yet on the branch.
       - name: Daily AOD, each day pushed to the branch "history"
