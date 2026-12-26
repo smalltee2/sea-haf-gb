@@ -128,7 +128,10 @@ export async function writeRun(dataDir, run, times, nat) {
 // (publishSpecies; the map does not change). pm25 itself is untouched. A
 // failure only leaves the file out (the shadow test then runs without Layer 1 and with the default transport fraction).
 const T_START = Date.now();
-export const SP = { maxStartMin: 25, budgetMin: 12, retryH: 6, stride: 3, chunk: 10, tries: 2, grid: { lat0: -90, dlat: 0.5, ny: 361, lon0: -180, dlon: 0.625, nx: 576 },
+// retryH 2 and tries 3 since 26 Dec 2026 (they were 6 and 2): run 20261225 was tried at 18, 19, 02 and 08 UTC, each try stopped by one
+// failed request (HTTP 502, 504, "fetch failed" twice), and stayed without species for its whole day on the page, while the same
+// requests were answered in 14-20 s at 11 UTC. Every try is still held to budgetMin.
+export const SP = { maxStartMin: 25, budgetMin: 12, retryH: 2, stride: 3, chunk: 10, tries: 3, grid: { lat0: -90, dlat: 0.5, ny: 361, lon0: -180, dlon: 0.625, nx: 576 },
   vars: ['dusmass25', 'sssmass25', 'so4smass'], groups: ['dust', 'salt', 'inorg'] };
 /** the three group-fraction codes of one point from µg/m³ values ([255, 255, 255]: missing) */
 export function spCodes(du, ss, so4, pm) {
