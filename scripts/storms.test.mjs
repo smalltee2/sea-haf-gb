@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseTcw, parseTcm, preText, tcwLinks, isTcfa } from './storms.mjs';
+import { parseTcw, parseTcm, preText, tcwLinks, isTcfa, keptFor } from './storms.mjs';
 
 // trimmed from the JTWC warning of 05S (Bertrand), 15 Dec 2026 03Z
 const TCW = `WTXS51 PGTW 150300
@@ -95,4 +95,13 @@ test('JTWC formation alert (no forecast track): not a storm, and known as an ale
   const A = 'ALERT      ATCF MIL 94P XXX 261221060000\n2026122106\n  -9.1 212.7\n -11.5 212.9\n120\n  -9.3 212.7\n211200\n2612211151\n1\nSUBJ/TROPICAL CYCLONE FORMATION ALERT//\nWTPS21 PGTW 210800\nRMKS/\n';
   assert.equal(parseTcw(A), null); assert.equal(isTcfa(A), true);
   assert.equal(isTcfa(TCW), false); assert.equal(isTcfa('nothing here'), false);
+});
+
+test('a storm whose own file could not be fetched keeps its last warning; a storm no longer listed does not', () => {
+  const old = [{ id: 'JTWC-08P-2026', num: '08P', agency: 'JTWC' }, { id: 'JTWC-08W-2026', num: '08W', agency: 'JTWC' }, { id: 'JTWC-01B-2026', num: '01B', agency: 'JTWC' },
+    { id: 'NHC-AL142024', num: 'AL14', agency: 'NHC' }, { id: 'NHC-EP142024', num: 'EP14', agency: 'NHC' }];
+  assert.deepEqual(keptFor(old, 'https://www.metoc.navy.mil/jtwc/products/sh0827.tcw').map(s => s.id), ['JTWC-08P-2026']);   // the season of the file is not the year of the id
+  assert.deepEqual(keptFor(old, 'https://www.metoc.navy.mil/jtwc/products/io0126.tcw').map(s => s.id), ['JTWC-01B-2026']);
+  assert.deepEqual(keptFor(old, 'https://www.metoc.navy.mil/jtwc/products/wp0926.tcw'), []);
+  assert.deepEqual(keptFor(old, 'al142024').map(s => s.id), ['NHC-AL142024']); assert.deepEqual(keptFor(old, ''), []); assert.deepEqual(keptFor([], 'ep142024'), []);
 });

@@ -13,7 +13,8 @@
 // Writes the "storms" part of <DATA>/latest.json: { built, src: { jtwc, nhc } (true = read this hour), list: [{ id, name, agency,
 // basin, adv, issued (ms), past: [[t, lat, lon, kt]], fc: [[t (ms), lat, lon, kt, r34 (largest radius of 34-kt winds, nm, or
 // null), note]] }] }. The first fc point is the position at the time of the warning. A source that fails keeps its storms of
-// the last good hour while their warning is under 24 h old. Never fails the run (continue-on-error in the workflow).
+// the last good hour while their warning is under 24 h old, and so does a storm whose own file could not be fetched while
+// the list of its source was read. Never fails the run (continue-on-error in the workflow).
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
@@ -95,6 +96,14 @@ export function preText(html) {
   const m = /<pre[^>]*>([\s\S]*?)<\/pre>/i.exec(html), s = m ? m[1] : html;
   return s.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
 }
+/** the storms of the last good hour that belong to one file or advisory that could not be fetched this hour (its source's list
+ *  was read, so the storm still has a warning): ref is a JTWC .tcw link (wp2626.tcw: basin, number, season) or an NHC storm id (al142024) */
+const TCW_BASIN = { wp: 'W', io: 'AB', sh: 'SP', ep: 'E', cp: 'C', al: 'LQ' };
+export function keptFor(old, ref) {
+  const f = /([a-z]{2})(\d{2})\d{2}\.tcw$/.exec(ref);
+  if (f) return old.filter(s => s.agency === 'JTWC' && s.num && s.num.slice(0, 2) === f[2] && (TCW_BASIN[f[1]] || '').includes(s.num[2]));
+  return old.filter(s => s.agency === 'NHC' && s.id === 'NHC-' + String(ref).toUpperCase());
+}
 /** the .tcw links of the JTWC RSS feed */
 export const tcwLinks = rss => [...new Set([...rss.matchAll(/https:\/\/www\.metoc\.navy\.mil\/jtwc\/products\/[a-z]{2}\d{4}\.tcw/g)].map(m => m[0]))];
 
@@ -106,14 +115,14 @@ async function main() {
   const src = { jtwc: false, nhc: false }, got = [];
   try {
     const links = tcwLinks(await get(JTWC_RSS));
-    for (const u of links) { try { const t = await get(u), s = parseTcw(t); if (s) got.push(s); else if (isTcfa(t)) console.log('storms: JTWC formation alert, no forecast track (not shown): ' + u); else warn('JTWC file not read: ' + u); } catch (e) { warn(e.message); } }
+    for (const u of links) { try { const t = await get(u), s = parseTcw(t); if (s) got.push(s); else if (isTcfa(t)) console.log('storms: JTWC formation alert, no forecast track (not shown): ' + u); else warn('JTWC file not read: ' + u); } catch (e) { warn(e.message); got.push(...keptFor(old, u)); } }
     src.jtwc = true;
   } catch (e) { warn('JTWC: ' + e.message); }
   try {
     const list = JSON.parse(await get(NHC_LIST)).activeStorms || [];
     for (const s of list) {
       const u = (s.forecastAdvisory && s.forecastAdvisory.url) || (s.binNumber ? `https://www.nhc.noaa.gov/text/MIATCM${s.binNumber}.shtml` : null); if (!u) continue;
-      try { const p = parseTcm(preText(await get(u))); if (p) { if (!p.name && s.name) p.name = s.name; got.push(p); } else warn('NHC advisory not read: ' + u); } catch (e) { warn(e.message); }
+      try { const p = parseTcm(preText(await get(u))); if (p) { if (!p.name && s.name) p.name = s.name; got.push(p); } else warn('NHC advisory not read: ' + u); } catch (e) { warn(e.message); got.push(...keptFor(old, s.id || '')); }
     }
     src.nhc = true;
   } catch (e) { warn('NHC: ' + e.message); }
