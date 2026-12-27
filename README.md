@@ -149,6 +149,9 @@ that usually has at least 20 stations and now has fewer than half, counted over 
 against the median of the same 6 h on the 3 days before. On the logs of 14–25 Dec 2026 it speaks only in four real gaps
 (India 23–24 Dec, when about 500 of 580 stations were missing for 30 h; northern and central Mexico from 24 Dec; Colombia 20–21 Dec;
 northern Japan 19–21 Dec) and never on the ordinary hour-to-hour changes; nothing on the page or in the scores depends on it.
+It tells when a gap begins, not how long it lasts: once the same hours of two of the three days before lie inside a gap themselves, the
+usual number is the gap's own and the warning stops while the stations are still missing (India again from 25 Dec 06 UTC, about 50 of
+510 stations an hour: warned at the four scorings from 25 Dec 15 UTC to 26 Dec 09 UTC, silent from 26 Dec 21 UTC).
 
 **Station check (test, owner 19 Dec 2026).** `scripts/qc.mjs`, run with the scores, compares each station with its neighbours
 (other stations 0.2–50 km away, at least 3), never with the model. A station-day is suspect when in the 7 days ending that day

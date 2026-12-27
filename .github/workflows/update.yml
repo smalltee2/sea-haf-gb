@@ -41,7 +41,8 @@ jobs:
             !data/static
           key: gb-data-${{ github.run_id }}
           restore-keys: gb-data-
-      # the native maps of the last 11 runs (about 750 MB since the hourly values of 14 Dec 2026): a cache of their own, saved only when a new run is built
+      # the native maps of the last 11 runs (about 960 MB on 27 Dec 2026, all 11 with hourly values): a cache of their own, saved only when a new run
+      # or its species file is built
       - name: Restore model archive
         uses: actions/cache/restore@v5
         with:
