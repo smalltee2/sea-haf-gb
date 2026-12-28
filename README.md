@@ -63,7 +63,7 @@ The page loads only what the viewer is looking at:
 
 | What | When | Size |
 |---|---|---|
-| `index.html` | first load | ~240 KB (~75 KB compressed) |
+| `index.html` | first load | ~253 KB (~78 KB compressed) |
 | `geo/w110.json` (coasts and borders, Natural Earth) | first load, kept 30 days | 72 KB (~30 KB compressed) |
 | `geo/w50.json` (the same, finer) | at zoom 5 and closer, kept 30 days | 547 KB (~200 KB compressed) |
 | `geo/places.tsv` (the search box's places: 35 010 lines, GeoNames and the Thai provinces and districts; `scripts/places.mjs`) | once, when the search box is first typed into, kept 30 days | 1.1 MB (~490 KB compressed) |
@@ -228,7 +228,10 @@ grid (that grid adds sub-cell detail the field already carries near stations), a
 
 **Daily check** (`data/state/corr-gate.json`): a causal replay of the last 14 days, one issue a day at 12 UTC, each station judged by the field built
 without it and without the stations within 1 km. The correction is on the page only while the world's RMSE is lower and its ETS above 35.4 µg/m³ no
-lower; a region failing the same test, or with under 5,000 pairs, stays raw. If the logs cannot be read the last field stays 6 h, then the page is raw.
+lower; the stations of a region failing the same test, or with under 5,000 pairs, are not used, so it stays raw except within 300 km of the
+next region's stations (28 Dec 2026: 204 cells of Central America south of 15° N and 299 cells outside every region were still changed that way).
+If the logs cannot be read the last field stays 6 h, then the page is raw. The page itself shows the raw model, and says so, when it cannot
+load the field or the field's newest measurement is over 12 h old.
 
 Test on the logs of 17–28 Dec 2026, stations left out, raw → corrected: day 1 RMSE 31.7 → 24.5 µg/m³, high hours caught 63 → 70 %, false-alarm ratio 0.40 → 0.26;
 day 2 32.2 → 27.6; day 3 32.0 → 29.0. RMSE fell in every region. ETS fell in South & Central America (off). In Africa, East Asia and Southeast Asia fewer
