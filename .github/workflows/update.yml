@@ -143,6 +143,13 @@ jobs:
           # pushed: the files are on the branch; not pushed: they stay in data/newpairs (cache) for the next run
           if [ $ok = 1 ]; then echo "history: pushed $(git log -1 --format='%h %s'); $(ls pairs | wc -l) pair files, $(ls wx 2>/dev/null | wc -l) METAR files on the branch"
             rm -rf "$GITHUB_WORKSPACE/data/newpairs" "$GITHUB_WORKSPACE/data/newwx"; else echo "::warning title=History::push failed; the logs wait for the next run"; fi
+      # the measured correction of days 1-3 (owner, 28 Dec 2026; scripts/bias_field.mjs): the field of the stations' recent bias, with its daily
+      # check; a failure keeps the last field for 6 h, then the page shows the raw model
+      - name: Measured correction
+        if: always() && steps.hist.outcome != 'skipped'
+        timeout-minutes: 8
+        continue-on-error: true
+        run: node --max-old-space-size=6000 scripts/bias_field.mjs "$RUNNER_TEMP/hist/pairs"
       # the constants of the expert ensemble fitted to the logs once a week (scripts/fit_experts.mjs, owner 16 Dec 2026: start with
       # SEA-HAF's, then adjust to the real data); kept only where the later days of the logs are better; in the 03 UTC run
       - name: Expert constants (weekly fit)
@@ -187,9 +194,9 @@ jobs:
           # a file that does not exist answers 404 (without a 404.html Cloudflare Pages answers every unknown path with index.html and 200)
           printf '%s\n' '<!doctype html><meta charset="utf-8"><title>404</title><p>Not found. <a href="/">FAH Global</a></p><p lang="th">ไม่พบหน้านี้ <a href="/">FAH Global</a></p>' > _site/404.html
           echo "$BUILD" > _site/build.txt; grep -q "content=\"${BUILD}\"" _site/index.html || echo "::warning title=Build::the page version was not stamped"
-          [ -f data/score.json ] && cp data/score.json _site/; [ -d data/ds ] && cp -r data/ds _site/; [ -d data/w ] && cp -r data/w _site/; [ -f data/fires/w.json ] && cp -r data/fires _site/; true
+          [ -f data/score.json ] && cp data/score.json _site/; [ -d data/ds ] && cp -r data/ds _site/; [ -d data/w ] && cp -r data/w _site/; [ -f data/fires/w.json ] && cp -r data/fires _site/; [ -f data/corr/b.bin ] && cp -r data/corr _site/; true
           # the run folders g/<run>/ never change once written: let browsers keep them; latest.json and stations stay fresh
-          printf '%s\n' '/g/*' '  Cache-Control: public, max-age=86400, immutable' '/latest.json' '  Cache-Control: no-cache' '  Access-Control-Allow-Origin: *' '/build.txt' '  Cache-Control: no-cache' '  Access-Control-Allow-Origin: *' '/ds/x/*' '  Cache-Control: public, max-age=86400' '/ds/z/*' '  Cache-Control: public, max-age=86400' '/w/*' '  Cache-Control: public, max-age=86400, immutable' '/assets/*' '  Cache-Control: public, max-age=604800' '/geo/*' '  Cache-Control: public, max-age=2592000' '/st/*' '  Cache-Control: public, max-age=300' '/fires/*' '  Cache-Control: public, max-age=600' > _site/_headers
+          printf '%s\n' '/g/*' '  Cache-Control: public, max-age=86400, immutable' '/latest.json' '  Cache-Control: no-cache' '  Access-Control-Allow-Origin: *' '/build.txt' '  Cache-Control: no-cache' '  Access-Control-Allow-Origin: *' '/ds/x/*' '  Cache-Control: public, max-age=86400' '/ds/z/*' '  Cache-Control: public, max-age=86400' '/w/*' '  Cache-Control: public, max-age=86400, immutable' '/assets/*' '  Cache-Control: public, max-age=604800' '/geo/*' '  Cache-Control: public, max-age=2592000' '/st/*' '  Cache-Control: public, max-age=300' '/fires/*' '  Cache-Control: public, max-age=600' '/corr/*' '  Cache-Control: public, max-age=3600' > _site/_headers
           du -sh _site; find _site -type f | wc -l
       # wrangler runs in a folder outside the repository; a Cloudflare failure never fails the run
       - name: Deploy to Cloudflare Pages

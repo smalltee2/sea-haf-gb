@@ -1,7 +1,7 @@
 # FAH Global (sea-haf-gb) — project rules
 
 Name (owner, 15 Dec 2026): **FAH Global**, "Forecast of Air quality, Hourly" (ฟ้า), formerly SEA-HAF Global. Don't call it
-hybrid while its values are the raw model. Address https://fah-global.pages.dev (Pages project `fah-global`, owner 15 Dec 2026);
+hybrid while days 4–5 are the raw model (days 1–3 are corrected since 28 Dec 2026). Address https://fah-global.pages.dev (Pages project `fah-global`, owner 15 Dec 2026);
 the old project `sea-haf-gb` serves only the move page (`redirect/`: hands the browser's gb.* settings over in `#move=`, the data
 paths answer 301). The repository keeps the name sea-haf-gb.
 
@@ -33,9 +33,13 @@ for every assistant and every change, whoever makes it; `GEMINI.md` and `AGENTS.
    `BANDS`, `bandOf`, and the detail/downscaling block: `NGRID` … `ftileRange`). `scripts/grid.test.mjs` compares them; change both together.
 4. **Load only what is needed.** The page must not fetch more than the shown step (+ one prefetch), the clicked tile and the
    station regions in view at zoom ≥ 5 (grid "Auto" by default, the buttons stay, owner 14 Dec 2026: the n/ tiles in view at zoom ≥ 5, at most 16; `ds/x.json` and `ds/fit.json` once, and with a fit that passes its test also ds/x/ tiles, since Auto then shows 9 km; the 9-km button loads them too; the 9-km grid always shows the fitted β, the test decides only Auto, owner 14 Dec 2026), the weather layers at 9 km the ds/z/ terrain tiles in view (scripts/terrain.mjs, static),
-   in the AQI unit the maps of the 12 hours before the step shown (the NowCast, owner 14 Dec 2026), with a weather layer chosen the ECMWF maps of the step (one or two; wind: u and v) (`w/`), for an opened place its weather from Open-Meteo (one request), the two web fonts (Google Fonts, owner 14 Dec 2026), the page icon (`assets/favicon.svg`), `build.txt` and `latest.json` (a few kB, with the official storm tracks; when Refresh is pressed and every 3 min while the page is in view: it updates itself), the Home view's place (owner, 14 Dec 2026: its 10° tile and one Open-Meteo request, the same as an opened place), the coast lines (`geo/w110.json` once; `geo/w50.json` once at zoom ≥ 5; see `geo/README.md`), and the search box's place list (`geo/places.tsv`, once, only when the search box is first typed into; owner 15 Dec 2026; the query never leaves the page); for an opened place also `score.json` (once) and the PM2.5 composition of its tile (`g/<run>/sp.json` once and `g/<run>/sp/<ty>_<tx>.bin`); with the fire layer switched on (off by default) `fires/w.json` below zoom 6 and the fire tiles in view (`fires/t/`, at most 16) from zoom 6 (owner 15 Dec 2026). Check the first-load size after any page change.
+   in the AQI unit the maps of the 12 hours before the step shown (the NowCast, owner 14 Dec 2026), with a weather layer chosen the ECMWF maps of the step (one or two; wind: u and v) (`w/`), for an opened place its weather from Open-Meteo (one request), the two web fonts (Google Fonts, owner 14 Dec 2026), the page icon (`assets/favicon.svg`), `build.txt` and `latest.json` (a few kB, with the official storm tracks; when Refresh is pressed and every 3 min while the page is in view: it updates itself), the Home view's place (owner, 14 Dec 2026: its 10° tile and one Open-Meteo request, the same as an opened place), the coast lines (`geo/w110.json` once; `geo/w50.json` once at zoom ≥ 5; see `geo/README.md`), and the measured correction (`corr/b.bin`, ~60 KB, once and again when `latest.json` names a newer one; owner 28 Dec 2026), and the search box's place list (`geo/places.tsv`, once, only when the search box is first typed into; owner 15 Dec 2026; the query never leaves the page); for an opened place also `score.json` (once) and the PM2.5 composition of its tile (`g/<run>/sp.json` once and `g/<run>/sp/<ty>_<tx>.bin`); with the fire layer switched on (off by default) `fires/w.json` below zoom 6 and the fire tiles in view (`fires/t/`, at most 16) from zoom 6 (owner 15 Dec 2026). Check the first-load size after any page change.
 5. **Bilingual page:** every user-facing string has Thai and English (`T(en, th)`).
-6. **Raw model, said plainly.** Values are shown uncorrected and the page says so. A correction, a blend or a second model
+6. **Say plainly what is corrected and what is raw.** PM2.5 of days 1–3 is corrected with the stations (owner, 28 Dec 2026: "ทำเลยทั้งสองเรื่อง";
+   `scripts/bias_field.mjs`, README "Measured correction"): on the page only while its daily check passes (`GATE`, stations left out, world and
+   each region), none beyond 300 km from a station, from day 4 or on the 9-km grid; the page says so and has the "Raw model" button.
+   Don't loosen the check, switch a region on by hand or change `FIELD` / `FADE` without a test on the logs (`--test`). The logs,
+   `score.json`, the experts and HELD stay on the raw model. Everything else is shown raw. A further correction, a blend or a second model
    is a method change: test it on logged data first and propose it to the owner. The 9-km downscaling (owner, 14 Dec 2026: build it,
    owner-only for now, watch the results; use satellite data as well as stations) uses its β only while its leave-one-region-out
    test passes (`scripts/fit_downscale.mjs`); don't set β by hand or loosen the test. New covariates (e.g. daily AOD) go through the
@@ -54,8 +58,8 @@ for every assistant and every change, whoever makes it; `GEMINI.md` and `AGENTS.
    Southeast Asia and Africa fewer high hours caught). Decision: keep collecting the shadow scores for several weeks, then judge
    per region and lead day; any use would start with days 1–2 in the regions that pass, and goes to the owner first.
    A station Kalman bias like SEA-HAF's (owner, 15 Dec 2026: collect the logs for it) is replayed offline from the pair logs
-   (`scripts/kalman_replay.mjs`, causal); backtest after about 2 weeks of logs (28 Dec 2026), nothing on the page until then and
-   the owner approves.
+   (`scripts/kalman_replay.mjs`, causal); backtested 28 Dec 2026 and, spread to a
+   field, on the page since then (above).
    A multi-level expert ensemble (owner, 16 Dec 2026: "เริ่มเก็บ expert ML หลายระดับ แบบเงียบเลย"), `scripts/experts.mjs`: SEA-HAF's
    fixed-share weighting of experts at the levels station Kalman, station, station × time of day, 1° cell, 5° box, region and
    world, one set of weights per region and lead day; replayed causally from the pair logs every 6 h into `data/experts.json`

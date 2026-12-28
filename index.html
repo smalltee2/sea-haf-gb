@@ -378,6 +378,9 @@ table.aqi i{display:inline-block;width:11px;height:11px;border-radius:3px;vertic
   <div class="seg" id="bmRow" role="group"><button type="button" data-bm="map" aria-pressed="false"></button><button type="button" data-bm="sat" aria-pressed="false"></button></div>
   <h3 id="popT"></h3>
   <div class="grid2" id="regList" style="margin-top:0"></div>
+  <h3 id="corT" hidden></h3>
+  <div class="seg" id="corRow" role="group" hidden><button type="button" data-cor="1" aria-pressed="false"></button><button type="button" data-cor="0" aria-pressed="false"></button></div>
+  <p class="small muted" id="corNote" hidden style="margin:6px 0 0"></p>
   <h3 id="gridT"></h3>
   <div class="seg" id="resRow" role="group">
     <button type="button" data-res="auto" aria-pressed="false"></button><button type="button" data-res="55" aria-pressed="false"></button><button type="button" data-res="28" aria-pressed="false"></button><button type="button" data-res="9" aria-pressed="false"></button>
@@ -530,6 +533,7 @@ const LOC = () => (LANG === 'th' ? 'th-TH' : 'en-GB');
 // this browser only (rounded to 0.001°)
 const H = { view: null, place: store.get('gb.hplace') === 'mine' ? 'mine' : 'loc', loc: (() => { try { const o = JSON.parse(store.get('gb.loc') || 'null'); return o && Number.isFinite(o.lat) && Number.isFinite(o.lng) ? o : null; } catch (e) { return null; } })(), key: '', pr: null, gen: 0, locBusy: false, locErr: false };
 const S = { L: null, step: 0, maps: new Map(), tiles: new Map(), stRegions: new Map(), res: ['auto', '55', '28', '9'].includes(store.get('gb.grid')) ? store.get('gb.grid') : 'auto', dsOK: false, ntiles: new Map(), xtiles: new Map(), dimg: new Map(), ds: null, ztiles: new Map(), zm: null, wkey: 0, wxd: null,
+  corr: store.get('gb.corr') !== '0', cf: null, cfP: null,   // the measured correction: wanted, its field { at, u, fade }, its load
   cur: null, sel: null, here: null, playing: null, speed: 1, tz: store.get('gb.tz') === 'utc' ? 'utc' : 'local', stOn: store.get('gb.st') !== '0', tcOn: store.get('gb.tc') !== '0', fiOn: store.get('gb.fi') === '1',
   op: Math.min(95, Math.max(30, +(store.get('gb.op') || 68))), lay: ['rain', 'temp', 'wind'].includes(store.get('gb.lay')) ? store.get('gb.lay') : 'pm', bm: store.get('gb.bm') === 'sat' ? 'sat' : 'map', wmaps: new Map(), wimg: new Map(), wcur: null, ser: null, serState: 'none', unit: store.get('gb.unit') === 'ug' ? 'ug' : 'aqi', dtab: 'ov', wxLast: null };
 const TZ = () => (S.tz === 'utc' ? 'UTC' : undefined);
@@ -557,9 +561,11 @@ const UV = v => (v == null ? '–' : AQ() ? 'AQI ' + aqiOf(v) : fmt(v) + ' µg/m
 // forecast then comes from its 28-km cell
 // grid "Auto" (the default; the buttons stay, owner 14 Dec 2026): 55 km for the world; at zoom 5 and closer the 9-km
 // downscaling while its fit passes its test (ds/fit.json "used"), else GEOS-FP's own 28-km cells
-const RES = () => (S.res === 'auto' ? (map.getZoom() >= 5 ? (S.dsOK ? '9' : '28') : '55') : S.res);
-const SRES = () => (S.res === 'auto' ? (S.dsOK ? '9' : '28') : S.res);
-async function checkDs() { const m = await dsMeta(), ok = !!(m.fit && m.fit.used && m.tiles.size); if (ok !== S.dsOK) { S.dsOK = ok; S.dimg.clear(); resBadge(); resNote(); grid.draw(); } }
+// (while the measured correction is on, Auto stays at 28 km: the two were not tested together, scripts/bias_field.mjs)
+const AUTO9 = () => S.dsOK && !corrOn();
+const RES = () => (S.res === 'auto' ? (map.getZoom() >= 5 ? (AUTO9() ? '9' : '28') : '55') : S.res);
+const SRES = () => (S.res === 'auto' ? (AUTO9() ? '9' : '28') : S.res);
+async function checkDs() { await S.cfP; const m = await dsMeta(), ok = !!(m.fit && m.fit.used && m.tiles.size); if (ok !== S.dsOK) { S.dsOK = ok; S.dimg.clear(); resBadge(); resNote(); grid.draw(); } }
 // the world view (owner, 14 Dec 2026: one world, not repeated, it does not move, and it fits every window by itself): the
 // zoom at which the 360° are exactly as wide as the window (256·2^z px; a fraction of a level, used only for this view).
 // Where the window is lower than the world is high (a desktop), the inhabited latitudes are in the middle; where it is
@@ -637,8 +643,48 @@ function imageOf(codes) {   // one pixel per cell, row 0 = the southernmost row
   for (let k = 0; k < codes.length; k++) im.data.set(LUT.subarray(codes[k] * 4, codes[k] * 4 + 4), k * 4);
   ctx.putImageData(im, 0, 0); return cv;
 }
+// ---- the measured correction of days 1-3 (owner, 28 Dec 2026; scripts/bias_field.mjs): one field of the stations' recent bias (log
+// ratio, one byte per native cell, corr/b.bin), (v + 1) · exp(field · fade) - 1; copies of fade and correctV of bias_field.mjs (tested).
+// Off on the 9-km grid, when the daily check failed (no "corr" in latest.json), or when its newest measurement is over 12 h old
+const CORR_MAX_H = 12;
+const corrMeta = () => { const c = S.L && S.L.corr; return c && Date.now() - c.at < CORR_MAX_H * 3600e3 ? c : null; };
+const corrOn = () => !!(S.corr && S.cf && S.res !== '9');
+const fade = (h, p) => (h <= 0 ? 1 : h >= p.zeroH ? 0 : Math.exp(-h / p.efoldH) * (h <= p.fullH ? 1 : (p.zeroH - h) / (p.zeroH - p.fullH)));
+const correctV = (v, b) => Math.max(0, (v + 1) * Math.exp(b) - 1);
+// loads the field of the latest.json in S.L (kept while it is the same); without it the page shows the raw model
+function corrLoad() {
+  const c = corrMeta(); if (!c || !S.corr) { S.cf = null; S.cfP = null; return Promise.resolve(); }
+  if (S.cfP && S.cfP.at === c.at) return S.cfP;
+  const q = S.cfP = inflate(c.file + '?v=' + c.at).then(u => { if (S.cfP === q) S.cf = u.length === NGRID.ny * NGRID.nx ? { at: c.at, u, fade: c.fade } : null; }).catch(() => { if (S.cfP === q) { S.cf = null; S.cfP = null; } });
+  q.at = c.at; return q;
+}
+const corrF = t => (corrOn() ? fade((t - S.cf.at) / 3600e3, S.cf.fade) : 0);
+const corrB = q => (S.cf.u[q] - 127) / 40;     // the field at native cell q
+const corrAt = (lat, lng) => (corrOn() ? bilinear((j, i) => corrB(j * NGRID.nx + i), lat, lng) : 0);
+function corrCodes(codes, t) {   // a 55-km map (every second native point), corrected
+  const f = corrF(t); if (!f) return codes; const o = new Uint8Array(codes);
+  for (let j = 0, k = 0; j < GRID.ny; j++) for (let i = 0; i < GRID.nx; i++, k++) { const b = corrB(2 * j * NGRID.nx + 2 * i); if (b && codes[k] !== MISSING) o[k] = encode(correctV(decode(codes[k]), b * f)); }
+  return o;
+}
+function corrReset() { S.maps.clear(); S.dimg.clear(); S.win = null; }   // the maps held were made with another field
+async function setCorr(on) {
+  S.corr = on; store.set('gb.corr', on ? '1' : '0'); await corrLoad(); corrReset(); corrUI(); resBadge(); resNote(); await setStep(S.step);
+  if (S.sel && !$('drawer').hidden) openPlace(S.sel); renderHome();
+}
+function corrUI() {
+  const c = corrMeta(); for (const id of ['corT', 'corRow', 'corNote']) $(id).hidden = !c; if (!c) return;
+  $('corT').textContent = T('PM2.5 values', 'ค่า PM2.5'); $('corRow').setAttribute('aria-label', $('corT').textContent);
+  const [a, b] = $('corRow').children; a.textContent = T('Corrected', 'ปรับแก้แล้ว'); b.textContent = T('Raw model', 'แบบจำลองดิบ');
+  for (const x of $('corRow').children) x.setAttribute('aria-pressed', String((x.dataset.cor === '1') === S.corr));
+  $('corNote').textContent = S.res === '9' ? T('The 9-km test grid is not corrected.', 'กริดทดลอง 9 กม. ไม่ได้ปรับแก้') : S.corr ? corrText() : T('GEOS-FP as it comes, without the stations.', 'ค่าจาก GEOS-FP โดยตรง ไม่ใช้ค่าสถานี');
+}
+for (const b of $('corRow').children) b.onclick = () => setCorr(b.dataset.cor === '1');
+const corrText = () => { const c = S.L.corr, off = (c.off || []).filter(r => r !== 'Other').map(r => T(r, REG_TH[r] || r)).join(', ');
+  return T(`Days 1–3 are corrected with the recent difference between the model and ${c.stations.toLocaleString('en')} OpenAQ stations; the correction fades with time and with distance (none beyond 300 km), and from day 4 the values are the raw model.`,
+    `วันที่ 1–3 ปรับแก้ด้วยผลต่างล่าสุดระหว่างแบบจำลองกับสถานี OpenAQ ${c.stations.toLocaleString('en')} แห่ง ค่าแก้ลดลงตามเวลาและระยะห่าง (ไกลกว่า 300 กม. ไม่แก้) ตั้งแต่วันที่ 4 เป็นค่าแบบจำลองดิบ`)
+    + (off ? T(` Not corrected, since it did not help there: ${off}.`, ` ไม่ปรับแก้เพราะทดสอบแล้วไม่ดีขึ้น: ${off}`) : ''); };
 async function loadStep(k) {
-  if (!S.maps.has(k)) S.maps.set(k, inflate(S.L.model.dir + 's' + String(k).padStart(2, '0') + '.bin').then(codes => ({ codes, img: imageOf(codes) })).catch(e => { S.maps.delete(k); throw e; }));
+  if (!S.maps.has(k)) S.maps.set(k, inflate(S.L.model.dir + 's' + String(k).padStart(2, '0') + '.bin').then(async raw => { await S.cfP; const codes = corrCodes(raw, S.L.model.times[k]); return { codes, img: imageOf(codes) }; }).catch(e => { S.maps.delete(k); throw e; }));
   return S.maps.get(k);
 }
 // value of the 55-km map at the step shown (no fetch)
@@ -734,8 +780,8 @@ async function xtile(ty, tx) {
 const betaOf = (fit, day) => { const b = fit && (fit.used ? fit.beta : (fit.aod && fit.aod.gain && fit.aod.fitted) || fit.fitted || fit.beta); return b ? b[day ? 'day' : 'night'] : XNAMES.map(() => 0); };
 // value getters on a tile: native cell (j, i) at step k, and the 9-km value at fine cell (J, I) at step k
 function tileGet(u, ty, tx, k) {
-  const R = ntileRange(ty, tx), nr = R.j1 - R.j0 + 1, nc = R.cols.length, c0 = 32 * tx - 1, off = k * nr * nc;
-  return (j, i) => { const r = j - R.j0, c = (((i - c0) % NGRID.nx) + NGRID.nx) % NGRID.nx; if (r < 0 || r >= nr || c >= nc) return null; return decode(u[off + r * nc + c]); };
+  const R = ntileRange(ty, tx), nr = R.j1 - R.j0 + 1, nc = R.cols.length, c0 = 32 * tx - 1, off = k * nr * nc, f = corrF(S.L.model.times[k]);
+  return (j, i) => { const r = j - R.j0, c = (((i - c0) % NGRID.nx) + NGRID.nx) % NGRID.nx; if (r < 0 || r >= nr || c >= nc) return null; const v = decode(u[off + r * nc + c]); return f && v != null ? correctV(v, corrB(j * NGRID.nx + i) * f) : v; };
 }
 function fineVal(get, X, fit, ty, tx, J, I, t) {
   const [la, lo] = fineCentre(J, I), b = bilinear(get, la, lo); if (b == null) return null;
@@ -776,6 +822,7 @@ async function wxDetailVals(ty, tx, acc) {
 // values of one tile at step k (NaN where missing): rows south to north (28 km: the tile's own native rows × 32 columns; 9 km:
 // fine rows × 96)
 async function detailVals(ty, tx, k, res) {
+  await S.cfP;
   const key = `${res}|${ty}_${tx}|${k}`; if (S.dimg.has(key)) return S.dimg.get(key);
   const u = await ntile(ty, tx), get = tileGet(u, ty, tx, k), R = ntileRange(ty, tx); let a;
   if (res === '28') {
@@ -822,6 +869,7 @@ function tilesInView(m) {
 }
 // the whole forecast of one cell, from its 10° tile (a few kB, loaded once per tile)
 async function seriesAt(lat, lng) {
+  await S.cfP;
   if (SRES() !== '55') { try { const s = await detailSeries(lat, lng); s.res = SRES(); return s; } catch (e) { /* no detail files for this run: the 55-km cell */ } }
   const s = await coarseSeries(lat, lng); s.res = '55'; return s;
 }
@@ -838,7 +886,8 @@ async function coarseSeries(lat, lng) {
   if (!S.tiles.has(key)) S.tiles.set(key, inflate(S.L.model.dir + 't/' + key + '.bin').catch(e => { S.tiles.delete(key); throw e; }));   // a failed load is tried again at the next click
   const u = await S.tiles.get(key), { rows, cols } = tileCells(ty, tx), r = rows.indexOf(j), c = cols.indexOf(i);
   if (r < 0 || c < 0) throw new Error('cell not in tile');
-  const p = (r * cols.length + c) * n; return Array.from({ length: n }, (_, k) => decode(u[p + k]));
+  const p = (r * cols.length + c) * n; const b = corrOn() ? corrB(2 * j * NGRID.nx + 2 * i) : 0;
+  return Array.from({ length: n }, (_, k) => { const v = decode(u[p + k]), f = b ? corrF(S.L.model.times[k]) : 0; return f && v != null ? correctV(v, b * f) : v; });
 }
 // ---- map
 const saved = (() => { try { return JSON.parse(store.get('gb.here') || 'null'); } catch (e) { return null; } })();
@@ -1309,10 +1358,10 @@ function fillWx(W, tm) {
 function stHTML(ns) {
   if (!ns) return `<p class="small muted" style="margin:0">${T('No OpenAQ station has reported within 25 km in the last 3 hours.', 'ไม่มีสถานี OpenAQ ในรัศมี 25 กม. ที่รายงานใน 3 ชม. ที่ผ่านมา')}</p>`;
   const [, , v, tm, id, q] = ns.row, b = bandOf(v);
-  // the raw model at the step nearest to the measurement (within half a step), beside the station: a difference shown, nothing corrected
+  // the forecast shown (corrected or raw) at the step nearest to the measurement (within half a step), beside the station
   let dl = ''; const T0 = S.L.model.times, ks = T0.reduce((q, t, k) => (Math.abs(t - tm * 60e3) < Math.abs(T0[q] - tm * 60e3) ? k : q), 0), mv = S.ser && Math.abs(T0[ks] - tm * 60e3) <= stepH() * 1800e3 ? S.ser[ks] : null;
   if (mv != null) { const d = AQ() ? aqiOf(mv) - aqiOf(v) : mv - v, ds = (d >= 0 ? '+' : '−') + (AQ() ? Math.abs(d) : fmt(Math.abs(d)) + ' µg/m³');
-    dl = `<p style="margin:8px 0 0"><span class="delta" title="${T('Raw model minus station, at the time of the measurement. Shown for comparison; the model is not adjusted.', 'ค่าแบบจำลองดิบ ลบ ค่าสถานี ณ เวลาที่วัด แสดงเพื่อเปรียบเทียบ ไม่ได้ปรับค่าแบบจำลอง')}">${T(`Model ${UV(mv)} · ${ds} vs station`, `แบบจำลอง ${UV(mv)} · ${ds} เทียบสถานี`)}</span></p>`; }
+    dl = `<p style="margin:8px 0 0"><span class="delta" title="${T('The value shown on this page minus the station, at the time of the measurement.', 'ค่าที่แสดงในหน้านี้ ลบ ค่าสถานี ณ เวลาที่วัด')}">${T(`${corrOn() ? 'Corrected' : 'Model'} ${UV(mv)} · ${ds} vs station`, `${corrOn() ? 'ค่าปรับแก้' : 'แบบจำลอง'} ${UV(mv)} · ${ds} เทียบสถานี`)}</span></p>`; }
   return `<div class="hrow" style="gap:8px"><span class="band tnum" style="background:${b[2]};color:${inkOn(b)}">${UV(v)}</span><span class="small">${T(b[3], b[4])}</span></div>${dl}
     <p class="small muted tnum" style="margin:6px 0 0">${T(`${ns.d.toFixed(0)} km away, measured ${fmtH(tm * 60e3)}`, `ห่าง ${ns.d.toFixed(0)} กม. วัดเมื่อ ${fmtH(tm * 60e3)}`)} · <a href="https://explore.openaq.org/locations/${id}" target="_blank" rel="noopener">OpenAQ ${id}</a><br>${q ? `<b>${qcNote(q)}</b><br>` : ''}
     ${T('As reported by the provider (low-cost sensors and monitors mixed; some report 24-h means).', 'ค่าตามที่ผู้ให้ข้อมูลรายงาน (มีทั้งเซนเซอร์ราคาประหยัดและสถานีมาตรฐาน บางแห่งเป็นค่าเฉลี่ย 24 ชม.)')}</p>`;
@@ -1362,6 +1411,12 @@ let SC = null, scLoad = null;
 const loadScore = () => scLoad ||= fetch('score.json', { cache: 'no-cache' }).then(r => (r.ok ? r.json() : null)).then(j => (SC = j)).catch(() => { scLoad = null; return null; });
 const REG_TH = { 'Europe': 'ยุโรป', 'Middle East': 'ตะวันออกกลาง', 'Africa': 'แอฟริกา', 'South Asia': 'เอเชียใต้', 'Southeast Asia': 'เอเชียตะวันออกเฉียงใต้', 'East Asia': 'เอเชียตะวันออก',
   'North & Central Asia': 'เอเชียเหนือและเอเชียกลาง', 'North America': 'อเมริกาเหนือ', 'South & Central America': 'อเมริกากลางและใต้', 'Oceania': 'โอเชียเนีย', 'Other': 'ภูมิภาคอื่น', 'World': 'ทั้งโลก' };
+// the daily check of the correction in the place's region (latest.json "corr"), beside the raw model's scores
+function corrAcc(p) {
+  const c = corrMeta(); if (!c || !c.test) return ''; const r = scRegion(p.lat, p.lng), x = c.test.regions[r], off = (c.off || []).includes(r), pc = v => (v == null ? '–' : Math.round(v * 100) + '%');
+  if (off || !x) return `<p class="small" style="margin:6px 0 0">${T('The correction is off in this region (no gain in its daily check, or too few stations).', 'ภูมิภาคนี้ไม่ใช้ค่าปรับแก้ (ตรวจแล้วไม่ดีขึ้น หรือสถานีน้อยเกินไป)')}</p>`;
+  return `<p class="small tnum" style="margin:6px 0 0"><b>${T('With the correction, days 1–3:', 'เมื่อปรับแก้ วันที่ 1–3:')}</b> RMSE ${x.rmse[0].toFixed(1)} → ${x.rmse[1].toFixed(1)} µg/m³ · ${T('caught', 'จับได้')} ${pc(x.pod[0])} → ${pc(x.pod[1])} · ${T('false alarms', 'แจ้งเกิน')} ${pc(x.far[0])} → ${pc(x.far[1])} <span class="muted">${T('(places left out of the correction)', '(ณ จุดที่กันออกจากการปรับแก้)')}</span></p>`;
+}
 function accHTML(p, tShown) {
   if (!SC || !SC.hourly) return `<p class="small muted" style="margin:0">${T('The scores could not be loaded.', 'โหลดคะแนนไม่สำเร็จ')}</p>`;
   // lead day as scored: hours after the run was available (score.json "lead": "avail"; the end of the hour the run was built), day 1
@@ -1379,10 +1434,14 @@ function accHTML(p, tShown) {
       <span class="muted">${T('Typical error (RMSE)', 'ความคลาดเคลื่อน (RMSE)')}</span><b>${f(x.rmse)} µg/m³</b>
       ${x.pod != null || x.far != null ? `<span class="muted">${T(`Hours above ${SC.high} caught`, `ชั่วโมงเกิน ${SC.high} ที่จับได้`)}</span><b>${pc(x.pod)}</b>
       <span class="muted">${T('False alarms', 'แจ้งเกิน')}</span><b>${pc(x.far)}</b>` : ''}</div>
-    <p class="small muted" style="margin:6px 0 0">${T(`${rn}, forecast day ${d + 1}${dl}: ${x.n.toLocaleString()} station-hours at ${x.stations.toLocaleString()} OpenAQ stations, ${dd(SC.from)}–${dd(SC.to)}. Hourly values; stations as reported (low-cost sensors and monitors mixed).`,
+    ${corrAcc(p)}<p class="small muted" style="margin:6px 0 0">${T(`${rn}, forecast day ${d + 1}${dl}: ${x.n.toLocaleString()} station-hours at ${x.stations.toLocaleString()} OpenAQ stations, ${dd(SC.from)}–${dd(SC.to)}. Hourly values; stations as reported (low-cost sensors and monitors mixed).`,
       `${rn} พยากรณ์วันที่ ${d + 1}${dl}: ${x.n.toLocaleString()} สถานี-ชั่วโมง จาก ${x.stations.toLocaleString()} สถานี OpenAQ ช่วง ${dd(SC.from)}–${dd(SC.to)} ค่ารายชั่วโมง สถานีตามที่รายงาน (มีทั้งเซนเซอร์ราคาถูกและเครื่องมาตรฐาน)`)}</p>`;
 }
-const rawNote = () => T('Raw GEOS-FP model, not corrected with measurements: in tests over Southeast Asia it read higher than the monitors.', 'แบบจำลอง GEOS-FP ดิบ ยังไม่ปรับแก้ด้วยค่าตรวจวัด จากการทดสอบในเอเชียตะวันออกเฉียงใต้ ค่าสูงกว่าสถานีตรวจวัด');
+const rawNote = (p = S.sel) => {
+  if (!corrOn()) return rawTxt(); const b = p ? corrAt(p.lat, p.lng) : null;
+  if (b != null && Math.abs(b) < 0.02) return T('GEOS-FP model. Here it is not changed: no station within 300 km, no difference to them, or a region where the correction did not help.', 'แบบจำลอง GEOS-FP ที่จุดนี้ไม่ได้ปรับแก้ เพราะไม่มีสถานีในรัศมี 300 กม. ค่าตรงกับสถานีอยู่แล้ว หรืออยู่ในภูมิภาคที่ปรับแก้แล้วไม่ดีขึ้น');
+  return T(`GEOS-FP model corrected with the stations nearby on days 1–3 (${b > 0 ? 'raised' : 'lowered'}: it has been reading ${b > 0 ? 'lower' : 'higher'} than they do); raw model from day 4.`, `แบบจำลอง GEOS-FP ปรับแก้ด้วยสถานีใกล้เคียงในวันที่ 1–3 (ปรับ${b > 0 ? 'ขึ้น' : 'ลง'} เพราะช่วงนี้แบบจำลองให้ค่า${b > 0 ? 'ต่ำ' : 'สูง'}กว่าสถานี) ตั้งแต่วันที่ 4 เป็นค่าดิบ`); };
+const rawTxt = () => T('Raw GEOS-FP model, not corrected with measurements: in tests over Southeast Asia it read higher than the monitors.', 'แบบจำลอง GEOS-FP ดิบ ยังไม่ปรับแก้ด้วยค่าตรวจวัด จากการทดสอบในเอเชียตะวันออกเฉียงใต้ ค่าสูงกว่าสถานีตรวจวัด');
 const samePlace = (a, b) => a && b && Math.abs(a.lat - b.lat) < 1e-4 && Math.abs(a.lng - b.lng) < 1e-4;
 function setDTab(tab) {
   S.dtab = tab;
@@ -1570,14 +1629,14 @@ function cityStrip() {
     $('btnRank').title = tip; $('btnRank').setAttribute('aria-label', tip);
   }
 }
-// ranking: the cities of the search list by the map's value at the time shown (the raw model, no fetch), worst first
+// ranking: the cities of the search list by the map's value at the time shown (no fetch), worst first
 const RANKN = 20;
 function rankList() {
   const rows = CITIES.map((c, k) => ({ c, k, v: atShown(c[3], c[4]) })).filter(r => r.v != null).sort((a, b) => b.v - a.v).slice(0, RANKN);
   $('rankH').textContent = T(`Hotspots · top ${rows.length} cities`, `จุดฝุ่นสูง · ${rows.length} อันดับแรก`) + (AQ() ? ' (AQI)' : ' (µg/m³)');
   $('rankList').innerHTML = rows.map(({ c, k, v }, n) => { const b = bandOf(v); return `<li><button type="button" data-k="${k}" title="${esc(cityName(c))}: ${UV(v)} · ${T(b[3], b[4])}"><i>${n + 1}</i><span>${esc(cityName(c))}<small>${esc(c[2])}</small></span><b style="background:${b[2]};color:${inkOn(b)}">${UN(v)}</b></button></li>`; }).join('');
-  $('rankNote').textContent = (AQ() && stepH() < 3 ? T('NowCast AQI (last 12 h). ', 'NowCast AQI (12 ชม. ล่าสุด) ') : '') + T(`GEOS-FP model, not corrected, at the time shown on the map (${$('when').firstChild ? $('when').firstChild.textContent.trim() : ''}); among the ${CITIES.length} cities of the search list, not every city in the world. Not measurements.`,
-    `ค่าจากแบบจำลอง GEOS-FP ที่ยังไม่ปรับแก้ ณ เวลาที่แสดงบนแผนที่ (${$('when').firstChild ? $('when').firstChild.textContent.trim() : ''}) จัดอันดับเฉพาะ ${CITIES.length} เมืองในรายการค้นหา ไม่ใช่ทุกเมืองในโลก และไม่ใช่ค่าตรวจวัด`);
+  $('rankNote').textContent = (AQ() && stepH() < 3 ? T('NowCast AQI (last 12 h). ', 'NowCast AQI (12 ชม. ล่าสุด) ') : '') + T(`GEOS-FP model, ${corrOn() ? 'corrected with the stations on days 1–3' : 'not corrected'}, at the time shown on the map (${$('when').firstChild ? $('when').firstChild.textContent.trim() : ''}); among the ${CITIES.length} cities of the search list, not every city in the world. Not measurements.`,
+    `ค่าจากแบบจำลอง GEOS-FP ${corrOn() ? 'ที่ปรับแก้ด้วยสถานีในวันที่ 1–3' : 'ที่ยังไม่ปรับแก้'} ณ เวลาที่แสดงบนแผนที่ (${$('when').firstChild ? $('when').firstChild.textContent.trim() : ''}) จัดอันดับเฉพาะ ${CITIES.length} เมืองในรายการค้นหา ไม่ใช่ทุกเมืองในโลก และไม่ใช่ค่าตรวจวัด`);
   for (const b of $('rankList').querySelectorAll('button')) b.onclick = () => { const c = CITIES[+b.dataset.k]; toggleRank(false); openPlace({ lat: c[3], lng: c[4], name: c[0], nameTh: c[1] }, 6); };
 }
 function toggleRank(open) {
@@ -1611,8 +1670,8 @@ function scaleTicks() {
     return; }
   $('scaleBar').innerHTML = BANDS.map(b => `<i style="background:${b[2]}"></i>`).join('');
   $('scaleTicks').innerHTML = (AQ() ? ['0', '50', '100', '150', '200', '300', '500'] : ['0', '9.0', '35.4', '55.4', '125.4', '225.4', '']).map((x, k) => `<span style="left:${(k * 100 / 6).toFixed(2)}%">${x}</span>`).join('');
-  const tip = T('Show the whole page as US AQI or as PM2.5 in µg/m³ (raw model values). The AQI (US EPA 2024) is defined for 24-h means: a day shows the AQI of its mean, an hour the NowCast AQI (last 12 hours weighted, as AirNow). The map colours each hourly value by the same categories.',
-    'แสดงทั้งหน้าเป็น US AQI หรือเป็น PM2.5 หน่วย µg/m³ (ค่าแบบจำลองดิบ) AQI (US EPA 2024) กำหนดสำหรับค่าเฉลี่ย 24 ชม. รายวันจึงแสดง AQI ของค่าเฉลี่ยทั้งวัน รายชั่วโมงแสดง NowCast AQI (ถ่วงน้ำหนัก 12 ชม. ล่าสุด แบบ AirNow) แผนที่ลงสีค่ารายชั่วโมงตามระดับเดียวกัน');
+  const tip = T('Show the whole page as US AQI or as PM2.5 in µg/m³ (model values). The AQI (US EPA 2024) is defined for 24-h means: a day shows the AQI of its mean, an hour the NowCast AQI (last 12 hours weighted, as AirNow). The map colours each hourly value by the same categories.',
+    'แสดงทั้งหน้าเป็น US AQI หรือเป็น PM2.5 หน่วย µg/m³ (ค่าแบบจำลอง) AQI (US EPA 2024) กำหนดสำหรับค่าเฉลี่ย 24 ชม. รายวันจึงแสดง AQI ของค่าเฉลี่ยทั้งวัน รายชั่วโมงแสดง NowCast AQI (ถ่วงน้ำหนัก 12 ชม. ล่าสุด แบบ AirNow) แผนที่ลงสีค่ารายชั่วโมงตามระดับเดียวกัน');
   $('unitSeg').title = tip; $('unitSeg').setAttribute('aria-label', T('Unit', 'หน่วย')); for (const b of $('unitSeg').children) b.setAttribute('aria-pressed', String(b.dataset.u === S.unit)); }
 // foot of the layers panel: the run and the grid on the map now
 function popFoot() { const m = S.L && S.L.model, r = RES(), g = r === '55' ? '55 ' + T('km', 'กม.') + ' (0.5° × 0.625°)' : r === '28' ? '28 ' + T('km', 'กม.') + ' (0.25° × 0.3125°)' : S.dsOK ? T('9 km (downscaling)', '9 กม. (ย่อส่วน)') : T('9 km (test)', '9 กม. (ทดลอง)');
@@ -1649,7 +1708,7 @@ function setBm(v) {
 for (const b of $('bmRow').children) b.onclick = () => setBm(b.dataset.bm);
 // grid: 55 km (the whole map), 28 km (GEOS-FP's own cells) or 9 km (downscaling, test); the detail shows at zoom 5 and closer
 function setRes(r) {
-  S.res = r; store.set('gb.grid', r); for (const b of $('resRow').children) b.setAttribute('aria-pressed', String(b.dataset.res === r));
+  const was = corrOn(); S.res = r; store.set('gb.grid', r); if (was !== corrOn()) { corrReset(); corrUI(); setStep(S.step); } for (const b of $('resRow').children) b.setAttribute('aria-pressed', String(b.dataset.res === r));
   resBadge();
   resNote(); if (r === '9' && (map.getZoom() >= 5 || !$('pop').hidden)) dsMeta().then(resNote); grid.draw();
   if (S.sel && !$('drawer').hidden) openPlace(S.sel);
@@ -1667,7 +1726,7 @@ const whyTh = r => String(r || '').replace(/^too few stations \(day (\d+), night
   .replace(/^no VIIRS AOD files yet$/, 'ยังไม่มีไฟล์ AOD ของ VIIRS');
 async function resNote() {
   const el = $('resNote'), z = map.getZoom(); let t = '';
-  if (S.res === 'auto') t = S.dsOK ? T('Auto: 55 km for the world, 9 km (downscaling) at zoom 5 and closer.', 'อัตโนมัติ: 55 กม. เมื่อดูทั้งโลก และ 9 กม. (ย่อส่วน) เมื่อซูมระดับ 5 ขึ้นไป')
+  if (S.res === 'auto') t = S.dsOK && corrOn() ? T('Auto: 55 km for the world, 28 km at zoom 5 and closer (the 9-km downscaling is not used together with the correction).', 'อัตโนมัติ: 55 กม. เมื่อดูทั้งโลก และ 28 กม. เมื่อซูมระดับ 5 ขึ้นไป (ไม่ใช้การย่อส่วน 9 กม. พร้อมกับค่าปรับแก้)') : S.dsOK ? T('Auto: 55 km for the world, 9 km (downscaling) at zoom 5 and closer.', 'อัตโนมัติ: 55 กม. เมื่อดูทั้งโลก และ 9 กม. (ย่อส่วน) เมื่อซูมระดับ 5 ขึ้นไป')
     : T('Auto: 55 km for the world, GEOS-FP\'s own 28-km cells at zoom 5 and closer; 9 km comes in by itself once its test passes.', 'อัตโนมัติ: 55 กม. เมื่อดูทั้งโลก และช่อง 28 กม. ของ GEOS-FP เองเมื่อซูมระดับ 5 ขึ้นไป จะเปลี่ยนเป็น 9 กม. เองเมื่อผ่านการทดสอบ');
   else if (S.res !== '55' && z < 5) t = T('Zoom in (level 5 or closer) to see the finer grid.', 'ซูมเข้า (ระดับ 5 ขึ้นไป) เพื่อดูกริดละเอียด');
   else if (S.res !== '55' && !tilesInView(map)) t = T('Zoom in a little more to see the finer grid.', 'ซูมเข้าอีกเล็กน้อยเพื่อดูกริดละเอียด');
@@ -1706,20 +1765,29 @@ function showHint(t) { $('hintT').textContent = t; $('hint').hidden = false; }
 function dismissHint() { if (!$('hint').hidden) { $('hint').hidden = true; store.set('gb.hint', '1'); } }
 $('hintX').onclick = dismissHint;
 // ---- about
+// About: what the correction does and how it tested (latest.json "corr": the daily check, each station judged with itself left out)
+function corrAbout() {
+  const c = corrMeta(), t = c && c.test && c.test.world;
+  if (!t) return `<div class="callout">${T('<b>The model values are raw</b> at the moment: the correction with the stations is off (its daily check failed or the measurements are late).', '<b>ขณะนี้ค่าแบบจำลองเป็นค่าดิบ</b> การปรับแก้ด้วยสถานีปิดอยู่ (ไม่ผ่านการตรวจประจำวัน หรือค่าตรวจวัดมาช้า)')}</div>`;
+  const pc = v => Math.round(v * 100) + '%', f = v => v.toFixed(1);
+  return `<h3>${T('Correction with the stations', 'การปรับแก้ด้วยสถานี')}</h3><p>${corrText()}</p>
+  <p>${T(`Checked every day at places left out of the correction (last ${c.test.days} days, days 1–3): typical error ${f(t.rmse[0])} → ${f(t.rmse[1])} µg/m³, hours above ${c.test.high} caught ${pc(t.pod[0])} → ${pc(t.pod[1])}, false alarms ${pc(t.far[0])} → ${pc(t.far[1])}. A region where it does not help is left raw. The 9-km test grid is not corrected. Choose the raw model under Map options.`,
+    `ตรวจทุกวัน ณ จุดที่กันออกจากการปรับแก้ (${c.test.days} วันล่าสุด วันที่ 1–3): ความคลาดเคลื่อน ${f(t.rmse[0])} → ${f(t.rmse[1])} µg/m³ จับชั่วโมงเกิน ${c.test.high} ได้ ${pc(t.pod[0])} → ${pc(t.pod[1])} แจ้งเกิน ${pc(t.far[0])} → ${pc(t.far[1])} ภูมิภาคที่ปรับแก้แล้วไม่ดีขึ้นใช้ค่าดิบ กริดทดลอง 9 กม. ไม่ได้ปรับแก้ เลือกดูแบบจำลองดิบได้ที่ตั้งค่าแผนที่`)}</p>`;
+}
 function aboutHTML() {
   const m = S.L && S.L.model, st = S.L && S.L.stations;
   return `<h2 id="aboutT">${T('About FAH Global', 'เกี่ยวกับ FAH Global')}</h2>
-  <p>${T('<b>FAH</b> (Thai ฟ้า, sky): <b>F</b>orecast of <b>A</b>ir quality, <b>H</b>ourly — a global hourly PM2.5 forecast. A sister of SEA-HAF (the hybrid forecast for mainland Southeast Asia); unlike SEA-HAF, its values are the raw model, not yet corrected.', '<b>FAH</b> (ฟ้า): <b>F</b>orecast of <b>A</b>ir quality, <b>H</b>ourly — พยากรณ์ฝุ่น PM2.5 รายชั่วโมงทั่วโลก เป็นระบบพี่น้องของ SEA-HAF (พยากรณ์แบบไฮบริดของเอเชียตะวันออกเฉียงใต้ภาคพื้นทวีป) ต่างกันที่ค่าของระบบนี้เป็นค่าแบบจำลองดิบ ยังไม่ได้ปรับแก้')}</p>
+  <p>${T('<b>FAH</b> (Thai ฟ้า, sky): <b>F</b>orecast of <b>A</b>ir quality, <b>H</b>ourly — a global hourly PM2.5 forecast. A sister of SEA-HAF (the hybrid forecast for mainland Southeast Asia). Days 1–3 are corrected with the stations; days 4–5 are the raw model.', '<b>FAH</b> (ฟ้า): <b>F</b>orecast of <b>A</b>ir quality, <b>H</b>ourly — พยากรณ์ฝุ่น PM2.5 รายชั่วโมงทั่วโลก เป็นระบบพี่น้องของ SEA-HAF (พยากรณ์แบบไฮบริดของเอเชียตะวันออกเฉียงใต้ภาคพื้นทวีป) วันที่ 1–3 ปรับแก้ด้วยค่าสถานี ส่วนวันที่ 4–5 เป็นค่าแบบจำลองดิบ')}</p>
   <p>${T('A light, world-wide PM2.5 forecast: the newest 00 UTC run of the NASA GEOS-FP model, 5 days, hourly (the value at each whole hour), and the latest values of the OpenAQ stations.', 'พยากรณ์ PM2.5 ทั่วโลกแบบเบา: แบบจำลอง NASA GEOS-FP รอบ 00 UTC ล่าสุด 5 วัน รายชั่วโมง (ค่า ณ ต้นชั่วโมง) และค่าล่าสุดของสถานี OpenAQ')}
   ${m ? T(` Run shown: ${m.run.slice(6)}/${m.run.slice(4, 6)} 00 UTC.`, ` รอบที่แสดง: ${m.run.slice(6)}/${m.run.slice(4, 6)} 00 UTC`) : ''}${st ? T(` Stations: ${st.n}.`, ` สถานี: ${st.n} แห่ง`) : ''}</p>
-  <div class="callout">${T('<b>The model values are raw</b>: not corrected with measurements and not bias-adjusted. In tests over Southeast Asia GEOS-FP read higher than the reference monitors; other regions are being scored against the OpenAQ stations, and the scores will decide any correction.', '<b>ค่าแบบจำลองเป็นค่าดิบ</b> ยังไม่ปรับด้วยค่าตรวจวัดและยังไม่แก้ค่าเอนเอียง จากการทดสอบในเอเชียตะวันออกเฉียงใต้ GEOS-FP ให้ค่าสูงกว่าสถานีมาตรฐาน ภูมิภาคอื่นกำลังถูกให้คะแนนเทียบกับสถานี OpenAQ และคะแนนนี้จะใช้ตัดสินการปรับแก้')}</div>
+  ${corrAbout()}
   <h3>${T('Grids', 'ขนาดกริด')}</h3>
   <p>${T('<b>55 km</b>: the whole-world map (every second model point). <b>28 km</b>: GEOS-FP\'s own 0.25° × 0.3125° cells, at zoom 5 and closer. <b>9 km (test)</b>: each model cell split into 3 × 3; the value is the interpolated model × a factor from population density (GHS-POP), terrain (ETOPO) and satellite night lights (VIIRS), with satellite AOD (VIIRS, the last 10 days) as a candidate. The weights are fitted every day on the stations and always applied on the 9-km grid; a test that leaves out one region at a time (lower error, at least as many high hours caught, no more false alarms) is shown beside it and decides only whether Auto uses 9 km. The factor never shifts the model\'s mean level. <b>Weather at 9 km (test)</b>: the ECMWF 0.25° value interpolated to each 9-km cell and adjusted to the terrain with the MicroMet relations (Liston &amp; Elder 2006): temperature by a lapse rate of 6.5 °C/km over the cell\'s height above what the 0.25° grid sees, rain not adjusted (the ECMWF value interpolated: the MicroMet elevation factor did worse against the SYNOP rain gauges, 20 Nov–12 Dec 2026), wind speed by the slope along the wind and the curvature (ridges faster, valleys slower). Not checked against measurements yet.',
     '<b>55 กม.</b>: แผนที่ทั้งโลก (ทุกจุดที่สองของแบบจำลอง) <b>28 กม.</b>: ช่องของ GEOS-FP เอง 0.25° × 0.3125° เมื่อซูมระดับ 5 ขึ้นไป <b>9 กม. (ทดลอง)</b>: แบ่งช่องแบบจำลองเป็น 3 × 3 ค่า = ค่าแบบจำลองที่ประมาณค่าระหว่างจุด × ตัวคูณจากความหนาแน่นประชากร (GHS-POP) ภูมิประเทศ (ETOPO) และแสงกลางคืนจากดาวเทียม (VIIRS) โดยมี AOD จากดาวเทียม (VIIRS 10 วันล่าสุด) เป็นตัวแปรที่กำลังทดสอบ น้ำหนัก fit ใหม่ทุกวันจากสถานี และใช้กับกริด 9 กม. เสมอ ผลทดสอบแบบตัดทีละภูมิภาค (ความคลาดเคลื่อนลดลง จับชั่วโมงค่าสูงได้ไม่น้อยลง เตือนผิดไม่มากขึ้น) แสดงไว้ข้างกัน และใช้ตัดสินเพียงว่าโหมดอัตโนมัติจะใช้ 9 กม. หรือไม่ ตัวคูณไม่เปลี่ยนระดับเฉลี่ยของแบบจำลอง <b>อากาศที่ 9 กม. (ทดลอง)</b>: ค่า ECMWF 0.25° ที่ประมาณค่าไปยังแต่ละช่อง 9 กม. แล้วปรับตามภูมิประเทศด้วยความสัมพันธ์ของ MicroMet (Liston &amp; Elder 2006): อุณหภูมิลดลง 6.5 °C ต่อ กม. ตามความสูงของช่องเทียบกับที่กริด 0.25° เห็น ฝนไม่ปรับ (ใช้ค่า ECMWF ที่ประมาณค่ามา เพราะตัวคูณความสูงของ MicroMet แย่กว่าเมื่อเทียบกับมาตรวัดฝน SYNOP 20 พ.ย.–12 ธ.ค. 2026) ความเร็วลมตามความลาดตามทิศลมและความโค้งของพื้นที่ (สันเขาลมแรงขึ้น หุบเขาลมเบาลง) ยังไม่ได้ตรวจกับค่าตรวจวัด')}</p>
   <h3>${T('Colours: US EPA AQI breakpoints for PM2.5 (2024)', 'สี: เกณฑ์ US EPA AQI สำหรับ PM2.5 (2024)')}</h3>
   <p class="small muted">${T('Set for 24-h means. The map colours each hourly model value by these categories, so a single hour only indicates the band; the number for a day is its 24-h mean and the AQI of an hour is the NowCast. Clean air is drawn faint so coasts and borders stay readable.', 'กำหนดสำหรับค่าเฉลี่ย 24 ชม. แผนที่ลงสีค่าแบบจำลองรายชั่วโมงตามระดับเหล่านี้ ค่าชั่วโมงเดียวจึงบอกได้เพียงช่วงโดยประมาณ ตัวเลขของแต่ละวันเป็นค่าเฉลี่ย 24 ชม. และ AQI รายชั่วโมงเป็น NowCast อากาศดีแสดงด้วยสีจาง เพื่อให้เห็นชายฝั่งและพรมแดนชัด')}</p>
   ${aqiTable()}
-  <p class="small muted">${T('In the AQI unit the hotspots ranking and My place show the NowCast AQI (0–500) of the raw model hours up to the time shown, as AirNow does for its hourly AQI. WHO 2021 guideline for the 24-h mean: 15 µg/m³ (drawn in the chart of a place in the µg/m³ unit).', 'ในหน่วย AQI อันดับจุดฝุ่นสูง และที่ของฉัน แสดง NowCast AQI (0–500) จากค่าแบบจำลองดิบของชั่วโมงก่อนหน้าจนถึงเวลาที่แสดง แบบเดียวกับ AQI รายชั่วโมงของ AirNow ค่าแนะนำ WHO 2021 สำหรับค่าเฉลี่ย 24 ชม.: 15 µg/m³ (มีเส้นในกราฟของแต่ละจุดเมื่อเลือกหน่วย µg/m³)')}</p>
+  <p class="small muted">${T('In the AQI unit the hotspots ranking and My place show the NowCast AQI (0–500) of the model hours up to the time shown, as AirNow does for its hourly AQI. WHO 2021 guideline for the 24-h mean: 15 µg/m³ (drawn in the chart of a place in the µg/m³ unit).', 'ในหน่วย AQI อันดับจุดฝุ่นสูง และที่ของฉัน แสดง NowCast AQI (0–500) จากค่าแบบจำลองของชั่วโมงก่อนหน้าจนถึงเวลาที่แสดง แบบเดียวกับ AQI รายชั่วโมงของ AirNow ค่าแนะนำ WHO 2021 สำหรับค่าเฉลี่ย 24 ชม.: 15 µg/m³ (มีเส้นในกราฟของแต่ละจุดเมื่อเลือกหน่วย µg/m³)')}</p>
   <p>${T('For mainland Southeast Asia, the corrected hourly forecast is on', 'สำหรับเอเชียตะวันออกเฉียงใต้ภาคพื้นทวีป พยากรณ์รายชั่วโมงที่ปรับแก้แล้วอยู่ที่')} <a href="https://sea-haf.pages.dev">SEA-HAF</a>.</p>
   <h3>${T('Sources', 'ที่มาของข้อมูล')}</h3>
   <p class="small muted">${T('PM2.5: NASA GMAO GEOS-FP. Weather of a place (temperature, rain, wind): ECMWF IFS HRES through the Open-Meteo forecast API (open-meteo.com, CC BY 4.0); rain, temperature and wind layers: ECMWF IFS HRES open data (CC BY 4.0). Stations: OpenAQ (values as reported by the providers, under their licences). 9-km inputs: GHS-POP R2023A (European Commission JRC, CC BY 4.0); ETOPO 2022 (NOAA NCEI); VIIRS Black Marble night lights (NASA, via GIBS); VIIRS aerosol optical depth JRR-AOD (NOAA, NOAA Open Data Dissemination on AWS). Base map © Esri, HERE, Garmin, © OpenStreetMap contributors. Coastlines and borders: Natural Earth (public domain), via world-atlas. Places of the search box: GeoNames (geonames.org, CC BY 4.0); Thai provinces and districts: Royal Thai Survey Department via OCHA HDX (CC BY-IGO). Map library: Leaflet.',
@@ -1779,7 +1847,7 @@ function texts() {
   $('popT').textContent = T('Go to a region', 'ไปยังภูมิภาค');
   $('gridT').textContent = T('Grid', 'ขนาดกริด'); $('resRow').setAttribute('aria-label', T('Grid size', 'ขนาดช่องกริด'));
   for (const b of $('resRow').children) b.textContent = b.dataset.res === 'auto' ? T('Auto', 'อัตโนมัติ') : b.dataset.res === '9' ? T('9 km test', '9 กม. ทดลอง') : b.dataset.res + T(' km', ' กม.');
-  resBadge();
+  resBadge(); corrUI();
   $('opT').textContent = T('Plume opacity', 'ความทึบของชั้นฝุ่น'); $('op').setAttribute('aria-label', T('Plume opacity', 'ความทึบของชั้นฝุ่น'));
   $('ovNote').textContent = [
     st ? T(`OpenAQ: ${st.n.toLocaleString('en')} stations (zoom ≥ 5)`, `OpenAQ: ${st.n.toLocaleString('th')} สถานี (ซูม ≥ 5)`) : '',
@@ -1881,7 +1949,7 @@ function homeTexts() {
   $('hlMap').onclick = () => { const p = homePlace(); setView('map'); if (p) openPlace({ lat: p.lat, lng: p.lng, name: p.name || null, nameTh: p.nameTh || null, mine: p.kind === 'loc' }, 6); };
   $('hlRank').onclick = () => { setView('map'); toggleRank(true); };
   $('hSrc').innerHTML = `<summary>${ICONS.info}<span>${T('Where these values come from', 'ที่มาของค่าเหล่านี้')}</span></summary>
-    <p>${T('PM2.5: NASA GMAO GEOS-FP, the hourly forecast of the cell holding this place (grid as on the map), raw model, not corrected with measurements. The big number is the US EPA NowCast of the last 12 hours (the hourly AQI of AirNow); with µg/m³ it is the hourly model value. Day cards: the 24-h mean, as the US EPA categories are set for it.', 'PM2.5: NASA GMAO GEOS-FP พยากรณ์รายชั่วโมงของช่องกริดที่มีจุดนี้ (กริดเดียวกับแผนที่) เป็นค่าแบบจำลองดิบ ยังไม่ปรับแก้ด้วยค่าตรวจวัด ตัวเลขใหญ่คือ NowCast ของ US EPA จาก 12 ชม. ล่าสุด (AQI รายชั่วโมงแบบ AirNow) เมื่อเลือกหน่วย µg/m³ เป็นค่าแบบจำลองรายชั่วโมง การ์ดรายวันเป็นค่าเฉลี่ย 24 ชม. เพราะเกณฑ์ของ US EPA กำหนดไว้สำหรับค่าเฉลี่ยนี้')}</p>
+    <p>${T(`PM2.5: NASA GMAO GEOS-FP, the hourly forecast of the cell holding this place (grid as on the map), ${corrOn() ? 'corrected with the stations on days 1–3' : 'raw model, not corrected with measurements'}. The big number is the US EPA NowCast of the last 12 hours (the hourly AQI of AirNow); with µg/m³ it is the hourly model value. Day cards: the 24-h mean, as the US EPA categories are set for it.`, `PM2.5: NASA GMAO GEOS-FP พยากรณ์รายชั่วโมงของช่องกริดที่มีจุดนี้ (กริดเดียวกับแผนที่) ${corrOn() ? 'ปรับแก้ด้วยสถานีในวันที่ 1–3' : 'เป็นค่าแบบจำลองดิบ ยังไม่ปรับแก้ด้วยค่าตรวจวัด'} ตัวเลขใหญ่คือ NowCast ของ US EPA จาก 12 ชม. ล่าสุด (AQI รายชั่วโมงแบบ AirNow) เมื่อเลือกหน่วย µg/m³ เป็นค่าแบบจำลองรายชั่วโมง การ์ดรายวันเป็นค่าเฉลี่ย 24 ชม. เพราะเกณฑ์ของ US EPA กำหนดไว้สำหรับค่าเฉลี่ยนี้`)}</p>
     <p>${T('Weather: ECMWF IFS HRES (9 km, hourly) through Open-Meteo, raw model; the heat index is the NWS formula with its levels, from that temperature and humidity, not checked against measurements here. Measured nearby: the nearest OpenAQ station within 25 km, as reported.', 'อากาศ: ECMWF IFS HRES (9 กม. รายชั่วโมง) ผ่าน Open-Meteo เป็นค่าแบบจำลองดิบ ดัชนีความร้อนใช้สูตรและระดับของ NWS จากอุณหภูมิและความชื้นนั้น ยังไม่ได้ตรวจกับค่าตรวจวัดในระบบนี้ ค่าวัดใกล้เคียง: สถานี OpenAQ ที่ใกล้ที่สุดในรัศมี 25 กม. ตามที่รายงาน')}</p>`;
 }
 function homeOff(on) { for (const id of ['hNext', 'hWx', 'hDays']) $(id).hidden = !on; }
@@ -1896,7 +1964,7 @@ async function renderHome() {
       ${H.locErr ? `<p class="small" style="margin:0">${T('Your location could not be found. Allow location for this page, or pick a place on the map.', 'หาตำแหน่งของคุณไม่ได้ อนุญาตตำแหน่งให้หน้านี้ หรือเลือกสถานที่บนแผนที่')}</p>` : ''}
       <p class="small muted" style="margin:0">${T('Your location stays in this browser; it is not sent anywhere except to the weather service, rounded, for the forecast.', 'ตำแหน่งของคุณเก็บไว้ในเบราว์เซอร์นี้เท่านั้น ส่งไปที่บริการพยากรณ์อากาศแบบปัดเศษเพื่อขอพยากรณ์เท่านั้น')}</p></div>`;
     $('hLoc').onclick = () => homeLocate(false); return; }
-  const m = S.L.model, key = `${p.lat},${p.lng}|${m.run}|${m.built}|${SRES()}`, gen = ++H.gen;
+  await S.cfP; const m = S.L.model, key = `${p.lat},${p.lng}|${m.run}|${m.built}|${SRES()}|${corrOn() ? S.cf.at : 0}`, gen = ++H.gen;
   if (H.key !== key || !H.pr) { H.key = key; H.pr = seriesAt(p.lat, p.lng); H.pr.catch(() => { if (H.key === key) H.pr = null; }); }
   const city = p.name ? null : nearCity(p.lat, p.lng), title = p.name ? (LANG === 'th' && p.nameTh ? p.nameTh : p.name) : city ? T(`Near ${city.c[0]}`, `ใกล้${city.c[1]}`) : coordName(p.lat, p.lng);
   const top = `<div class="hl">${p.kind === 'loc' ? ICONS.loc + '<span>' + T('My location', 'ตำแหน่งของฉัน') + '</span>' : ICONS.pin + '<span>' + T('My place', 'ที่ของฉัน') + '</span>'} · ${coordName(p.lat, p.lng)}</div><h2 id="hTitle">${esc(title)}</h2>`;
@@ -1910,7 +1978,7 @@ async function renderHome() {
   hero.innerHTML = top + `<div class="hbig">${faceSVG(v)}<b class="tnum">${UN(v)}</b><span class="u">${AQ() ? 'US AQI<br>NowCast 12 ' + T('h', 'ชม.') : 'µg/m³<br>' + T('hourly', 'รายชั่วโมง')}</span></div>
     <span class="hband">${T(b[3], b[4])}</span><p class="hsub tnum">${sub}</p>
     <p class="hmeta tnum">${esc(fmtT(tm[k0]))} · ${runTxt(m)} · ${T('grid', 'กริด')} ${resName(ser.res || SRES())}</p>
-    <div class="hadv">${T(...ADVICE[b[0]])}</div><p class="hst" id="hSt"></p><p class="hmeta">${rawNote()}</p>`;
+    <div class="hadv">${T(...ADVICE[b[0]])}</div><p class="hst" id="hSt"></p><p class="hmeta">${rawNote(p)}</p>`;
   // the next 24 h, every 3 h, as shown
   const ks = Array.from({ length: 8 }, (_, j) => k0 + (j + 1) * (stepH() < 3 ? 3 : 1)).filter(k => k < tm.length && disp[k] != null);
   const uv = x => (AQ() ? aqiOf(x) : x), topV = Math.max(AQ() ? 150 : 55.4, ...ks.map(k => uv(disp[k]))) * 1.1;
@@ -1970,16 +2038,17 @@ async function refresh(auto = false) {
     const old = S.L && S.L.model, newRun = !old || old.run !== L.model.run || old.built !== L.model.built, newSt = !S.L || !S.L.stations || !L.stations || S.L.stations.built !== L.stations.built;
     const newTc = !S.L || !S.L.storms || !L.storms || S.L.storms.built !== L.storms.built;
     const newFi = !S.L || !S.L.fires || !L.fires || S.L.fires.built !== L.fires.built;
-    S.L = L; if (newTc) { drawStorms(); texts(); } if (newFi) { drawFires(); texts(); }
+    const cfWas = S.L && S.L.corr ? S.L.corr.at : 0, newCf = cfWas !== (L.corr ? L.corr.at : 0);
+    S.L = L; corrLoad(); if (newCf) { corrReset(); corrUI(); } if (newTc) { drawStorms(); texts(); } if (newFi) { drawFires(); texts(); }
     if (newRun) { for (const k of ['maps', 'tiles', 'ntiles', 'xtiles', 'dimg']) S[k].clear(); S.ds = null; checkDs(); $('slider').max = L.model.times.length - 1; dayTabs(); }
     if (newSt) S.stRegions.clear();
     if (!L.wx || !S.wxRun || S.wxRun !== L.wx.run) { S.wmaps.clear(); S.wimg.clear(); } S.wxRun = L.wx && L.wx.run;
     const newWx = !!(L.wx && S.wxShown !== L.wx.run); S.wxShown = L.wx && L.wx.run;
-    if (auto && !newRun && !newSt && !newWx) return;
+    if (auto && !newRun && !newSt && !newWx && !newCf) return;
     // the hand refresh goes to now; the automatic one keeps the hour chosen (now moves on only where now was shown)
     const k = !auto || atNow || tOld == null ? nearestStep(L.model.times) : (i => (i >= 0 ? i : nearestStep(L.model.times)))(L.model.times.indexOf(tOld));
-    texts(); await setStep(k); if (newRun) grid.draw(); if (newSt) drawStations(); dockH();
-    if (newRun && S.sel && !$('drawer').hidden) openPlace(S.sel);
+    texts(); await setStep(k); if (newRun || newCf) grid.draw(); if (newSt) drawStations(); dockH();
+    if ((newRun || newCf) && S.sel && !$('drawer').hidden) openPlace(S.sel);
     renderHome();
     if (auto) { toast(newRun ? T(`New data loaded: ${runTxt(L.model)}.`, `โหลดข้อมูลใหม่แล้ว: ${runTxt(L.model)}`) : newSt ? T('New station data loaded.', 'โหลดข้อมูลสถานีชุดใหม่แล้ว') : T('New ECMWF weather run loaded.', 'โหลดข้อมูลอากาศ ECMWF รอบใหม่แล้ว'), 5000); return; }
     const nx = new Date(Math.floor(Date.now() / 3600e3) * 3600e3 + 3600e3 + 35 * 60e3).toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit', timeZone: TZ() });
@@ -2015,7 +2084,7 @@ window.addEventListener('online', () => autoCheck());
   $('btnWorld').hidden = atWorld(); $('speed').textContent = '1×';
   if (!store.get('gb.hint')) $('hint').hidden = false;
   texts(); cityStrip(); dockH(); setView(['home', 'map'].includes(store.get('gb.view')) ? store.get('gb.view') : isPhone() ? 'home' : 'map');
-  try { const r = await fetch('latest.json?ts=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); S.L = await r.json(); S.wxRun = S.wxShown = S.L.wx && S.L.wx.run; }
+  try { const r = await fetch('latest.json?ts=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); S.L = await r.json(); S.wxRun = S.wxShown = S.L.wx && S.L.wx.run; corrLoad(); }
   catch (e) { S.loadFailed = true; $('when').textContent = T('The forecast could not be loaded.', 'โหลดข้อมูลพยากรณ์ไม่สำเร็จ'); renderHome(); return; }
   if (!S.L.model) { $('when').textContent = T('No forecast yet.', 'ยังไม่มีข้อมูลพยากรณ์'); texts(); return; }
   $('slider').max = S.L.model.times.length - 1; texts(); dayTabs(); await setStep(nearestStep(S.L.model.times)); drawStations(); drawStorms(); drawFires(); setRes(S.res); checkDs(); dockH(); lockWorld(); renderHome();

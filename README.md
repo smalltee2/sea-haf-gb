@@ -2,7 +2,7 @@
 
 **FAH** (Thai ฟ้า, sky): **F**orecast of **A**ir quality, **H**ourly, a global hourly PM2.5 forecast (named by the owner on
 15 Dec 2026; until then "SEA-HAF Global"). "SEA" (Southeast Asia) did not fit a world map, and "HAF" (Hybrid Air-quality
-Forecast) would claim corrections this system does not make yet: its values are the raw model. Address: https://fah-global.pages.dev
+Forecast) would claim more than this system does: days 1–3 are corrected with the stations (since 28 Dec 2026), days 4–5 are the raw model. Address: https://fah-global.pages.dev
 (Cloudflare Pages project `fah-global`, since 15 Dec 2026). The old address https://sea-haf-gb.pages.dev serves only a move
 page (`redirect/`): it sends the visitor on and hands this browser's settings (places, theme, language) over in the URL
 fragment, which no server sees; the data paths answer 301. The repository keeps the name sea-haf-gb.
@@ -52,8 +52,8 @@ Southeast Asia with corrected forecasts.
 
 ## Limits
 
-- The model values are **raw**: no correction with measurements, no bias adjustment. In SEA-HAF's tests over Thailand GEOS-FP
-  ran high against the reference monitors; other regions have not been checked here.
+- Days 1–3 are corrected with the stations nearby ("Measured correction" below); farther than 300 km from every station, in the
+  regions where the daily check finds no gain, on the 9-km test grid and from day 4 the values are the **raw** model.
 - A model cell is about 55 × 70 km at the equator: it cannot show a single town, valley or road.
 - OpenAQ coverage is uneven; regions without stations show the model only.
 
@@ -75,6 +75,7 @@ The page loads only what the viewer is looking at:
 | one 10° tile `g/<run>/t/<ty>_<tx>.bin` (all 123 steps) | when a point is clicked | a few to tens of KB |
 | native tiles `g/<run>/n/<ty>_<tx>.bin` (28 km) | at zoom 5 and closer, the tiles in view, at most 16 | tens of KB |
 | one 30° station region `st/<ry>_<rx>.json` | at zoom 5 and closer | a few KB |
+| `corr/b.bin` (the measured correction: one byte per native cell) | first load, and when a new one is made (hourly) | ~60 KB (already deflated) |
 | `score.json` (the raw model's scores) | once, when a place is opened | ~35 KB on 23 Dec 2026 (~9 KB compressed; grows as lead days 7–10 fill) |
 | `g/<run>/sp.json`, `g/<run>/sp/<ty>_<tx>.bin` (PM2.5 composition of a 10° tile, every 3 h) | when a place is opened | ~1 KB + up to ~30 KB |
 | `fires/w.json` (fires of 24 h on 1° cells), `fires/t/<ty>_<tx>.json` (each detection) | only with the fire layer on: below zoom 6 / from zoom 6 the tiles in view, at most 16 | tens to hundreds of KB |
@@ -122,7 +123,7 @@ again (GitHub's own schedule fires only in some hours in this repository). In th
 1. `scripts/geos_global.mjs` builds the newest complete 00 UTC run once (it is skipped while that run is already built), and
    `scripts/ecmwf_global.py` the newest complete ECMWF run of the weather layers; `scripts/wxobs.mjs` logs the METAR reports;
 2. `scripts/storms.mjs` reads the official storm tracks (JTWC, NHC) into `latest.json`, `scripts/fires.mjs` the FIRMS fires (secret `FIRMS_MAP_KEY`); `scripts/stations.mjs` fetches the OpenAQ latest values (secret `OPENAQ_API_KEY`), `scripts/pairs.mjs` logs them beside the model (below), and `scripts/held_shadow.mjs` runs the two-layer shadow test;
-3. the new logs are pushed to the branch `history`; every 6 h `scripts/score.mjs` (with the station check) and
+3. the new logs are pushed to the branch `history`; `scripts/bias_field.mjs` makes the measured correction from them; every 6 h `scripts/score.mjs` (with the station check) and
    `scripts/experts.mjs` run on them, once a day `scripts/fit_downscale.mjs`; the data cache is saved and
    `scripts/downscale.mjs` writes the 9-km tiles;
 4. the site (`index.html` + `data/`) is deployed to the Cloudflare Pages project `fah-global` (the old project `sea-haf-gb` keeps the move page) (secrets `CLOUDFLARE_API_TOKEN`,
@@ -215,6 +216,24 @@ and limit) on the earlier two thirds of the scored days and keeps them only wher
 has a lower RMSE, at least as many hours above 35.4 caught and no larger false-alarm ratio (`data/experts-fit.json`). Causal like the Kalman replay; the first 7 days of
 logs only train. Every 6 h it writes `data/experts.json` (not published) and the day sums of complete days to `experts/` on the
 branch `history`. Nothing on the page uses it; it is judged on high hours caught, false alarms and RMSE before any use.
+
+## Measured correction (days 1–3)
+
+On the page since 28 Dec 2026 (owner). `scripts/bias_field.mjs`, every hour: each station has a Kalman-filtered log ratio of measured to model PM2.5,
+((obs + 1) / (model + 1); `kalman_replay.mjs`), from the pair logs without the suspect stations and hours of `qc.mjs`. The station values are
+spread over GEOS-FP's own cells with the weight (e^(−d/100 km) + 10 · e^(−d/20 km)) · (1 − (d/300 km)²), pulled to 0 where the weights are
+small (+0.5) and 0 beyond 300 km. The page shows (v + 1) · e^(b · fade) − 1, fade = e^(−h/48 h) from the newest measurement, to 72 h, 0 from 84 h.
+Maps, place values, Home and the ranking use the same field; "Raw model" under Map options shows the model alone. It is not used on the 9-km
+grid (that grid adds sub-cell detail the field already carries near stations), and Auto stays at 28 km while the correction is on.
+
+**Daily check** (`data/state/corr-gate.json`): a causal replay of the last 14 days, one issue a day at 12 UTC, each station judged by the field built
+without it and without the stations within 1 km. The correction is on the page only while the world's RMSE is lower and its ETS above 35.4 µg/m³ no
+lower; a region failing the same test, or with under 5,000 pairs, stays raw. If the logs cannot be read the last field stays 6 h, then the page is raw.
+
+Test on the logs of 17–28 Dec 2026, stations left out, raw → corrected: day 1 RMSE 31.7 → 24.5 µg/m³, high hours caught 63 → 70 %, false-alarm ratio 0.40 → 0.26;
+day 2 32.2 → 27.6; day 3 32.0 → 29.0. RMSE fell in every region. ETS fell in South & Central America (off). In Africa, East Asia and Southeast Asia fewer
+high hours are caught (89 → 84 %, 84 → 70 %, 40 → 38 %) for far fewer false alarms (0.53 → 0.45, 0.66 → 0.53, 0.73 → 0.68), ETS higher. Leaving out the stations
+stuck at 0 (24 values in a row) changed nothing (RMSE 28.191 → 28.194, ETS equal), so there is no such rule. `--test` reruns the variants.
 
 ## Finer grids: 28 km and 9 km (test)
 
