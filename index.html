@@ -533,7 +533,7 @@ const LOC = () => (LANG === 'th' ? 'th-TH' : 'en-GB');
 // this browser only (rounded to 0.001°)
 const H = { view: null, place: store.get('gb.hplace') === 'mine' ? 'mine' : 'loc', loc: (() => { try { const o = JSON.parse(store.get('gb.loc') || 'null'); return o && Number.isFinite(o.lat) && Number.isFinite(o.lng) ? o : null; } catch (e) { return null; } })(), key: '', pr: null, gen: 0, locBusy: false, locErr: false };
 const S = { L: null, step: 0, maps: new Map(), tiles: new Map(), stRegions: new Map(), res: ['auto', '55', '28', '9'].includes(store.get('gb.grid')) ? store.get('gb.grid') : 'auto', dsOK: false, ntiles: new Map(), xtiles: new Map(), dimg: new Map(), ds: null, ztiles: new Map(), zm: null, wkey: 0, wxd: null,
-  corr: store.get('gb.corr') !== '0', cf: null, cfP: null,   // the measured correction: wanted, its field { at, u, fade }, its load
+  corr: store.get('gb.corr') !== '0', cf: null, cfP: null, cfBad: false,   // the measured correction: wanted, its field { at, u, fade }, its load, a load that failed
   cur: null, sel: null, here: null, playing: null, speed: 1, tz: store.get('gb.tz') === 'utc' ? 'utc' : 'local', stOn: store.get('gb.st') !== '0', tcOn: store.get('gb.tc') !== '0', fiOn: store.get('gb.fi') === '1',
   op: Math.min(95, Math.max(30, +(store.get('gb.op') || 68))), lay: ['rain', 'temp', 'wind'].includes(store.get('gb.lay')) ? store.get('gb.lay') : 'pm', bm: store.get('gb.bm') === 'sat' ? 'sat' : 'map', wmaps: new Map(), wimg: new Map(), wcur: null, ser: null, serState: 'none', unit: store.get('gb.unit') === 'ug' ? 'ug' : 'aqi', dtab: 'ov', wxLast: null };
 const TZ = () => (S.tz === 'utc' ? 'UTC' : undefined);
@@ -651,11 +651,13 @@ const corrMeta = () => { const c = S.L && S.L.corr; return c && Date.now() - c.a
 const corrOn = () => !!(S.corr && S.cf && S.res !== '9');
 const fade = (h, p) => (h <= 0 ? 1 : h >= p.zeroH ? 0 : Math.exp(-h / p.efoldH) * (h <= p.fullH ? 1 : (p.zeroH - h) / (p.zeroH - p.fullH)));
 const correctV = (v, b) => Math.max(0, (v + 1) * Math.exp(b) - 1);
-// loads the field of the latest.json in S.L (kept while it is the same); without it the page shows the raw model
+// loads the field of the latest.json in S.L (kept while it is the same); without it the page shows the raw model. A field that cannot be
+// fetched is tried again at the next check of latest.json; one of the wrong size is not. Either way the texts say raw (S.cfBad, corrUI)
 function corrLoad() {
-  const c = corrMeta(); if (!c || !S.corr) { S.cf = null; S.cfP = null; return Promise.resolve(); }
+  const c = corrMeta(); if (!c || !S.corr) { S.cf = null; S.cfP = null; S.cfBad = false; return Promise.resolve(); }
   if (S.cfP && S.cfP.at === c.at) return S.cfP;
-  const q = S.cfP = inflate(c.file + '?v=' + c.at).then(u => { if (S.cfP === q) S.cf = u.length === NGRID.ny * NGRID.nx ? { at: c.at, u, fade: c.fade } : null; }).catch(() => { if (S.cfP === q) { S.cf = null; S.cfP = null; } });
+  const set = (f, keep) => { if (S.cfP !== q) return; S.cf = f; S.cfBad = !f; if (!keep) S.cfP = null; corrUI(); };
+  const q = S.cfP = inflate(c.file + '?v=' + c.at).then(u => set(u.length === NGRID.ny * NGRID.nx ? { at: c.at, u, fade: c.fade } : null, true), () => set(null, false));
   q.at = c.at; return q;
 }
 const corrF = t => (corrOn() ? fade((t - S.cf.at) / 3600e3, S.cf.fade) : 0);
@@ -676,7 +678,8 @@ function corrUI() {
   $('corT').textContent = T('PM2.5 values', 'ค่า PM2.5'); $('corRow').setAttribute('aria-label', $('corT').textContent);
   const [a, b] = $('corRow').children; a.textContent = T('Corrected', 'ปรับแก้แล้ว'); b.textContent = T('Raw model', 'แบบจำลองดิบ');
   for (const x of $('corRow').children) x.setAttribute('aria-pressed', String((x.dataset.cor === '1') === S.corr));
-  $('corNote').textContent = S.res === '9' ? T('The 9-km test grid is not corrected.', 'กริดทดลอง 9 กม. ไม่ได้ปรับแก้') : S.corr ? corrText() : T('GEOS-FP as it comes, without the stations.', 'ค่าจาก GEOS-FP โดยตรง ไม่ใช้ค่าสถานี');
+  $('corNote').textContent = S.res === '9' ? T('The 9-km test grid is not corrected.', 'กริดทดลอง 9 กม. ไม่ได้ปรับแก้') : !S.corr ? T('GEOS-FP as it comes, without the stations.', 'ค่าจาก GEOS-FP โดยตรง ไม่ใช้ค่าสถานี')
+    : S.cfBad ? T('The correction could not be loaded: the values shown are the raw model. It is tried again by itself.', 'โหลดค่าปรับแก้ไม่สำเร็จ ค่าที่แสดงเป็นค่าแบบจำลองดิบ ระบบจะลองใหม่เอง') : corrText();
 }
 for (const b of $('corRow').children) b.onclick = () => setCorr(b.dataset.cor === '1');
 const corrText = () => { const c = S.L.corr, off = (c.off || []).filter(r => r !== 'Other').map(r => T(r, REG_TH[r] || r)).join(', ');
@@ -1413,8 +1416,9 @@ const REG_TH = { 'Europe': 'ยุโรป', 'Middle East': 'ตะวันอ
   'North & Central Asia': 'เอเชียเหนือและเอเชียกลาง', 'North America': 'อเมริกาเหนือ', 'South & Central America': 'อเมริกากลางและใต้', 'Oceania': 'โอเชียเนีย', 'Other': 'ภูมิภาคอื่น', 'World': 'ทั้งโลก' };
 // the daily check of the correction in the place's region (latest.json "corr"), beside the raw model's scores
 function corrAcc(p) {
-  const c = corrMeta(); if (!c || !c.test) return ''; const r = scRegion(p.lat, p.lng), x = c.test.regions[r], off = (c.off || []).includes(r), pc = v => (v == null ? '–' : Math.round(v * 100) + '%');
-  if (off || !x) return `<p class="small" style="margin:6px 0 0">${T('The correction is off in this region (no gain in its daily check, or too few stations).', 'ภูมิภาคนี้ไม่ใช้ค่าปรับแก้ (ตรวจแล้วไม่ดีขึ้น หรือสถานีน้อยเกินไป)')}</p>`;
+  const c = corrMeta(); if (!c || !c.test || S.cfBad) return ''; const r = scRegion(p.lat, p.lng), x = c.test.regions[r], off = (c.off || []).includes(r), pc = v => (v == null ? '–' : Math.round(v * 100) + '%');
+  // the stations of a region that is off are not used, but a place within 300 km of the next region's stations is still changed by them
+  if (off || !x) return `<p class="small" style="margin:6px 0 0">${Math.abs(corrAt(p.lat, p.lng)) >= 0.02 ? T('The stations of this region are not used for the correction (no gain in its daily check, or too few stations); this place is still changed by stations of the neighbouring region within 300 km.', 'ไม่ใช้สถานีของภูมิภาคนี้ในการปรับแก้ (ตรวจแล้วไม่ดีขึ้น หรือสถานีน้อยเกินไป) แต่จุดนี้ยังถูกปรับด้วยสถานีของภูมิภาคข้างเคียงในรัศมี 300 กม.') : T('The correction is off in this region (no gain in its daily check, or too few stations).', 'ภูมิภาคนี้ไม่ใช้ค่าปรับแก้ (ตรวจแล้วไม่ดีขึ้น หรือสถานีน้อยเกินไป)')}</p>`;
   return `<p class="small tnum" style="margin:6px 0 0"><b>${T('With the correction, days 1–3:', 'เมื่อปรับแก้ วันที่ 1–3:')}</b> RMSE ${x.rmse[0].toFixed(1)} → ${x.rmse[1].toFixed(1)} µg/m³ · ${T('caught', 'จับได้')} ${pc(x.pod[0])} → ${pc(x.pod[1])} · ${T('false alarms', 'แจ้งเกิน')} ${pc(x.far[0])} → ${pc(x.far[1])} <span class="muted">${T('(places left out of the correction)', '(ณ จุดที่กันออกจากการปรับแก้)')}</span></p>`;
 }
 function accHTML(p, tShown) {
@@ -1768,6 +1772,7 @@ $('hintX').onclick = dismissHint;
 // About: what the correction does and how it tested (latest.json "corr": the daily check, each station judged with itself left out)
 function corrAbout() {
   const c = corrMeta(), t = c && c.test && c.test.world;
+  if (t && S.cfBad) return `<div class="callout">${T('<b>The model values are raw</b> at the moment: the correction with the stations could not be loaded. It is tried again by itself.', '<b>ขณะนี้ค่าแบบจำลองเป็นค่าดิบ</b> โหลดค่าปรับแก้ด้วยสถานีไม่สำเร็จ ระบบจะลองใหม่เอง')}</div>`;
   if (!t) return `<div class="callout">${T('<b>The model values are raw</b> at the moment: the correction with the stations is off (its daily check failed or the measurements are late).', '<b>ขณะนี้ค่าแบบจำลองเป็นค่าดิบ</b> การปรับแก้ด้วยสถานีปิดอยู่ (ไม่ผ่านการตรวจประจำวัน หรือค่าตรวจวัดมาช้า)')}</div>`;
   const pc = v => Math.round(v * 100) + '%', f = v => v.toFixed(1);
   return `<h3>${T('Correction with the stations', 'การปรับแก้ด้วยสถานี')}</h3><p>${corrText()}</p>
@@ -2038,8 +2043,9 @@ async function refresh(auto = false) {
     const old = S.L && S.L.model, newRun = !old || old.run !== L.model.run || old.built !== L.model.built, newSt = !S.L || !S.L.stations || !L.stations || S.L.stations.built !== L.stations.built;
     const newTc = !S.L || !S.L.storms || !L.storms || S.L.storms.built !== L.storms.built;
     const newFi = !S.L || !S.L.fires || !L.fires || S.L.fires.built !== L.fires.built;
-    const cfWas = S.L && S.L.corr ? S.L.corr.at : 0, newCf = cfWas !== (L.corr ? L.corr.at : 0);
-    S.L = L; corrLoad(); if (newCf) { corrReset(); corrUI(); } if (newTc) { drawStorms(); texts(); } if (newFi) { drawFires(); texts(); }
+    // the correction is compared by the field in use: a field that went off, grew too old or loaded only now changes the maps too
+    const cfWas = S.cf ? S.cf.at : 0; S.L = L; await corrLoad(); const newCf = cfWas !== (S.cf ? S.cf.at : 0);
+    if (newCf) corrReset(); corrUI(); if (newTc) { drawStorms(); texts(); } if (newFi) { drawFires(); texts(); }
     if (newRun) { for (const k of ['maps', 'tiles', 'ntiles', 'xtiles', 'dimg']) S[k].clear(); S.ds = null; checkDs(); $('slider').max = L.model.times.length - 1; dayTabs(); }
     if (newSt) S.stRegions.clear();
     if (!L.wx || !S.wxRun || S.wxRun !== L.wx.run) { S.wmaps.clear(); S.wimg.clear(); } S.wxRun = L.wx && L.wx.run;
@@ -2050,7 +2056,8 @@ async function refresh(auto = false) {
     texts(); await setStep(k); if (newRun || newCf) grid.draw(); if (newSt) drawStations(); dockH();
     if ((newRun || newCf) && S.sel && !$('drawer').hidden) openPlace(S.sel);
     renderHome();
-    if (auto) { toast(newRun ? T(`New data loaded: ${runTxt(L.model)}.`, `โหลดข้อมูลใหม่แล้ว: ${runTxt(L.model)}`) : newSt ? T('New station data loaded.', 'โหลดข้อมูลสถานีชุดใหม่แล้ว') : T('New ECMWF weather run loaded.', 'โหลดข้อมูลอากาศ ECMWF รอบใหม่แล้ว'), 5000); return; }
+    if (auto) { toast(newRun ? T(`New data loaded: ${runTxt(L.model)}.`, `โหลดข้อมูลใหม่แล้ว: ${runTxt(L.model)}`) : newSt ? T('New station data loaded.', 'โหลดข้อมูลสถานีชุดใหม่แล้ว') : newWx ? T('New ECMWF weather run loaded.', 'โหลดข้อมูลอากาศ ECMWF รอบใหม่แล้ว')
+      : S.cf ? T('New correction with the stations loaded.', 'โหลดค่าปรับแก้ด้วยสถานีชุดใหม่แล้ว') : T('The correction with the stations is off: raw model values.', 'การปรับแก้ด้วยสถานีปิดอยู่ ค่าที่แสดงเป็นแบบจำลองดิบ'), 5000); return; }
     const nx = new Date(Math.floor(Date.now() / 3600e3) * 3600e3 + 3600e3 + 35 * 60e3).toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit', timeZone: TZ() });
     toast(newRun ? T(`Updated to the run ${runTxt(L.model)}.`, `อัปเดตเป็นรอบ ${runTxt(L.model)} แล้ว`)
       : newSt ? T(`New station data loaded. The model is still the latest run (${runTxt(L.model)}).`, `โหลดข้อมูลสถานีชุดใหม่แล้ว แบบจำลองยังเป็นรอบล่าสุด (${runTxt(L.model)})`)
