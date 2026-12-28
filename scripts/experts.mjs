@@ -40,7 +40,9 @@ export const EX = { windows: { station: 7, stHour: 7, cell: 3, box: 3, region: 7
   minUpdate: 30, warmDays: 7, kf: { ...KF } };
 export const EXPERTS = ['base', 'kalman', 'station', 'stHour', 'cell', 'box', 'region', 'world'];
 export const METHODS = ['raw', ...EXPERTS.slice(1), 'ens'];
-const H = 3600e3, DAY = 864e5, NE = EXPERTS.length, REG = [...REGIONS.map(r => r[0]), 'Other'], NR = REG.length;
+const H = 3600e3, DAY = 864e5, NE = EXPERTS.length;
+export const REG = [...REGIONS.map(r => r[0]), 'Other'];
+const NR = REG.length;
 const runOf = (t, d) => Math.floor((t - 30 * 60e3) / DAY) * DAY - d * DAY;
 
 /** pair-log CSV texts -> compact columns, sorted by time; a station and time counted once (the newest file wins) */
@@ -81,8 +83,8 @@ export function summary(s) {
 }
 const solarBin = (t, lon) => Math.floor(((((t - 30 * 60e3) / H + lon / 15) % 24) + 24) % 24 / 3);
 
-/** the replay: P from readPairs -> { lead, region, weights, days } */
-export function replay(P, par = EX, issueH = ISSUE_H) {
+/** the replay: P from readPairs -> { lead, region, weights, days }. onScore(day ms, region index, lead, obs, values in the order of METHODS): each scored forecast (bias_test.mjs) */
+export function replay(P, par = EX, issueH = ISSUE_H, onScore = null) {
   const { n, T, O, S, B, st } = P; if (!n) return null;
   // the residual of each value against the newest run issued before it (index of the row, r); -1 lead when none
   const R = new Float32Array(n).fill(NaN);
@@ -133,6 +135,7 @@ export function replay(P, par = EX, issueH = ISSUE_H) {
       if (t - firstT < par.warmDays * DAY) continue;   // the first week only trains: the windows and weights start empty
       const vals = [v, ...rh.slice(1).map(fc), fc(re)], day = Math.floor((t - 30 * 60e3) / DAY) * DAY;
       let dd = days.get(day); if (!dd) days.set(day, dd = Object.fromEntries(METHODS.map(m => [m, Array.from({ length: LEADS }, blank)])));
+      if (onScore) onScore(day, s.reg, d, o, vals);
       METHODS.forEach((m, j) => { add(stats[m].lead[d], o, vals[j]); add(stats[m].reg[g], o, vals[j]); add(dd[m][d], o, vals[j]); });
     }
   }

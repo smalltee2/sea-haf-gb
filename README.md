@@ -308,6 +308,14 @@ The pieces:
   (a run counts as issued at 12 UTC of its day; only later hours are scored), and scores raw against corrected by lead day and
   region (bias, RMSE, hours above 35.4 caught, false-alarm ratio). The pair logs are all it needs, so nothing new is logged and
   nothing on the page changes. Run: `node scripts/kalman_replay.mjs <folder of pairs-*.csv.gz>`.
+- `scripts/bias_test.mjs` and `scripts/wx_test.py` (offline, 28 Dec 2026) test the measured corrections on the logs, causally and with
+  the stations left out; nothing on the page changes. PM2.5, 17–28 Dec, hours above 35.4 µg/m³, lead day 1, raw → station Kalman at the
+  station: RMSE 33.8 → 23.4, caught 65 → 78 %, false-alarm ratio 0.42 → 0.26; the same biases spread to a place whose own station
+  is left out: 25.9, 71 %, 0.26 (day 3: 32.2 → 28.6, 61 → 63 %, 0.42 → 0.35). A table by region and hour catches fewer high hours. Not
+  better everywhere: Africa and East Asia lose high hours for far fewer false alarms. Weather, 17–28 Dec, leads 7–19 h only: temperature RMSE 2.22 → 1.87 °C
+  at the stations and 2.14 between them, wind 2.01 → 1.65 and 1.89 m/s. The METAR logs hold a rain amount only when it rained, so
+  false alarms of rain cannot be scored on them. Run: `node scripts/bias_test.mjs <pairs folder> [--part ens]`,
+  `python3 scripts/wx_test.py <wx folder>`.
 - `scripts/hindcast_held.mjs` is an offline hindcast (never touches `data/`): archived GEOS-FP 00 UTC 5-day runs (the server
   keeps about 16 days) and OpenAQ archive values (S3, no key), cached in `--work`, a box or `--global` (0.5° × 0.625°, every
   3 h). Causal lead days 1–5, hourly and 24-h, per region, for M0 (raw), P1_Nat, P1_Floor (Layer 1), P3_Eul, P3_Lag, P3_HELD,
