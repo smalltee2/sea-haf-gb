@@ -557,10 +557,9 @@ const AQ = () => S.unit === 'aqi';
 // v is the value to show: in the AQI unit a NowCast or a 24-h mean (never one hourly value), in µg/m³ the model value
 const UN = v => (v == null ? '–' : AQ() ? String(aqiOf(v)) : fmt(v));          // the number
 const UV = v => (v == null ? '–' : AQ() ? 'AQI ' + aqiOf(v) : fmt(v) + ' µg/m³');   // the number with its unit
-// grid on the map: 'auto' is the 55-km map of the world and GEOS-FP's own 28-km cells at zoom 5 and closer; a place's
-// forecast then comes from its 28-km cell
 // grid "Auto" (the default; the buttons stay, owner 14 Dec 2026): 55 km for the world; at zoom 5 and closer the 9-km
-// downscaling while its fit passes its test (ds/fit.json "used"), else GEOS-FP's own 28-km cells
+// downscaling while its fit passes its test (ds/fit.json "used"), else GEOS-FP's own 28-km cells; a place's forecast comes
+// from the same grid (SRES)
 // (while the measured correction is on, Auto stays at 28 km: the two were not tested together, scripts/bias_field.mjs)
 const AUTO9 = () => S.dsOK && !corrOn();
 const RES = () => (S.res === 'auto' ? (map.getZoom() >= 5 ? (AUTO9() ? '9' : '28') : '55') : S.res);

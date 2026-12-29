@@ -8,9 +8,10 @@
 //    between 72 and 84 h. It is applied on the 55-km and 28-km grids, never on top of the 9-km downscaling (its factor and the station
 //    bias would count the same sub-grid part twice; untested together).
 // 4. Gate, once a day: the same code replayed on the last GATE.days days, issued at 12 UTC with the values before it only, scored at each
-//    station with that station left out of the field (what a place without a station gets). A region (score.mjs) is on while its RMSE over
-//    days 1-3 is lower than the raw model's and its ETS of hours above HIGH is not lower; the stations of a region that is off are
-//    not used. When the world as a whole fails, nothing is corrected. Don't loosen it or switch a region on by hand.
+//    station with that station left out of the field (what a place without a station gets). A region (score.mjs) is on while it has at
+//    least GATE.minN pairs, its RMSE over days 1-3 is lower than the raw model's and its ETS of hours above HIGH is not lower (the ETS
+//    counts only from GATE.minHigh measured high hours); the stations of a region that is off are not used in the field (the replay
+//    itself still uses them). When the world as a whole fails, nothing is corrected. Don't loosen it or switch a region on by hand.
 // Writes <DATA>/corr/b.bin (one byte per NGRID cell, deflated: field = (code - 127) / 40), the "corr" part of latest.json and
 // <DATA>/state/corr-gate.json. A failed check takes the correction off the page (raw values); when a run cannot read the logs the last
 // field stays for KEEP_H hours (its fade runs from its own `at`), then it is taken off too.
