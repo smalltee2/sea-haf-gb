@@ -238,6 +238,20 @@ day 2 32.2 → 27.6; day 3 32.0 → 29.0. RMSE fell in every region. ETS fell in
 high hours are caught (89 → 84 %, 84 → 70 %, 40 → 38 %) for far fewer false alarms (0.53 → 0.45, 0.66 → 0.53, 0.73 → 0.68), ETS higher. Leaving out the stations
 stuck at 0 (24 values in a row) changed nothing (RMSE 28.191 → 28.194, ETS equal), so there is no such rule. `--test` reruns the variants.
 
+Two rules tested on the logs of 14–29 Dec 2026 and not used (owner asked for the test, 29 Dec 2026; days 1–3, high is above 35.4 µg/m³,
+places left out of the field, 13 issue days):
+- *Lone stations.* Where one site gives at least 90 % of the weight and its bias is 2 or more in log (6,323 station-hours at 39 stations; stations
+  that read zero themselves do not judge), the field as it is: RMSE 126.5 → 106.4 (raw → corrected), ETS 0.10 → 0.51. Limiting such a station's bias to 2, 1.5 or 1
+  gives RMSE 111.4, 115.7, 119.5 and ETS 0.44, 0.31, 0.20; more shrinkage (λ 1 or 2) 107.7 and 109.8; leaving it out is the raw model.
+  Leaving out stations with 1 µg/m³ or less in every report of 24 h (at least 12): beside such stations (19 judging) RMSE 18.2 → 28.5. In
+  most places the neighbours of a zero-reading station read low too. A single faulty station can still bend the field around it: no
+  neighbour can show that there.
+- *Spike hours at every station* (more than 10 times and 100 µg/m³ above the neighbours at that hour and the station's own last 72 h):
+  426 hours of 147 stations. World RMSE of the corrected values 27.213 → 27.209; where the field changes by more than 0.05 (17,797
+  station-hours) 33.31 → 32.37 and ETS 0.226 → 0.233, but high hours caught 0.617 → 0.601. In 37 of the hours a neighbour read over 30 % of
+  the value and in 80 the model was high too, so some are real smoke. Only stations whose own median was 1 µg/m³ or less
+  (49 hours of 21 stations, among them Dunedin 4844158): no change of the field's scores.
+
 ## Finer grids: 28 km and 9 km (test)
 
 The grid buttons (Auto, 55, 28, 9 km) stay; "Auto" is the default (owner, 14 Dec 2026): 55 km for the world; at zoom 5 and
