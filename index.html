@@ -1362,8 +1362,9 @@ function stHTML(ns) {
   const [, , v, tm, id, q] = ns.row, b = bandOf(v);
   // the forecast shown (corrected or raw) at the step nearest to the measurement (within half a step), beside the station
   let dl = ''; const T0 = S.L.model.times, ks = T0.reduce((q, t, k) => (Math.abs(t - tm * 60e3) < Math.abs(T0[q] - tm * 60e3) ? k : q), 0), mv = S.ser && Math.abs(T0[ks] - tm * 60e3) <= stepH() * 1800e3 ? S.ser[ks] : null;
-  if (mv != null) { const d = AQ() ? aqiOf(mv) - aqiOf(v) : mv - v, ds = (d >= 0 ? '+' : '−') + (AQ() ? Math.abs(d) : fmt(Math.abs(d)) + ' µg/m³');
-    dl = `<p style="margin:8px 0 0"><span class="delta" title="${T('The value shown on this page minus the station, at the time of the measurement.', 'ค่าที่แสดงในหน้านี้ ลบ ค่าสถานี ณ เวลาที่วัด')}">${T(`${corrOn() ? 'Corrected' : 'Model'} ${UV(mv)} · ${ds} vs station`, `${corrOn() ? 'ค่าปรับแก้' : 'แบบจำลอง'} ${UV(mv)} · ${ds} เทียบสถานี`)}</span></p>`; }
+  // "Corrected" only where the field changes the value here (the same limit as rawNote); elsewhere it is the model's own value
+  if (mv != null) { const cq = corrOn() && S.sel && Math.abs(corrAt(S.sel.lat, S.sel.lng)) >= 0.02, d = AQ() ? aqiOf(mv) - aqiOf(v) : mv - v, ds = (d >= 0 ? '+' : '−') + (AQ() ? Math.abs(d) : fmt(Math.abs(d)) + ' µg/m³');
+    dl = `<p style="margin:8px 0 0"><span class="delta" title="${T('The value shown on this page minus the station, at the time of the measurement.', 'ค่าที่แสดงในหน้านี้ ลบ ค่าสถานี ณ เวลาที่วัด')}">${T(`${cq ? 'Corrected' : 'Model'} ${UV(mv)} · ${ds} vs station`, `${cq ? 'ค่าปรับแก้' : 'แบบจำลอง'} ${UV(mv)} · ${ds} เทียบสถานี`)}</span></p>`; }
   return `<div class="hrow" style="gap:8px"><span class="band tnum" style="background:${b[2]};color:${inkOn(b)}">${UV(v)}</span><span class="small">${T(b[3], b[4])}</span></div>${dl}
     <p class="small muted tnum" style="margin:6px 0 0">${T(`${ns.d.toFixed(0)} km away, measured ${fmtH(tm * 60e3)}`, `ห่าง ${ns.d.toFixed(0)} กม. วัดเมื่อ ${fmtH(tm * 60e3)}`)} · <a href="https://explore.openaq.org/locations/${id}" target="_blank" rel="noopener">OpenAQ ${id}</a><br>${q ? `<b>${qcNote(q)}</b><br>` : ''}
     ${T('As reported by the provider (low-cost sensors and monitors mixed; some report 24-h means).', 'ค่าตามที่ผู้ให้ข้อมูลรายงาน (มีทั้งเซนเซอร์ราคาประหยัดและสถานีมาตรฐาน บางแห่งเป็นค่าเฉลี่ย 24 ชม.)')}</p>`;
