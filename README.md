@@ -238,7 +238,7 @@ day 2 32.2 → 27.6; day 3 32.0 → 29.0. RMSE fell in every region. ETS fell in
 high hours are caught (89 → 84 %, 84 → 70 %, 40 → 38 %) for far fewer false alarms (0.53 → 0.45, 0.66 → 0.53, 0.73 → 0.68), ETS higher. Leaving out the stations
 stuck at 0 (24 values in a row) changed nothing (RMSE 28.191 → 28.194, ETS equal), so there is no such rule. `--test` reruns the variants.
 
-Two rules tested on the logs of 14–29 Dec 2026 and not used (owner asked for the test, 29 Dec 2026; days 1–3, high is above 35.4 µg/m³,
+Rules tested on the logs of 14–29 Dec 2026 (the last one to 30 Dec) and not used (owner asked for the test, 29 Dec 2026; days 1–3, high is above 35.4 µg/m³,
 places left out of the field, 13 issue days):
 - *Lone stations.* Where one site gives at least 90 % of the weight and its bias is 2 or more in log (6,323 station-hours at 39 stations; stations
   that read zero themselves do not judge), the field as it is: RMSE 126.5 → 106.4 (raw → corrected), ETS 0.10 → 0.51. Limiting such a station's bias to 2, 1.5 or 1
@@ -251,6 +251,15 @@ places left out of the field, 13 issue days):
   station-hours) 33.31 → 32.37 and ETS 0.226 → 0.233, but high hours caught 0.617 → 0.601. In 37 of the hours a neighbour read over 30 % of
   the value and in 80 the model was high too, so some are real smoke. Only stations whose own median was 1 µg/m³ or less
   (49 hours of 21 stations, among them Dunedin 4844158): no change of the field's scores.
+- *Stations at 0 while the model is not* (owner asked for the test, 30 Dec 2026; logs of 14–30 Dec, 14 issue days, 0 or at most 1 µg/m³ in every report
+  of the last 24 h, 48 h, 5 or 7 days, the model's mean over the same hours above 0, 10, 20 or 35.4 µg/m³; stations in a run of 24 such reports
+  do not judge). World RMSE 28.500 → 28.500–28.506, ETS equal, for every variant. Where the field changes by more than 0.05, with 0 for 24 h
+  and the model above 20 (19 stations, 77 judging): raw 27.4, corrected 15.1, with the rule 21.3, ETS 0.043 → 0.026; most of that is one
+  site, Beijing 6385968, whose neighbour 2 km away read 17 µg/m³ on average where the model had 108 (29 as corrected). In most regions the
+  field that uses the zero readings is the better one, because the model is too high there; Europe gains a little (RMSE 12.4 → 12.1, model above 10).
+  0 for 5 or 7 days: no difference that the days can show. Only two stations read 0 for 5 days with the model above 20: 3400949 (Gobi) and
+  4851440 (Inner Mongolia). No other station lies near enough to judge the field there, so neither the field nor the raw model can be
+  checked; they are watched by hand.
 
 ## Finer grids: 28 km and 9 km (test)
 
