@@ -113,7 +113,9 @@ export function fitAndTest(rows, m = 3) {
 async function main() {
   const dir = process.argv[2]; if (!dir) throw new Error('usage: node scripts/fit_downscale.mjs <folder of pairs-*.csv.gz>');
   const out = path.join(DATA, 'ds', 'fit.json'), old = JSON.parse(await fs.readFile(out, 'utf8').catch(() => 'null'));
-  if (old && Date.now() - old.built < 20 * 3600e3 && !process.argv.includes('--force')) return;
+  // 23.5 h: once a day at the same hour. It was 20 h, and the 21st hourly run after a fit was the first to find it older than that,
+  // so the fit came every 21 h and moved round the clock (21-30 Dec 2026: 10:23, 06:23, 02:36, 23:15, 19:23, ... UTC; twice on 23 and 29 Dec)
+  if (old && Date.now() - old.built < 23.5 * 3600e3 && !process.argv.includes('--force')) return;
   const cut = new Date(Date.now() - FIT_DAYS * 86400e3).toISOString().slice(0, 10).replace(/-/g, '');
   // 6 days more are read for the station check's 7-day window; its suspect station-days are left out (owner, 20 Dec 2026)
   const cutQc = new Date(Date.now() - (FIT_DAYS + QC.days - 1) * 86400e3).toISOString().slice(0, 10).replace(/-/g, '');

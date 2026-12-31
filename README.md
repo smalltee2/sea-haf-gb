@@ -85,7 +85,8 @@ online) it reads `build.txt` and `latest.json`. A new page version reloads the p
 new ECMWF run are loaded in place, keeping the hour chosen, the place panel and the map view; at a new hour "now" moves on.
 
 Each cell is one byte, `round(8·√PM)` (255 = missing), deflated. The error is at most half a step: ±0.06 µg/m³ at 1 µg/m³,
-±0.6 at 100.
+±0.6 at 100. The largest code is 254: a model value above 1008 µg/m³ is stored and shown as 1008 (run of 30 Dec 2026: one cell in
+northern Alberta reached the limit on the map; the run's highest value on the 28-km grid was 1891).
 
 - **Storm tracks (owner, 15 Dec 2026: the official forecast tracks):** Layers → Storm tracks (on by default). Each hour
   `scripts/storms.mjs` reads the warnings of the Joint Typhoon Warning Center (JTWC: western North Pacific, North Indian Ocean,
