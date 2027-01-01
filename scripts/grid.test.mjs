@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { GRID, NGRID, encode, decode, tileOf, tileCells, cellOf, buildFiles, BANDS, bandOf, ntileRange, bilinear } from './grid.mjs';
-import { parseDods, toCodes, coarse, gradsMs, runsIn, checkTimes } from './geos_global.mjs';
+import { get, parseDods, toCodes, coarse, gradsMs, runsIn, checkTimes } from './geos_global.mjs';
 import { toRegions, regionOf } from './stations.mjs';
 
 test('one-byte values: round trip within half a step, missing and out-of-range', () => {
@@ -94,4 +94,18 @@ test('species tiles for the place panel: [cell][step][group] in tileCells order'
   const t = spTiles(codes, nS); assert.equal(t.size, 648);
   const u = zlib.inflateSync(t.get(`${ty}_${tx}`)), { rows, cols } = tileCells(ty, tx), p = (rows.indexOf(j) * cols.length + cols.indexOf(i)) * nS * 3;
   assert.deepEqual([...u.subarray(p, p + 6)], [1, 2, 3, 11, 12, 13]);
+});
+
+test('GEOS-FP download: an answer cut short is asked for again, and is an error when it never comes whole', async () => {
+  const head = Buffer.from('Dataset {\n Float32 pm25[time = 1][lat = 2][lon = 2];\n} x;\nData:\n'), i4 = n => { const b = Buffer.alloc(8); b.writeInt32BE(n, 0); b.writeInt32BE(n, 4); return b; };
+  const f4 = a => { const b = Buffer.alloc(4 * a.length); a.forEach((v, k) => b.writeFloatBE(v, 4 * k)); return b; }, f8 = a => { const b = Buffer.alloc(8 * a.length); a.forEach((v, k) => b.writeDoubleBE(v, 8 * k)); return b; };
+  const whole = Buffer.concat([head, i4(4), f4([1, 2, 3, 4]), i4(1), f8([5]), i4(2), f8([0, 1]), i4(2), f8([0, 1])]), real = globalThis.fetch;
+  let n = 0, cutFirst = 2;
+  globalThis.fetch = async () => new Response(n++ < cutFirst ? whole.subarray(0, head.length + 8 + 6 + n) : whole);
+  try {
+    const P = await get('https://x.test/', 5, 3, b => parseDods(b, 'pm25'), 0);
+    assert.deepEqual([...P.data], [1, 2, 3, 4]); assert.equal(n, 3);
+    n = 0; cutFirst = 9;
+    await assert.rejects(get('https://x.test/', 5, 3, b => parseDods(b, 'pm25'), 0), /cut short/); assert.equal(n, 3);
+  } finally { globalThis.fetch = real; }
 });

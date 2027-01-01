@@ -25,20 +25,23 @@ export const KEEP_RUNS = 11;   // runs kept in data/arch for the scores (today's
 export const COLL = 'inst1_2d_hwl_Nx';
 const BASE = 'https://opendap.nccs.nasa.gov/dods/GEOS-5/fp/0.25_deg/fcast/' + COLL;
 export const STEP_H = 1, T0_H = -2;                       // hourly; the first step is 22 UTC the day before the run
-export const DAYS = 5, CHUNK = 8, PAR = 3;
+export const DAYS = 5, CHUNK = 8, PAR = 3, BUILD_MIN = 30;
 export const STEPS = (DAYS * 24 - T0_H) / STEP_H + 1;     // 123 hours on the page: 22 UTC the day before to 00 UTC on day 6
 export const ALL_STEPS = (240 - T0_H) / STEP_H + 1;       // 243: all 10 days, for the scores
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'), DATA = process.env.GB_DATA || path.join(ROOT, 'data');
 const warn = m => { console.log('GEOS-FP global: ' + m); if (process.env.GITHUB_ACTIONS) console.log(`::warning title=GEOS-FP::${m}`); };
 
-async function get(url, timeoutS = 300, tries = 3, binary = false) {
+/** One request, tried again after a failure (timeoutS: seconds, or a function giving the seconds left). read(buffer) turns the answer into the result; an answer it cannot read counts as a
+ *  failure too: the server sends no length, so a download cut short looks complete until it is read (1 Jan 2027: about one
+ *  request in four was reset or cut, at random, and the same request was answered whole the next time). */
+export async function get(url, timeoutS = 300, tries = 3, read = b => b.toString('utf8'), waitS = 10) {
   for (let i = 0; ; i++) {
-    try { const r = await fetch(url, { signal: AbortSignal.timeout(timeoutS * 1e3), headers: { 'User-Agent': 'sea-haf-gb' } });
+    try { const r = await fetch(url, { signal: AbortSignal.timeout((typeof timeoutS === 'function' ? timeoutS() : timeoutS) * 1e3), headers: { 'User-Agent': 'sea-haf-gb' } });
       const b = Buffer.from(await r.arrayBuffer()), head = b.subarray(0, 4000).toString('latin1');
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       if (/GrADS Data Server - error|^Error \{/m.test(head)) throw new Error(head.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').slice(0, 200));
-      return binary ? b : b.toString('utf8'); }
-    catch (e) { if (i >= tries - 1) throw e; await new Promise(r => setTimeout(r, 10e3 * (i + 1))); }
+      return read(b); }
+    catch (e) { if (i >= tries - 1) throw e; await new Promise(r => setTimeout(r, waitS * 1e3 * (i + 1))); }
   }
 }
 
@@ -46,6 +49,10 @@ async function get(url, timeoutS = 300, tries = 3, binary = false) {
  *  After the text header and "Data:\n", each array is XDR: its length twice (int32, big-endian), then the values (float32 for
  *  the variable, float64 for the time, lat and lon maps). Values of 1e14 and more are GrADS' missing value (NaN here). */
 export function parseDods(buf, name) {
+  try { return readDods(buf, name); }
+  catch (e) { throw e instanceof RangeError ? new Error(`answer cut short (${buf.length} bytes)`) : e; }
+}
+function readDods(buf, name) {
   const mark = buf.indexOf('\nData:\n'); if (mark < 0) throw new Error('no Data section in the answer');
   const dds = buf.subarray(0, mark).toString('latin1'), m = new RegExp(`Float32 ${name}\\[time = (\\d+)\\]\\[lat = (\\d+)\\]\\[lon = (\\d+)\\]`).exec(dds);
   if (!m) throw new Error(`no ${name} in the answer`);
@@ -149,7 +156,7 @@ export async function writeSpecies(dataDir, run, natAt, times, nSteps = STEPS) {
   const left = () => { const s = (deadline - Date.now()) / 1e3; if (s < 10) throw new Error(`over the ${SP.budgetMin}-min budget`); return Math.min(300, s); };
   await Promise.all(Array.from({ length: PAR }, async () => { while (next < jobs.length) { const [[a, b], v] = jobs[next++];
     let P; for (let k = 1; ; k++) {
-      try { P = parseDods(await get(`${BASE}/${COLL}.${run}_00.dods?${v}[${idx[a]}:${SP.stride}:${idx[b]}][0:2:720][0:2:1151]`, left(), 1, true), v); break; }
+      try { P = await get(`${BASE}/${COLL}.${run}_00.dods?${v}[${idx[a]}:${SP.stride}:${idx[b]}][0:2:720][0:2:1151]`, left(), 1, u => parseDods(u, v)); break; }
       catch (e) { if (k >= SP.tries || /budget/.test(e.message)) throw e; await new Promise(r => setTimeout(r, 5000)); } }
     if (P.ny !== ny || P.nx !== nx || P.nt !== b - a + 1) throw new Error(`${v}: answer ${P.nt} × ${P.ny} × ${P.nx}`);
     for (let t = 0; t < P.nt; t++) got.set(`${v}|${a + t}`, P.data.subarray(t * N, (t + 1) * N)); } }));
@@ -228,8 +235,11 @@ async function main() {
       for (let a = 0; a < want; a += CHUNK) chunks.push([a, Math.min(want, a + CHUNK) - 1]);
       // PAR chunks at a time (a few connections, so that the 243 hours take about as long as the 81 means did)
       const got = new Array(chunks.length); let next = 0;
+      // at most BUILD_MIN minutes for the download, and no new chunk once one has failed for good: the step has 50 min in all
+      const left = () => { const s = BUILD_MIN * 60 - (Date.now() - t0) / 1e3; if (s < 10) throw new Error(`download over ${BUILD_MIN} min`); return Math.min(300, s); };
       await Promise.all(Array.from({ length: PAR }, async () => { while (next < chunks.length) { const c = next++, [a, b] = chunks[c];
-        const P = parseDods(await get(`${BASE}/${COLL}.${d}_00.dods?pm25[${a}:${b}][0:720][0:1151]`, 300, 3, true), 'pm25');
+        let P; try { P = await get(`${BASE}/${COLL}.${d}_00.dods?pm25[${a}:${b}][0:720][0:1151]`, left, 5, u => parseDods(u, 'pm25')); }
+        catch (e) { next = chunks.length; throw e; }
         got[c] = { ...toCodes(P), time: P.time.map(gradsMs) }; } }));
       const nat = got.flatMap(g => g.codes), times = got.flatMap(g => g.time), mx = Math.max(...got.map(g => g.max));
       const r0 = Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8)), ok = checkTimes(times, r0);
