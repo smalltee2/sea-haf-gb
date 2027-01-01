@@ -25,7 +25,7 @@ export const KEEP_RUNS = 11;   // runs kept in data/arch for the scores (today's
 export const COLL = 'inst1_2d_hwl_Nx';
 const BASE = 'https://opendap.nccs.nasa.gov/dods/GEOS-5/fp/0.25_deg/fcast/' + COLL;
 export const STEP_H = 1, T0_H = -2;                       // hourly; the first step is 22 UTC the day before the run
-export const DAYS = 5, CHUNK = 8, PAR = 3, BUILD_MIN = 30;
+export const DAYS = 5, CHUNK = 8, PAR = 3, BUILD_MIN = 30, TRIES = 6;   // 6 tries: waits of 10 to 50 s between them, 2.5 min in all (bad spells of over 30 s on 1 Jan 2027)
 export const STEPS = (DAYS * 24 - T0_H) / STEP_H + 1;     // 123 hours on the page: 22 UTC the day before to 00 UTC on day 6
 export const ALL_STEPS = (240 - T0_H) / STEP_H + 1;       // 243: all 10 days, for the scores
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'), DATA = process.env.GB_DATA || path.join(ROOT, 'data');
@@ -205,7 +205,7 @@ const speciesOf = async (dataDir, run, natAt, times) => {
 
 async function main() {
   const force = process.argv.includes('--force');
-  let runs; try { runs = runsIn(await get(`${BASE}/`, 60)); } catch (e) { return warn(`cannot list the runs: ${e.message}`); }
+  let runs; try { runs = runsIn(await get(`${BASE}/`, 60, TRIES)); } catch (e) { return warn(`cannot list the runs: ${e.message}`); }
   if (!runs.length) return warn('no 00 UTC run listed');
   const L = JSON.parse(await fs.readFile(path.join(DATA, 'latest.json'), 'utf8').catch(() => '{}'));
   for (const d of runs.slice(0, 2)) {
@@ -229,7 +229,7 @@ async function main() {
     }
     const t0 = Date.now();
     try {
-      const info = await get(`${BASE}/${COLL}.${d}_00.ascii?time`, 60), nt = +(/^time, \[(\d+)\]/m.exec(info)?.[1] || 0);
+      const info = await get(`${BASE}/${COLL}.${d}_00.ascii?time`, 60, TRIES), nt = +(/^time, \[(\d+)\]/m.exec(info)?.[1] || 0);
       if (nt < STEPS) { console.log(`GEOS-FP global: run ${d} has ${nt} time steps of ${STEPS} so far: trying the run before`); continue; }
       const want = Math.min(nt, ALL_STEPS), chunks = [];
       for (let a = 0; a < want; a += CHUNK) chunks.push([a, Math.min(want, a + CHUNK) - 1]);
@@ -238,7 +238,7 @@ async function main() {
       // at most BUILD_MIN minutes for the download, and no new chunk once one has failed for good: the step has 50 min in all
       const left = () => { const s = BUILD_MIN * 60 - (Date.now() - t0) / 1e3; if (s < 10) throw new Error(`download over ${BUILD_MIN} min`); return Math.min(300, s); };
       await Promise.all(Array.from({ length: PAR }, async () => { while (next < chunks.length) { const c = next++, [a, b] = chunks[c];
-        let P; try { P = await get(`${BASE}/${COLL}.${d}_00.dods?pm25[${a}:${b}][0:720][0:1151]`, left, 5, u => parseDods(u, 'pm25')); }
+        let P; try { P = await get(`${BASE}/${COLL}.${d}_00.dods?pm25[${a}:${b}][0:720][0:1151]`, left, TRIES, u => parseDods(u, 'pm25')); }
         catch (e) { next = chunks.length; throw e; }
         got[c] = { ...toCodes(P), time: P.time.map(gradsMs) }; } }));
       const nat = got.flatMap(g => g.codes), times = got.flatMap(g => g.time), mx = Math.max(...got.map(g => g.max));
