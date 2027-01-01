@@ -309,7 +309,8 @@ mean bias) is never applied: the factor only spreads the model's value inside it
 A fourth input is under test: satellite aerosol optical depth. Once a day (`.github/workflows/aod.yml`, started by the clock
 after 05 UTC) `scripts/viirs_aod.py` averages the NOAA JRR-AOD 550 nm retrievals of NOAA-20 and NOAA-21 (high and medium
 quality, the granules of one UTC day, NOAA Open Data Dissemination on AWS, no key) on the fine grid into `aod/aod-YYYYMMDD.bin`
-on the branch `history` (35 days). The 4-input fit uses the anomaly of the mean of the 10 days before each station-hour's UTC day
+on the branch `history` (35 days; each run looks 3 days back, so a day that could not be built is tried again on the next two).
+The 4-input fit uses the anomaly of the mean of the 10 days before each station-hour's UTC day
 (the page's tiles: the 10 days before today), and the AOD is kept only where the 4-input fit beats the 3-input fit in the same
 leave-one-region-out test (lower RMSE, at least as many high hours caught, no larger false-alarm share); `ds/fit.json` "aod"
 holds that result.
