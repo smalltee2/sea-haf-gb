@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { GRID, NGRID, encode, decode, tileOf, tileCells, cellOf, buildFiles, BANDS, bandOf, ntileRange, bilinear } from './grid.mjs';
-import { get, parseDods, toCodes, coarse, gradsMs, runsIn, checkTimes } from './geos_global.mjs';
+import { collectParts, get, parseDods, toCodes, coarse, gradsMs, runsIn, checkTimes } from './geos_global.mjs';
 import { toRegions, regionOf } from './stations.mjs';
 
 test('one-byte values: round trip within half a step, missing and out-of-range', () => {
@@ -108,4 +108,17 @@ test('GEOS-FP download: an answer cut short is asked for again, and is an error 
     n = 0; cutFirst = 9;
     await assert.rejects(get('https://x.test/', 5, 3, b => parseDods(b, 'pm25'), 0), /cut short/); assert.equal(n, 3);
   } finally { globalThis.fetch = real; }
+});
+
+test('GEOS-FP parts: what one hourly run got is kept, the next one asks only for the rest', async () => {
+  const fs = await import('node:fs/promises'), os = await import('node:os'), path = await import('node:path');
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'parts-')), chunks = [[0, 1], [2, 3], [4, 4]]; let asked = [], bad = 2;
+  const one = async (a, b) => { asked.push(a); if (a === bad) throw new Error('fetch failed'); const time = []; for (let k = a; k <= b; k++) time.push(k); return { codes: time.map(k => Uint8Array.of(k, k + 1, 255)), max: b, time }; };
+  try {
+    await assert.rejects(collectParts(chunks, dir, one, 1), /2 of 3 parts so far \(0 from/); assert.deepEqual(asked, [0, 2, 4]);
+    await fs.writeFile(path.join(dir, '4-4.bin'), 'x');   // a damaged part is asked for again
+    asked = []; bad = -1; const got = await collectParts(chunks, dir, one, 1);
+    assert.deepEqual(asked, [2, 4]); assert.deepEqual(got.flatMap(g => g.time), [0, 1, 2, 3, 4]);
+    assert.deepEqual(got.flatMap(g => g.codes).map(u => [...u]), [0, 1, 2, 3, 4].map(k => [k, k + 1, 255]));
+  } finally { await fs.rm(dir, { recursive: true, force: true }); }
 });

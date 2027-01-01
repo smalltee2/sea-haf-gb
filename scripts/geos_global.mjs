@@ -66,6 +66,29 @@ function readDods(buf, name) {
   const miss = data.reduce((s, v) => s + (v !== v), 0); if (miss > n / 2) throw new Error(`${miss} of ${n} values missing (answer read wrongly?)`);
   return { data, nt, ny, nx, time, lat, lon };
 }
+/** The parts [a, b] (steps) of one run: each is read from dir when an earlier hourly run already got it, else from fetchOne(a, b) ->
+ *  { codes: maps, max, time } and kept in dir (data/state is in the hourly data cache and not published), so that on a day with an
+ *  unsteady server the run is put together over several hours. Stops after maxFail parts that could not be had; throws while
+ *  any is missing. */
+export async function collectParts(chunks, dir, fetchOne, par = PAR, maxFail = 3) {
+  const got = new Array(chunks.length), todo = []; let fail = 0, err;
+  await fs.mkdir(dir, { recursive: true });
+  for (let c = 0; c < chunks.length; c++) { const [a, b] = chunks[c];
+    try { const { max, time, size } = JSON.parse(await fs.readFile(path.join(dir, `${a}-${b}.json`), 'utf8')), u = zlib.inflateSync(await fs.readFile(path.join(dir, `${a}-${b}.bin`)));
+      if (time.length !== b - a + 1 || u.length !== size * time.length) throw new Error('not whole');
+      got[c] = { codes: time.map((_, t) => new Uint8Array(u.subarray(t * size, (t + 1) * size))), max, time }; }
+    catch (e) { todo.push(c); } }
+  const kept = chunks.length - todo.length;
+  await Promise.all(Array.from({ length: par }, async () => { while (todo.length && fail < maxFail) { const c = todo.shift(), [a, b] = chunks[c];
+    try { const P = await fetchOne(a, b); got[c] = P;
+      await fs.writeFile(path.join(dir, `${a}-${b}.bin`), zlib.deflateSync(Buffer.concat(P.codes), { level: 6 }));
+      await fs.writeFile(path.join(dir, `${a}-${b}.json`), JSON.stringify({ max: P.max, time: P.time, size: P.codes[0].length })); }   // last: marks the part as whole
+    catch (e) { fail++; err = e; } } }));
+  const n = got.filter(Boolean).length;
+  if (n < chunks.length) throw new Error(`${n} of ${chunks.length} parts so far (${kept} from earlier runs), the next hourly run goes on: ${err?.message}${err?.cause?.code ? ' ' + err.cause.code : ''}`);
+  if (kept) console.log(`GEOS-FP global: ${kept} of ${chunks.length} parts came from earlier hourly runs`);
+  return got;
+}
 /** one parsed chunk -> its native maps coded in one byte each (µg/m³; checks that the answer is NGRID) */
 export function toCodes(P) {
   const { lat0, dlat, ny, lon0, dlon, nx } = NGRID, near = (a, b) => Math.abs(a - b) < 1e-6;
@@ -208,6 +231,9 @@ async function main() {
   let runs; try { runs = runsIn(await get(`${BASE}/`, 60, TRIES)); } catch (e) { return warn(`cannot list the runs: ${e.message}`); }
   if (!runs.length) return warn('no 00 UTC run listed');
   const L = JSON.parse(await fs.readFile(path.join(DATA, 'latest.json'), 'utf8').catch(() => '{}'));
+  // parts of a run not finished yet (collectParts); those of runs no longer tried are dropped
+  const parts = path.join(DATA, 'state', 'parts');
+  for (const d of await fs.readdir(parts).catch(() => [])) if (!runs.slice(0, 2).includes(d)) await fs.rm(path.join(parts, d), { recursive: true, force: true });
   for (const d of runs.slice(0, 2)) {
     // built already: skipped, unless the native detail files are missing (runs built before they were added) or the run was
     // built from another collection (the 3-h means before 14 Dec 2026)
@@ -234,19 +260,18 @@ async function main() {
       const want = Math.min(nt, ALL_STEPS), chunks = [];
       for (let a = 0; a < want; a += CHUNK) chunks.push([a, Math.min(want, a + CHUNK) - 1]);
       // PAR chunks at a time (a few connections, so that the 243 hours take about as long as the 81 means did)
-      const got = new Array(chunks.length); let next = 0;
-      // at most BUILD_MIN minutes for the download, and no new chunk once one has failed for good: the step has 50 min in all
+      // at most BUILD_MIN minutes for the download (the step has 50 min in all)
       const left = () => { const s = BUILD_MIN * 60 - (Date.now() - t0) / 1e3; if (s < 10) throw new Error(`download over ${BUILD_MIN} min`); return Math.min(300, s); };
-      await Promise.all(Array.from({ length: PAR }, async () => { while (next < chunks.length) { const c = next++, [a, b] = chunks[c];
-        let P; try { P = await get(`${BASE}/${COLL}.${d}_00.dods?pm25[${a}:${b}][0:720][0:1151]`, left, TRIES, u => parseDods(u, 'pm25')); }
-        catch (e) { next = chunks.length; throw e; }
-        got[c] = { ...toCodes(P), time: P.time.map(gradsMs) }; } }));
+      const got = await collectParts(chunks, path.join(parts, d), async (a, b) => {
+        const P = await get(`${BASE}/${COLL}.${d}_00.dods?pm25[${a}:${b}][0:720][0:1151]`, left, TRIES, u => parseDods(u, 'pm25'));
+        if (P.nt !== b - a + 1) throw new Error(`answer has ${P.nt} steps, not ${b - a + 1}`);
+        return { ...toCodes(P), time: P.time.map(gradsMs) }; });
       const nat = got.flatMap(g => g.codes), times = got.flatMap(g => g.time), mx = Math.max(...got.map(g => g.max));
       const r0 = Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8)), ok = checkTimes(times, r0);
-      if (!ok.good) throw new Error(`time axis does not fit the run: ${ok.msg}`);
+      if (!ok.good) { await fs.rm(path.join(parts, d), { recursive: true, force: true }); throw new Error(`time axis does not fit the run: ${ok.msg}`); }
       if (ok.bad.length) console.log(`GEOS-FP global: run ${d}: the time axis has ${ok.bad.length} wrong value(s) (steps ${ok.bad.join(', ')}); times taken from the run`);
       times.splice(0, times.length, ...ok.times);
-      const s = await writeRun(DATA, d, times, nat);
+      const s = await writeRun(DATA, d, times, nat); await fs.rm(parts, { recursive: true, force: true });
       if (process.env.GITHUB_OUTPUT) await fs.appendFile(process.env.GITHUB_OUTPUT, 'built=1\n');   // the workflow saves the archive cache
       // the species fractions only while the step has time left; otherwise the next hourly run builds them from the archive
       if (Date.now() - T_START < SP.maxStartMin * 60e3) await speciesOf(DATA, d, k => nat[k], times);
