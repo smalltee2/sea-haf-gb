@@ -36,7 +36,8 @@ const warn = m => { console.log('GEOS-FP global: ' + m); if (process.env.GITHUB_
  *  request in four was reset or cut, at random, and the same request was answered whole the next time). */
 export async function get(url, timeoutS = 300, tries = 3, read = b => b.toString('utf8'), waitS = 10) {
   for (let i = 0; ; i++) {
-    try { const r = await fetch(url, { signal: AbortSignal.timeout((typeof timeoutS === 'function' ? timeoutS() : timeoutS) * 1e3), headers: { 'User-Agent': 'sea-haf-gb' } });
+    const s = typeof timeoutS === 'function' ? timeoutS() : timeoutS;   // outside the try: a time budget that has run out is not a failed request to wait and ask again for
+    try { const r = await fetch(url, { signal: AbortSignal.timeout(s * 1e3), headers: { 'User-Agent': 'sea-haf-gb' } });
       const b = Buffer.from(await r.arrayBuffer()), head = b.subarray(0, 4000).toString('latin1');
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       if (/GrADS Data Server - error|^Error \{/m.test(head)) throw new Error(head.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').slice(0, 200));
@@ -162,7 +163,10 @@ const T_START = Date.now();
 // retryH 2 and tries 3 since 26 Dec 2026 (they were 6 and 2): run 20261225 was tried at 18, 19, 02 and 08 UTC, each try stopped by one
 // failed request (HTTP 502, 504, "fetch failed" twice), and stayed without species for its whole day on the page, while the same
 // requests were answered in 14-20 s at 11 UTC. Every try is still held to budgetMin.
-export const SP = { maxStartMin: 25, budgetMin: 12, retryH: 2, stride: 3, chunk: 10, tries: 3, grid: { lat0: -90, dlat: 0.5, ny: 361, lon0: -180, dlon: 0.625, nx: 576 },
+// retryH 0.75 since 2 Jan 2027 (the hourly runs start up to a minute apart, so "2 h" meant every third run): run 20270101 was tried 5 times in
+// 9 h and every try was stopped by one reset request of its 15 ("fetch failed" after 22 s to 4 min). The requests answered are now
+// kept (keep, below) and each hourly run asks only for the rest.
+export const SP = { maxStartMin: 25, budgetMin: 12, retryH: 0.75, stride: 3, chunk: 10, tries: 3, maxFail: 3, grid: { lat0: -90, dlat: 0.5, ny: 361, lon0: -180, dlon: 0.625, nx: 576 },
   vars: ['dusmass25', 'sssmass25', 'so4smass'], groups: ['dust', 'salt', 'inorg'] };
 /** the three group-fraction codes of one point from µg/m³ values ([255, 255, 255]: missing) */
 export function spCodes(du, ss, so4, pm) {
@@ -170,19 +174,28 @@ export function spCodes(du, ss, so4, pm) {
   const c = components({ dusmass25: du, sssmass25: ss, so4smass: so4, pm25: pm });
   return SP.groups.map(g => Math.round(254 * Math.min(1, Math.max(0, c[g] / pm))));
 }
-export async function writeSpecies(dataDir, run, natAt, times, nSteps = STEPS) {
+/** keep: a folder for the answers already had (float32, deflated), so that a later try asks only for the rest; they are removed
+ *  once the run's file is written. Without it nothing is kept. */
+export async function writeSpecies(dataDir, run, natAt, times, nSteps = STEPS, keep = null) {
   const idx = []; for (let k = 0; k < Math.min(nSteps, times.length); k += SP.stride) idx.push(k);
   const { ny, nx } = SP.grid, N = ny * nx, chunks = []; for (let a = 0; a < idx.length; a += SP.chunk) chunks.push([a, Math.min(idx.length, a + SP.chunk) - 1]);
-  const got = new Map(), deadline = Date.now() + SP.budgetMin * 60e3; let next = 0;
-  const jobs = chunks.flatMap(c => SP.vars.map(v => [c, v]));
+  const got = new Map(), deadline = Date.now() + SP.budgetMin * 60e3; let next = 0, fail = 0, err, kept = 0;
+  const jobs = chunks.flatMap(c => SP.vars.map(v => [c, v])), fileOf = (v, a, b) => path.join(keep, `sp-${v}-${idx[a]}-${idx[b]}.bin`);
+  if (keep) await fs.mkdir(keep, { recursive: true });
   // within a time budget, so that a slow server never holds up the hourly run (each request gets at most the time left)
   const left = () => { const s = (deadline - Date.now()) / 1e3; if (s < 10) throw new Error(`over the ${SP.budgetMin}-min budget`); return Math.min(300, s); };
-  await Promise.all(Array.from({ length: PAR }, async () => { while (next < jobs.length) { const [[a, b], v] = jobs[next++];
-    let P; for (let k = 1; ; k++) {
-      try { P = await get(`${BASE}/${COLL}.${run}_00.dods?${v}[${idx[a]}:${SP.stride}:${idx[b]}][0:2:720][0:2:1151]`, left(), 1, u => parseDods(u, v)); break; }
-      catch (e) { if (k >= SP.tries || /budget/.test(e.message)) throw e; await new Promise(r => setTimeout(r, 5000)); } }
-    if (P.ny !== ny || P.nx !== nx || P.nt !== b - a + 1) throw new Error(`${v}: answer ${P.nt} × ${P.ny} × ${P.nx}`);
-    for (let t = 0; t < P.nt; t++) got.set(`${v}|${a + t}`, P.data.subarray(t * N, (t + 1) * N)); } }));
+  await Promise.all(Array.from({ length: PAR }, async () => { while (next < jobs.length && fail < SP.maxFail) { const [[a, b], v] = jobs[next++], n = (b - a + 1) * N;
+    let data = null;
+    if (keep) try { const u = zlib.inflateSync(await fs.readFile(fileOf(v, a, b))); if (u.length === 4 * n) { data = new Float32Array(u.buffer.slice(u.byteOffset, u.byteOffset + u.length)); kept++; } } catch (e) { /* not there or not whole: asked for */ }
+    if (!data) try {
+      const P = await get(`${BASE}/${COLL}.${run}_00.dods?${v}[${idx[a]}:${SP.stride}:${idx[b]}][0:2:720][0:2:1151]`, left, SP.tries, u => parseDods(u, v));
+      if (P.ny !== ny || P.nx !== nx || P.nt !== b - a + 1) throw new Error(`${v}: answer ${P.nt} × ${P.ny} × ${P.nx}`);
+      data = P.data;
+      if (keep) { const f = fileOf(v, a, b); await fs.writeFile(f + '.tmp', zlib.deflateSync(Buffer.from(data.buffer, data.byteOffset, data.byteLength), { level: 1 })); await fs.rename(f + '.tmp', f); }
+    } catch (e) { fail++; err = e; continue; }
+    for (let t = 0; t < b - a + 1; t++) got.set(`${v}|${a + t}`, data.subarray(t * N, (t + 1) * N)); } }));
+  if (got.size < idx.length * SP.vars.length) throw new Error(`${got.size} of ${idx.length * SP.vars.length} maps so far${keep ? ' (kept for the next try)' : ''}: ${err?.message}${err?.cause?.code ? ' ' + err.cause.code : ''}`);
+  if (kept) console.log(`GEOS-FP global: run ${run}: ${kept} of ${jobs.length} species answers came from earlier tries`);
   const out = new Uint8Array(idx.length * 3 * N);
   for (let s = 0; s < idx.length; s++) {
     const nat = natAt(idx[s]), o = s * 3 * N; if (!nat) { out.fill(255, o, o + 3 * N); continue; }
@@ -194,6 +207,7 @@ export async function writeSpecies(dataDir, run, natAt, times, nSteps = STEPS) {
   await fs.writeFile(path.join(ad, 'sp.bin'), zlib.deflateSync(out, { level: 6 }));
   await fs.writeFile(path.join(ad, 'sp.json'), JSON.stringify({ grid: SP.grid, times: idx.map(k => times[k]), groups: SP.groups,
     code: 'fraction of pm25 = code / 254, 255 missing; carbon = 1 - dust - salt - inorg; layout [step][group][row][column]', vars: SP.vars }));
+  if (keep) for (const f of await fs.readdir(keep).catch(() => [])) if (/^sp-/.test(f)) await fs.rm(path.join(keep, f), { force: true });
   return idx.length;
 }
 /** the species codes of one run ([step][group][row][column] on SP.grid = GRID) -> the published files of the place panel: per 10°
@@ -221,7 +235,7 @@ export async function publishSpecies(dataDir, run) {
 }
 const speciesOf = async (dataDir, run, natAt, times) => {
   const t0 = Date.now();
-  try { const n = await writeSpecies(dataDir, run, natAt, times), nt = await publishSpecies(dataDir, run);
+  try { const n = await writeSpecies(dataDir, run, natAt, times, STEPS, path.join(dataDir, 'state', 'parts', run)), nt = await publishSpecies(dataDir, run);
     console.log(`GEOS-FP global: run ${run}: species fractions for the HELD shadow test, ${n} steps, ${((Date.now() - t0) / 1e3).toFixed(0)} s; published for the place panel: ${nt} tiles`); return true; }
   catch (e) { warn(`run ${run}: species fractions not built (the HELD shadow test runs without them): ${e.message}`); return false; }
 };
