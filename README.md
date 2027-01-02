@@ -118,10 +118,12 @@ northern Alberta reached the limit on the map; the run's highest value on the 28
 
 `.github/workflows/update.yml` runs every hour (Node 22, no dependencies; one Python step, `scripts/ecmwf_global.py`, which
 installs `pygrib` to read the ECMWF GRIB files). It is started by `.github/workflows/clock.yml`: a chain that waits for minute
-23, starts the update unless one began in the last 20 minutes, starts the daily AOD workflow after 05 UTC and then starts itself
+23, starts the update unless one began in the last 5 minutes, starts the daily AOD workflow after 05 UTC and then starts itself
 again (GitHub's own schedule fires only in some hours in this repository). In the order of the workflow:
 
-1. `scripts/geos_global.mjs` builds the newest complete 00 UTC run once (it is skipped while that run is already built), and
+1. `scripts/geos_global.mjs` builds the newest complete 00 UTC run once (it is skipped while that run is already built; the
+   run is read in 31 requests, each asked for up to 6 times, 30 minutes at most, and the parts already read are kept in
+   `data/state/parts/<run>/` (hourly cache, not published) so that the next hourly run asks only for the rest: 1 Jan 2027), and
    `scripts/ecmwf_global.py` the newest complete ECMWF run of the weather layers; `scripts/wxobs.mjs` logs the METAR reports;
 2. `scripts/storms.mjs` reads the official storm tracks (JTWC, NHC) into `latest.json`, `scripts/fires.mjs` the FIRMS fires (secret `FIRMS_MAP_KEY`); `scripts/stations.mjs` fetches the OpenAQ latest values (secret `OPENAQ_API_KEY`), `scripts/pairs.mjs` logs them beside the model (below), and `scripts/held_shadow.mjs` runs the two-layer shadow test;
 3. the new logs are pushed to the branch `history`; `scripts/bias_field.mjs` makes the measured correction from them; every 6 h `scripts/score.mjs` (with the station check) and
@@ -338,8 +340,9 @@ load do not change (`scripts/held.mjs`):
 The pieces:
 
 - `scripts/geos_global.mjs` also reads dusmass25, sssmass25 and so4smass of each run (0.5° × 0.625°, every 3 h, 5 days, in
-  requests of at most 10 steps, retried, within a 12-minute budget) into `data/arch/<run>/sp.bin`: one byte per group fraction
-  (archive only, not published; the pm25 files are untouched).
+  requests of at most 10 steps, retried, within a 12-minute budget; the requests answered are kept in `data/state/parts/<run>/`
+  and the next hourly run asks only for the rest) into `data/arch/<run>/sp.bin`: one byte per group fraction (the pm25 files
+  are untouched; since 15 Dec 2026 the same fractions are also published per 10° tile in `g/<run>/sp/` for the place panel).
 - `scripts/held_shadow.mjs` (step "HELD shadow test", after the pairs; 5-minute limit, never fails the run) writes at the
   stations, for leads hourly to 72 h and every 3 h to 120 h, HELD with every station ("op") and leaving the station itself
   out ("lso") on the raw model, and the same on the Layer-1 base ("uni_op", "uni_lso", while Layer 1 is active)

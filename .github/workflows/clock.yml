@@ -2,9 +2,12 @@ name: Clock (hourly run without GitHub's schedule)
 
 # GitHub did not start the "schedule" of this repository (made on 14 Dec 2026: no scheduled run in its first hours), and
 # schedules are dropped at busy times anyway. This workflow is its own clock: it waits for minute 23, starts the hourly update
-# if no update run began in the last 20 minutes (so a run that began in this hour is not doubled; it was 50 minutes until
+# if no update run began in the last 5 minutes (so a run that began just now is not doubled; it was 50 minutes until
 # 15 Dec 2026, and a run begun by hand or late by GitHub's schedule at minute 33-59 then cost the whole next hour: the logs
-# of 14 Dec 18 UTC and 15 Dec 03 UTC are missing for that), starts the daily AOD after
+# of 14 Dec 18 UTC and 15 Dec 03 UTC are missing for that; and 20 minutes until 2 Jan 2027: on 1 Jan GitHub's schedule began
+# a run at 20:04 UTC, before the stations' values of 20:00 were out (109 pairs against about 8,800 an hour), the 20:23 run was
+# not started, and the 21:23 run found the values of 21:00: most stations have no value of 20 UTC in the logs. A second run
+# in the same hour costs a few minutes and appends to the hour's log), starts the daily AOD after
 # 05:00 UTC if none began today, and then starts itself again. It needs no key: the workflow token may start workflows by
 # "workflow_dispatch". If the chain ever breaks, the schedule below (when GitHub runs it) or one manual dispatch restarts it;
 # two chains cannot build up, because the concurrency group keeps one run and one waiting.
@@ -32,11 +35,11 @@ jobs:
         run: |
           NOW=$(date -u +%s); T=$(( NOW - NOW % 3600 + 23 * 60 )); [ $(( T - NOW )) -ge 120 ] || T=$(( T + 3600 ))
           echo "waiting $(( (T - NOW) / 60 )) minutes, to $(date -u -d @$T +%H:%M) UTC"; sleep $(( T - NOW ))
-      - name: Hourly update, unless one began in the last 20 minutes
+      - name: Hourly update, unless one began in the last 5 minutes
         run: |
           LAST=$(gh api "repos/$R/actions/workflows/update.yml/runs?per_page=1" --jq '.workflow_runs[0].created_at // "1970-01-01T00:00:00Z"')
           AGE=$(( ($(date -u +%s) - $(date -u -d "$LAST" +%s)) / 60 )); echo "last update run began $AGE minutes ago"
-          if [ "$AGE" -ge 20 ]; then gh api -X POST "repos/$R/actions/workflows/update.yml/dispatches" -f ref=main && echo "update started"; else echo "not started"; fi
+          if [ "$AGE" -ge 5 ]; then gh api -X POST "repos/$R/actions/workflows/update.yml/dispatches" -f ref=main && echo "update started"; else echo "not started"; fi
       - name: Daily AOD, unless one began today
         run: |
           [ "$(date -u +%-H)" -ge 5 ] || { echo "before 05:00 UTC"; exit 0; }
